@@ -88,7 +88,7 @@ lint-imports
 
 - Mạng đường: © OpenStreetMap contributors, qua Overture Maps bản 2026-12-16.0, giấy phép ODbL 1.0. Dựng lại bằng `pip install -e ".[data]"` rồi `python scripts/build_graphs.py`.
 - Độ cao: AWS Terrain Tiles.
-- Ảnh UAV: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Các nơi phát hành ghi giấy phép khác nhau nên repo không chứa ảnh.
+- Ảnh UAV: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Các nơi phát hành ghi giấy phép khác nhau nên repo và bản web trực tuyến không chứa ảnh.
 - Ultralytics YOLOv8: AGPL-3.0, chỉ cần khi cài phần `[uav]`.
 
 Hệ số của luật và năng lực phương tiện là giả định mô phỏng. Không dùng cho cứu hộ thật khi chưa hiệu chỉnh.
