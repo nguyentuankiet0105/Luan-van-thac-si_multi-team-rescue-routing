@@ -41,22 +41,11 @@ export function useJson<T>(url: string | null): { data?: T; error?: string } {
   return state.url === url ? state : {};
 }
 
-export const ALGO: Record<string, string> = {
-  mmas_warm: "Khởi động ấm", mmas_plain: "MMAS chuẩn", mmas_cold: "Xóa pheromone (γ = 1)",
-  mmas_noreset: "Giữ pheromone (γ = 0)", mmas_eta: "η-strategy", mmas_binary: "Reset nhị phân", nsga2: "NSGA-II",
-  scalarized: "Dijkstra chi phí gộp",
-};
-export const INTENSITY: Record<string, string> = { low: "Nhẹ", medium: "Vừa", high: "Nặng" };
 export const HAZARD: Record<string, string> = {
   flood_m: "Ngập", debris: "Đất đá", obstruction: "Vật cản", bridge_damage: "Hư hại cầu",
 };
 export const STATE: Record<string, string> = {
-  AVAILABLE: "Đi được", CONDITIONAL: "Đi được có điều kiện", BLOCKED: "Bị chặn",
-};
-export const BRANCH: Record<string, string> = {
-  scratch: "Chạy từ đầu", recompute_f: "Kế hoạch cũ còn nguyên, chỉ định giá lại",
-  repair_in_place: "Cắt phần không còn đi được", repair_from_archive: "Lấy phương án dự phòng trong tập cũ",
-  greedy_rebuild: "Dựng lại bằng tham lam",
+  AVAILABLE: "Đi được", CONDITIONAL: "Đi được nhưng chậm hoặc rủi ro hơn", BLOCKED: "Bị chặn",
 };
 export const TEAM_COLORS = ["#257de0", "#6a4ce2", "#00917a", "#c2468a", "#8a5a00", "#0a6e8a"];
 

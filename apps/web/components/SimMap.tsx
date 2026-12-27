@@ -1,0 +1,162 @@
+"use client";
+import type { Marker, Polyline } from "leaflet";
+import { useEffect, useMemo, type RefObject } from "react";
+import { TEAM_COLORS, hazardText } from "@/lib/data";
+import { type Pt, type Track, poseAt, roadStatus, routePaths } from "@/lib/sim";
+import type { Epoch, Graph, Run } from "@/lib/types";
+import { homeSvg, vehicleSvg } from "@/lib/vehicles";
+import { useBaseMap } from "./useBaseMap";
+
+interface Props {
+  graph: Graph;
+  run: Run;
+  epoch: Epoch;
+  phase: "event" | "search" | "drive";
+  tracks: Track[]; // hành trình của phương án đang chọn (hoặc kế hoạch cũ khi đang báo sự cố)
+  best?: number[][]; // nghiệm tốt nhất tại vòng đang chiếu
+  tried?: number[][][]; // các nghiệm đàn kiến vừa thử
+  team: number | null;
+  minute: RefObject<number>;
+  frame: RefObject<(() => void) | null>; // vòng lặp hoạt ảnh gọi hàm này mỗi khung hình
+  onEdge: (id: number) => void;
+  onTeam: (k: number) => void;
+}
+
+const ROAD = { closed: { color: "#d13438", weight: 3.5, opacity: 0.9 }, limited: { color: "#e8a13a", weight: 2, opacity: 0.5 } } as const;
+
+export default function SimMap(p: Props) {
+  const { graph, run, epoch, phase, tracks, best, tried, team, minute, frame, onEdge, onTeam } = p;
+  const bounds = useMemo(() => {
+    const pts = [...run.sites, ...run.teams].map((s) => graph.nodes[s.node]);
+    const lat = pts.map((n) => n[0]), lon = pts.map((n) => n[1]);
+    return [[Math.min(...lat), Math.min(...lon)], [Math.max(...lat), Math.max(...lon)]] as [Pt, Pt];
+  }, [graph, run]);
+  const { box, ctx } = useBaseMap(graph, bounds);
+
+  // Tình trạng đường: theo góc nhìn của đội đang chọn, hoặc của mọi phương tiện.
+  useEffect(() => {
+    if (!ctx) return;
+    const { L, canvas, svg, roads } = ctx;
+    roads.clearLayers();
+    const vehicle = team == null ? undefined : run.teams[team].vehicle;
+    const fresh: Pt[][] = [], changed = new Set(phase === "event" ? epoch.changed_edges : []);
+    for (const [id, info] of Object.entries(epoch.edges)) {
+      const s = roadStatus(info, vehicle);
+      if (!s) continue;
+      const edge = graph.edges[+id];
+      if (changed.has(+id)) fresh.push(edge.geom);
+      L.polyline(edge.geom, { renderer: canvas, ...ROAD[s] })
+        .bindTooltip(`${edge.name || "Đường không tên"}: ${hazardText(info.h).toLowerCase() || "không phù hợp với xe"}`, { sticky: true })
+        .on("click", () => onEdge(+id)).addTo(roads);
+    }
+    if (fresh.length) L.polyline(fresh, { renderer: svg, color: "#d13438", weight: 10, className: "pulse", interactive: false }).addTo(roads);
+  }, [ctx, graph, run, epoch, phase, team, onEdge]);
+
+  // Quá trình tìm: nghiệm đang thử là nét mảnh, nghiệm tốt nhất là nét đậm.
+  useEffect(() => {
+    if (!ctx || phase !== "search") return;
+    const { L, map, svg } = ctx;
+    const group = L.layerGroup().addTo(map);
+    const draw = (routes: number[][], style: object) =>
+      routePaths(run, graph, epoch, routes).forEach((path, k) =>
+        path.length && L.polyline(path, { renderer: svg, color: TEAM_COLORS[k], interactive: false, ...style }).addTo(group));
+    tried?.forEach((r) => draw(r, { weight: 2, opacity: 0.45, dashArray: "2 6" }));
+    if (best) draw(best, { weight: 4.5, opacity: 0.85 });
+    return () => { group.remove(); };
+  }, [ctx, graph, run, epoch, phase, best, tried]);
+
+  // Điểm cần cứu, căn cứ, tuyến và xe. Chỉ vị trí xe và phần đường đã đi được cập nhật theo khung hình.
+  useEffect(() => {
+    if (!ctx) return;
+    const { L, map, svg } = ctx;
+    const group = L.layerGroup().addTo(map);
+    const drive = phase === "drive";
+    const dim = (k: number) => team != null && team !== k;
+    const owner = new Map<number, [number, number]>();
+    if (drive) tracks.forEach((tr, k) => tr.stops.forEach((s) => owner.set(s.site, [k, s.leave])));
+
+    const done: Polyline[] = [];
+    if (phase !== "search")
+      tracks.forEach((tr, k) => {
+        L.polyline(tr.path, { renderer: svg, color: TEAM_COLORS[k], weight: 5, opacity: dim(k) ? 0.08 : drive ? 0.28 : 0.45, interactive: false }).addTo(group);
+        if (drive) done[k] = L.polyline([], { renderer: svg, color: TEAM_COLORS[k], weight: 5, opacity: dim(k) ? 0.12 : 1, interactive: false }).addTo(group);
+      });
+
+    const pins: { el: HTMLElement; until: number; people: number }[] = [];
+    run.sites.forEach((s, i) => {
+      const o = owner.get(i), n = graph.nodes[s.node];
+      const mk = L.marker([n[0], n[1]], {
+        icon: L.divIcon({ className: `site${drive && !o ? " site-left" : ""}`, html: String(s.people), iconSize: [22, 22] }), keyboard: false,
+      }).bindTooltip(`${s.id}: ${s.people} người${o ? `, ${run.vehicles[run.teams[o[0]].vehicle].toLowerCase()} phụ trách` : drive ? ", chưa có đội nào tới được" : ""}`).addTo(group);
+      const el = mk.getElement()!;
+      if (o) {
+        el.style.setProperty("--team", TEAM_COLORS[o[0]]);
+        el.style.opacity = dim(o[0]) ? "0.25" : "1";
+        pins.push({ el, until: o[1], people: s.people });
+      }
+    });
+
+    const bases = [...new Set(run.teams.map((t) => t.node))];
+    for (const n of bases)
+      L.marker([graph.nodes[n][0], graph.nodes[n][1]], { icon: L.divIcon({ className: "base", html: homeSvg, iconSize: [26, 26] }), keyboard: false })
+        .bindTooltip("Căn cứ").addTo(group);
+
+    const cars: { mk: Marker; body: HTMLElement; art: HTMLElement; ring: HTMLElement; side: number }[] = run.teams.map((t, k) => {
+      const mates = run.teams.flatMap((x, i) => (x.node === t.node ? [i] : []));
+      const n = graph.nodes[t.node];
+      const mk = L.marker([n[0], n[1]], {
+        icon: L.divIcon({
+          className: "car", iconSize: [48, 48],
+          html: `<div class="carbody" style="--team:${TEAM_COLORS[k]}"><div class="ring"></div><div class="art">${vehicleSvg(t.vehicle)}</div></div>`,
+        }),
+        zIndexOffset: 1000 + k, title: run.vehicles[t.vehicle],
+      }).on("click", () => onTeam(k)).addTo(group);
+      const el = mk.getElement()!;
+      el.style.opacity = dim(k) ? "0.35" : "1";
+      return {
+        mk, body: el.querySelector(".carbody")!, art: el.querySelector(".art")!, ring: el.querySelector(".ring")!,
+        side: mates.indexOf(k) - (mates.length - 1) / 2,
+      };
+    });
+
+    let zooming = false;
+    const draw = () => {
+      if (zooming) return;
+      const t = drive ? minute.current : 0;
+      cars.forEach((c, k) => {
+        const pose = poseAt(tracks[k], t);
+        c.mk.setLatLng(pose.at);
+        // Các xe chung căn cứ đứng cạnh nhau, rồi nhập vào tuyến trong 300 m đầu.
+        c.body.style.transform = `translateX(${c.side * 46 * Math.max(0, 1 - pose.metres / 300)}px)`;
+        c.art.style.transform = pose.left ? "scaleX(-1)" : "";
+        const serving = drive && pose.seg?.kind === "serve" ? (t - pose.seg.t0) / (pose.seg.t1 - pose.seg.t0) : -1;
+        c.ring.style.setProperty("--p", `${Math.max(serving, 0) * 360}deg`);
+        c.body.classList.toggle("serving", serving >= 0);
+        done[k]?.setLatLngs(pose.done);
+      });
+      for (const s of pins) {
+        const ok = t >= s.until;
+        if (s.el.classList.contains("site-done") !== ok) {
+          s.el.classList.toggle("site-done", ok);
+          s.el.textContent = ok ? "✓" : String(s.people);
+        }
+      }
+    };
+    const zs = () => { zooming = true; }, ze = () => { zooming = false; draw(); };
+    map.on("zoomstart", zs).on("zoomend", ze);
+    frame.current = draw;
+    draw();
+    return () => { frame.current = null; map.off("zoomstart", zs).off("zoomend", ze); group.remove(); };
+  }, [ctx, graph, run, phase, tracks, team, minute, frame, onTeam]);
+
+  return (
+    <div className="mapwrap">
+      <div ref={box} className="map" role="application" aria-label="Bản đồ các đội cứu hộ" />
+      <ul className="maplegend">
+        <li><i className="k-road" style={{ background: ROAD.closed.color }} />Đường bị chặn</li>
+        {team == null && <li><i className="k-road" style={{ background: ROAD.limited.color }} />Chỉ một số xe qua được</li>}
+        <li><i className="k-site">3</i>Điểm chờ cứu, số người</li>
+      </ul>
+    </div>
+  );
+}

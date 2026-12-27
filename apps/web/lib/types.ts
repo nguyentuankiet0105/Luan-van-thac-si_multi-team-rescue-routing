@@ -7,10 +7,13 @@ export interface RunSummary {
 }
 export interface Plan { obj: [number, number, number]; routes: number[][] }
 export interface Leg { p: number[]; t: number; r: number; f: number }
+/** Một vòng lặp được ghi lại: nghiệm vừa thử, nghiệm tốt nhất (nếu đổi) và các phương án mới tìm thấy. */
+export interface TraceStep { tried: number[][][]; found: [number, number, number][]; best?: number[][] }
 export interface AlgoResult {
   hv: number; ms: number; plans: Plan[];
   info: { branch?: string; gamma_mean?: number; gamma_full?: number };
   history: { hv: number[]; diversity?: number[] };
+  trace?: TraceStep[];
 }
 export interface FiredRule { id: string; name: string; because: string[] }
 export interface EdgeInfo {

@@ -4,17 +4,17 @@ Mã nguồn đề tài *"Hệ thống hỗ trợ lập kế hoạch tuyến cứ
 
 Sau thiên tai, nhiều đoạn đường bị chặn hoặc chỉ một số phương tiện đi được. Hệ thống phân công và định tuyến cho nhiều đội cứu hộ, trả về một tập phương án Pareto theo ba tiêu chí (thời gian, rủi ro, số điểm bỏ lại) và lập lại kế hoạch khi tình trạng đường thay đổi. Mạng đường là dữ liệu OpenStreetMap thật quanh Đông Hà, Quảng Trị.
 
-![Bản cho chỉ huy](docs/hinh/s4-chi-huy.jpg)
+![Các đội di chuyển trên bản đồ](docs/hinh/mo-phong.jpg)
 
 ## Bản web trực tuyến
 
 <https://nguyentuankiet0105.github.io/Luan-van-thac-si_multi-team-rescue-routing/>
 
-Đây là bản tĩnh trên GitHub Pages, tự cập nhật mỗi khi nhánh `main` đổi. Nó hiển thị các lần chạy đã lưu trong `artifacts/runs`: chạy lệnh `plan`, commit kết quả rồi push là lần chạy mới xuất hiện. Cần bật một lần tại Settings → Pages → Source: GitHub Actions.
+Đây là bản tĩnh trên GitHub Pages, tự cập nhật mỗi khi nhánh `main` đổi. Nó hiển thị các tình huống đã lưu trong `artifacts/runs`: chạy lệnh `plan`, commit kết quả rồi push là tình huống mới xuất hiện. Cần bật một lần tại Settings → Pages → Source: GitHub Actions.
 
 ## Chạy thử
 
-Cần Python 3.11 trở lên và Node.js 22. Repo đã có sẵn đồ thị và bốn lần chạy mẫu.
+Cần Python 3.11 trở lên và Node.js 22. Repo đã có sẵn đồ thị và ba tình huống mẫu.
 
 ```bash
 # Cửa sổ 1: API
@@ -34,12 +34,9 @@ Hoặc dùng Docker: `docker compose up --build`.
 
 | Màn hình | Nội dung |
 |---|---|
-| Lần chạy | Danh sách tình huống đã lập kế hoạch |
-| Phương án Pareto | Bản đồ, tập phương án, giải thích của hệ chuyên gia khi bấm vào đoạn đường |
-| Phát lại tái tối ưu | Trước và sau từng sự cố, đường hội tụ của các thuật toán |
-| Bản cho chỉ huy | Bốn lựa chọn dễ hiểu, lịch trình từng đội, in được |
-| Ảnh UAV | Kết quả YOLO và đoạn đường tương ứng |
-| Thực nghiệm | Bảng số liệu và kiểm định Wilcoxon |
+| Mô phỏng | Với mỗi sự cố: đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe chạy theo tuyến. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
+| Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
+| Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
 
 ## Lập kế hoạch cho tình huống mới
 

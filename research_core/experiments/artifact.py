@@ -31,12 +31,24 @@ def _path_nodes(graph: RoadGraph, start: int, path: list[int]) -> list[int]:
     return out
 
 
+def _compact(trace: list[dict]) -> list[dict]:
+    """Bỏ nghiệm tốt nhất ở những vòng nó không đổi; web giữ lại bản gần nhất."""
+    out, last = [], None
+    for step in trace:
+        row = {"tried": step["tried"], "found": [[round(t, 1), round(r, 4), int(u)] for t, r, u in step["found"]]}
+        if step["best"] != last:
+            row["best"] = last = step["best"]
+        out.append(row)
+    return out
+
+
 def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, graph: RoadGraph,
                    algorithms: tuple[str, ...], note: str = "") -> dict:
     """Chạy các thuật toán trên một kịch bản và gom mọi thứ web cần để phát lại."""
     expert = ExpertSystem(**cfg.expert)
     instances, oracle_ms, _ = build_instances(graph, sc, risk_mode=cfg.risk_mode, expert=expert)
-    results = {a: run_algorithm(a, cfg, sc, graph, instances, expert) for a in algorithms}
+    # Chỉ thuật toán đầu tiên (phương án đề xuất) được ghi từng vòng lặp để web chiếu lại quá trình tìm.
+    results = {a: run_algorithm(a, cfg, sc, graph, instances, expert, record=a == algorithms[0]) for a in algorithms}
 
     # Đi lại chuỗi sự kiện để lấy tuyến và vết giải thích tại từng mốc.
     from research_core.oracle.cache import CostMatrixCache
@@ -55,8 +67,11 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
         for name, res in results.items():
             r = res[e]
             plans = sorted(r.archive, key=inst.scalar)
-            for p in plans:
-                for k, route in enumerate(p.routes):
+            shown = [p.routes for p in plans]
+            for step in r.trace:
+                shown += [*step["tried"], *([step["best"]] if step["best"] else [])]
+            for routes in shown:
+                for k, route in enumerate(routes):
                     v, prev = sc.teams[k].vehicle, k
                     for s in route:
                         j = inst.K + s
@@ -67,6 +82,7 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
                                          "t": round(m[0], 2), "r": round(m[1], 4), "f": round(m[2], 3)}
                         prev = j
             algos[name] = {
+                **({"trace": _compact(r.trace)} if r.trace else {}),
                 "hv": round(hypervolume(r.archive, inst), 5), "ms": round(r.history["ms"][-1], 1),
                 "info": r.info,
                 "plans": [{"obj": [round(p.objectives[0], 2), round(p.objectives[1], 4), int(p.objectives[2])],

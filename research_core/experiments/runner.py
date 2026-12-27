@@ -76,7 +76,7 @@ def make_rng(algo_seed: int, scenario_seed: int) -> np.random.Generator:
 
 
 def run_algorithm(name: str, cfg: SuiteConfig, sc: Scenario, graph: RoadGraph, instances: list[TaskInstance],
-                  expert: ExpertSystem | None = None) -> list[EpochResult]:
+                  expert: ExpertSystem | None = None, record: bool = False) -> list[EpochResult]:
     rng = make_rng(cfg.algo_seed, sc.scenario_seed)
     if name == "nsga2":
         solver = NSGA2Solver(rng, population=MMASConfig(**cfg.mmas).ants)
@@ -84,7 +84,7 @@ def run_algorithm(name: str, cfg: SuiteConfig, sc: Scenario, graph: RoadGraph, i
     if name == "scalarized":
         return _run_scalarized(cfg, sc, graph, instances, expert)
     over = cfg.variants[name] if name in cfg.variants else PRESETS[name]
-    solver = MMASSolver(replace(MMASConfig(**cfg.mmas), **over), rng)
+    solver = MMASSolver(replace(MMASConfig(**cfg.mmas), **over), rng, record)
     return [solver.solve(i, cfg.iterations) for i in instances]
 
 

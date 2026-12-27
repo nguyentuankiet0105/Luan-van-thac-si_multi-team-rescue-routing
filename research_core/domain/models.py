@@ -128,3 +128,4 @@ class EpochResult:
     archive: list[Plan]
     history: dict[str, list[float]] = field(default_factory=dict)
     info: dict = field(default_factory=dict)
+    trace: list[dict] = field(default_factory=list)  # từng vòng lặp, chỉ có khi solver bật record

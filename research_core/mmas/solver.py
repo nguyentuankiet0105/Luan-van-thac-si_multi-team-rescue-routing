@@ -30,8 +30,8 @@ class MMASConfig:
 
 
 class MMASSolver:
-    def __init__(self, config: MMASConfig, rng: np.random.Generator):
-        self.cfg, self.rng = config, rng
+    def __init__(self, config: MMASConfig, rng: np.random.Generator, record: bool = False):
+        self.cfg, self.rng, self.record = config, rng, record  # record không đụng tới rng nên không đổi kết quả
         self.store: PheromoneStore | None = None
         self.best: Plan | None = None
         self.archive = ParetoArchive()
@@ -44,6 +44,9 @@ class MMASSolver:
         hist: dict[str, list[float]] = {k: [] for k in ("hv", "f_best", "diversity", "tau_min", "tau_max", "ms")}
         self._log(hist, inst, 0.0, t0)
         tensors = _Tensors(inst, self.cfg)
+        trace: list[dict] = []
+        seen: set[tuple] = set()
+        self._record(trace, seen, [])
         stale = 0
         for it in range(1, iterations + 1):
             plans = [inst.evaluate(r) for r in self._construct(inst, tensors)]
@@ -62,8 +65,9 @@ class MMASSolver:
                 self.store.reinitialize()
                 stale = 0
             self._log(hist, inst, _diversity(plans, it_best, inst.K), t0)
+            self._record(trace, seen, [it_best, plans[0]])
         self.prev = inst
-        return EpochResult(list(self.archive.plans), hist, info)
+        return EpochResult(list(self.archive.plans), hist, info, trace)
 
     # ------------------------------------------------------------- khởi động
     def _start(self, inst: TaskInstance) -> dict:
@@ -135,6 +139,15 @@ class MMASSolver:
             cur[g, kg] = K + sg
             free[g, sg] = False
         return [tuple(tuple(r) for r in ant) for ant in routes]
+
+    def _record(self, trace: list[dict], seen: set[tuple], tried: list[Plan]) -> None:
+        """Ghi một vòng để web chiếu lại: nghiệm tốt nhất, vài nghiệm vừa thử, các điểm mới vào tập Pareto."""
+        if not self.record:
+            return
+        now = {p.objectives for p in self.archive.plans}
+        trace.append({"best": self.best.routes if self.best else None, "tried": [p.routes for p in tried],
+                      "found": sorted(now - seen)})
+        seen |= now
 
     def _log(self, hist: dict, inst: TaskInstance, diversity: float, t0: float) -> None:
         hist["ms"].append((time.perf_counter() - t0) * 1000)

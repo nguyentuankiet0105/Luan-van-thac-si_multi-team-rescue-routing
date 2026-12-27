@@ -1,7 +1,7 @@
 [
  {
   "id": "dong-ha-uav",
-  "title": "Đông Hà, có thêm quan sát từ ảnh UAV",
+  "title": "Đông Hà, ngập mức vừa",
   "note": "Mốc phút 30 lấy từ nhận diện YOLO trên ảnh RescueNet, vị trí chụp mô phỏng",
   "graph": "quangtri-medium",
   "scenario_seed": 0,
@@ -26,33 +26,6 @@
    0.60647
   ],
   "pareto_size": 93
- },
- {
-  "id": "dong-ha-vua",
-  "title": "Đông Hà, ngập mức vừa",
-  "note": "",
-  "graph": "quangtri-medium",
-  "scenario_seed": 0,
-  "algo_seed": 1,
-  "iterations": 60,
-  "intensity": "medium",
-  "algorithms": [
-   "mmas_warm",
-   "mmas_plain",
-   "mmas_cold"
-  ],
-  "teams": 4,
-  "sites": 24,
-  "epochs": 5,
-  "uav": false,
-  "hv": [
-   0.61239,
-   0.61234,
-   0.61087,
-   0.61169,
-   0.60647
-  ],
-  "pareto_size": 100
  },
  {
   "id": "trieu-phong-nang",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { TopNav } from "@/components/ui";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,9 +15,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <body>
         <div className="topbar">
           <Link href="/" className="brand">Tuyến cứu hộ đa đội</Link>
-          <nav aria-label="Chính">
-            <Link href="/">Lần chạy</Link><Link href="/uav">Ảnh UAV</Link><Link href="/report">Thực nghiệm</Link>
-          </nav>
+          <TopNav />
         </div>
         <main>{children}</main>
       </body>

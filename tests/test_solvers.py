@@ -144,3 +144,20 @@ def test_empty_plan_does_not_win(instances):
     empty = inst.evaluate(tuple(() for _ in range(inst.K)))
     assert not dominates(empty.objectives, inst.greedy.objectives)
     assert inst.scalar(empty) > inst.scalar(inst.greedy)
+
+
+def test_recording_does_not_change_results():
+    """Ghi vết để chiếu lại trên web không được làm đổi kết quả của thuật toán."""
+    from research_core.experiments.runner import SuiteConfig, build_instances, get_graph, run_algorithm
+    from research_core.hazard.generator import ScenarioSpec, generate
+
+    spec = ScenarioSpec("quangtri-small", 8, n_events=2)
+    graph = get_graph("quangtri-small")
+    sc = generate(graph, spec, 0)
+    cfg = SuiteConfig("t", spec, iterations=6)
+    instances, _, _ = build_instances(graph, sc)
+    plain, recorded = (run_algorithm("mmas_warm", cfg, sc, graph, instances, record=r) for r in (False, True))
+    for a, b in zip(plain, recorded):
+        assert [p.routes for p in a.archive] == [p.routes for p in b.archive]
+        assert not a.trace and len(b.trace) == 7
+        assert {p.objectives for p in b.archive} <= {o for step in b.trace for o in step["found"]}

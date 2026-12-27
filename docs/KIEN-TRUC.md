@@ -57,6 +57,7 @@ flowchart LR
 - **Hệ số là giả định.** Năng lực phương tiện, hệ số luật và bề rộng đường theo cấp đường chưa được đơn vị cứu hộ hiệu chỉnh.
 - **Mỗi chặng chỉ có một đường đi** (đường nhanh nhất). Thuật toán chính xác vì thế tối ưu trên `G_task`, không phải trên mọi đường đi của `G_road`.
 - **DEM có độ phân giải khoảng 30 m**, đủ để phân biệt vùng trũng nhưng không đủ để mô phỏng thủy lực.
+- **Chiếu lại quá trình tìm.** Artifact lưu từng vòng lặp của phương án đề xuất: hai nghiệm đang thử, nghiệm tốt nhất và các điểm mới vào tập Pareto. Web chỉ chiếu lại dữ liệu này, không chạy thuật toán. Việc ghi không dùng bộ sinh số ngẫu nhiên nên không đổi kết quả (có kiểm thử). Khi xe chạy, vị trí trong một chặng được nội suy theo quãng đường, coi tốc độ trong chặng là đều.
 - **Trọng số YOLO.** Kế hoạch ban đầu dùng trọng số COCO. Khi chạy thử trên 12 ảnh RescueNet chụp thẳng đứng, bản COCO bỏ sót hầu hết ô tô và báo nhầm "người" trên đống đổ nát. Vì vậy mặc định chuyển sang YOLOv8n-OBB, cũng là trọng số có sẵn và chỉ suy luận, nhưng huấn luyện trên ảnh từ trên cao (DOTA). Bản này báo đúng hơn nhưng vẫn sót nhiều xe, và không có lớp "người". Đây là quan sát bằng mắt, không phải phép đo mAP.
 - **YOLO không nhận diện ngập lụt hay sạt lở.** Vị trí ảnh UAV trong bản minh họa là mô phỏng vì bộ ảnh không công bố tọa độ.
 - **D\* Lite quy về LPA\*** vì một lần tìm kiếm phục vụ mọi đích, nên heuristic bằng 0.
