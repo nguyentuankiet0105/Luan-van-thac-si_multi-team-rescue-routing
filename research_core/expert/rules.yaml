@@ -1,0 +1,87 @@
+# Luật suy diễn tiến cho trạng thái khả thông của (cạnh đường, phương tiện).
+#
+# Dữ kiện đầu vào : flood_m, debris, obstruction, bridge_damage, slope, width_m, bridge,
+#                   depth_ratio = flood_m / max_wade_m, floats, draft_m, và các ngưỡng năng lực của phương tiện.
+# when            : danh sách [dữ kiện, phép so, giá trị hoặc tên dữ kiện khác], nối bằng AND.
+# assert          : sinh dữ kiện trung gian cho luật khác dùng tiếp (suy diễn tiến).
+# conclude        : state, speed (hệ số nhân tốc độ), risk (mức rủi ro trên 1 km, 0..1).
+# Mọi hệ số là GIẢ ĐỊNH; phân tích độ nhạy ±30% nằm ở lệnh `sensitivity`.
+meta:
+  # Khi nhiều luật cùng kích hoạt: lấy trạng thái nặng nhất, nhân tốc độ,
+  # và gộp rủi ro theo 1 - tích(1 - r).
+  state_order: [AVAILABLE, CONDITIONAL, BLOCKED]
+  min_speed: 0.08
+base_risk: 0.01
+rules:
+  - id: R01
+    name: Nước vượt khả năng lội
+    when: [[floats, "==", false], [depth_ratio, ">=", 1.0]]
+    assert: {water: impassable}
+  - id: R02
+    name: Nước sâu nhưng còn lội được
+    when: [[floats, "==", false], [depth_ratio, ">=", 0.5], [depth_ratio, "<", 1.0]]
+    assert: {water: deep}
+  - id: R03
+    name: Nước nông
+    when: [[floats, "==", false], [depth_ratio, ">", 0.0], [depth_ratio, "<", 0.5]]
+    assert: {water: shallow}
+  - id: R04
+    name: Đủ nước cho xuồng
+    when: [[floats, "==", true], [flood_m, ">=", draft_m]]
+    assert: {water: navigable}
+  - id: R05
+    name: Ngập quá sâu, cấm qua
+    when: [[water, "==", impassable]]
+    conclude: {state: BLOCKED}
+  - id: R06
+    name: Lội nước sâu
+    when: [[water, "==", deep]]
+    conclude: {state: CONDITIONAL, speed: 0.35, risk: 0.35}
+  - id: R07
+    name: Lội nước nông
+    when: [[water, "==", shallow]]
+    conclude: {state: AVAILABLE, speed: 0.70, risk: 0.10}
+  - id: R08
+    name: Xuồng di chuyển trên nước
+    when: [[water, "==", navigable]]
+    conclude: {state: AVAILABLE, speed: 1.0, risk: 0.10}
+  - id: R09
+    name: Xuồng phải khiêng hoặc kéo trên cạn
+    when: [[floats, "==", true], [flood_m, "<", draft_m]]
+    conclude: {state: CONDITIONAL, speed: 0.30, risk: 0.03}
+  - id: R10
+    name: Đất đá vượt khả năng
+    when: [[debris, ">", debris_tolerance]]
+    conclude: {state: BLOCKED}
+  - id: R11
+    name: Đất đá rải rác
+    when: [[debris, ">", 0.1], [debris, "<=", debris_tolerance]]
+    conclude: {state: CONDITIONAL, speed: 0.50, risk: 0.30}
+  - id: R12
+    name: Vật cản chắn đường
+    when: [[obstruction, ">", obstruction_tolerance]]
+    conclude: {state: BLOCKED}
+  - id: R13
+    name: Lách qua vật cản
+    when: [[obstruction, ">", 0.1], [obstruction, "<=", obstruction_tolerance]]
+    conclude: {state: CONDITIONAL, speed: 0.60, risk: 0.10}
+  - id: R14
+    name: Cầu không chịu được tải
+    when: [[bridge_damage, ">", bridge_tolerance]]
+    conclude: {state: BLOCKED}
+  - id: R15
+    name: Cầu hư hại nhẹ
+    when: [[bridge_damage, ">", 0.0], [bridge_damage, "<=", bridge_tolerance]]
+    conclude: {state: CONDITIONAL, speed: 0.50, risk: 0.25}
+  - id: R16
+    name: Đường quá hẹp
+    when: [[width_m, "<", min_width_m]]
+    conclude: {state: BLOCKED}
+  - id: R17
+    name: Đường quá dốc
+    when: [[slope, ">", max_slope]]
+    conclude: {state: BLOCKED}
+  - id: R18
+    name: Nước xiết trên đoạn dốc
+    when: [[water, "==", deep], [slope, ">", 0.05]]
+    conclude: {state: CONDITIONAL, speed: 0.80, risk: 0.25}

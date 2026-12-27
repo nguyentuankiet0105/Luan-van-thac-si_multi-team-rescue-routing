@@ -1,0 +1,39 @@
+[importlinter]
+root_packages =
+    research_core
+    apps
+
+[importlinter:contract:domain]
+name = domain không phụ thuộc module khác
+type = forbidden
+source_modules = research_core.domain
+forbidden_modules =
+    research_core.roadgraph
+    research_core.hazard
+    research_core.expert
+    research_core.objectives
+    research_core.oracle
+    research_core.mmas
+    research_core.baselines
+    research_core.experiments
+    research_core.uav
+    apps
+
+[importlinter:contract:algos]
+name = mmas và baselines không import nhau
+type = independence
+modules =
+    research_core.mmas
+    research_core.baselines
+
+[importlinter:contract:apps]
+name = apps chỉ đọc artifact
+type = forbidden
+source_modules = apps
+forbidden_modules = research_core
+
+[importlinter:contract:core]
+name = lõi nghiên cứu không biết gì về web
+type = forbidden
+source_modules = research_core
+forbidden_modules = apps

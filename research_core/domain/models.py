@@ -1,0 +1,130 @@
+"""Các khái niệm của bài toán. Module này không import module nào khác trong dự án."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+
+class VehicleType(str, Enum):
+    HEAVY = "heavy"  # xe hạng nặng
+    PICKUP = "pickup"  # bán tải
+    MOTORBIKE = "motorbike"  # xe máy
+    FOOT = "foot"  # đi bộ
+    BOAT = "boat"  # xuồng
+
+
+@dataclass(frozen=True)
+class Capability:
+    """Năng lực của phương tiện. Thêm loại mới chỉ cần thêm một dòng, không phải sửa luật."""
+
+    label: str
+    max_speed_kmh: float
+    max_wade_m: float  # độ sâu nước lội được
+    min_width_m: float  # bề rộng đường tối thiểu
+    max_slope: float  # độ dốc tối đa (tỉ lệ)
+    debris_tolerance: float  # mức đất đá vượt được, 0..1
+    obstruction_tolerance: float  # mức vật cản vượt được, 0..1
+    bridge_tolerance: float  # mức hư hại cầu còn qua được, 0..1
+    fuel_per_km: float  # đơn vị nhiên liệu trên 1 km
+    floats: bool = False
+    draft_m: float = 0.0  # mớn nước tối thiểu để nổi
+
+
+# Các giá trị dưới đây là GIẢ ĐỊNH mô phỏng, cần hiệu chỉnh với đơn vị cứu hộ trước khi dùng thật.
+VEHICLES: dict[VehicleType, Capability] = {
+    VehicleType.HEAVY: Capability("Xe hạng nặng", 50, 0.90, 3.5, 0.12, 0.45, 0.55, 0.15, 1.00),
+    VehicleType.PICKUP: Capability("Bán tải", 60, 0.55, 2.4, 0.18, 0.30, 0.35, 0.40, 0.50),
+    VehicleType.MOTORBIKE: Capability("Xe máy", 45, 0.25, 0.8, 0.22, 0.35, 0.70, 0.60, 0.12),
+    VehicleType.FOOT: Capability("Đi bộ", 5, 0.45, 0.4, 0.45, 0.80, 0.95, 0.75, 0.05),
+    VehicleType.BOAT: Capability("Xuồng", 15, 99.0, 1.2, 0.30, 0.50, 0.50, 0.60, 0.30, True, 0.35),
+}
+
+
+class EdgeState(str, Enum):
+    AVAILABLE = "AVAILABLE"
+    CONDITIONAL = "CONDITIONAL"
+    BLOCKED = "BLOCKED"
+
+
+@dataclass(frozen=True)
+class Hazard:
+    """Tình trạng nguy cơ trên một cạnh đường."""
+
+    flood_m: float = 0.0
+    debris: float = 0.0
+    obstruction: float = 0.0
+    bridge_damage: float = 0.0
+
+    def is_clear(self) -> bool:
+        return not (self.flood_m or self.debris or self.obstruction or self.bridge_damage)
+
+    def as_dict(self) -> dict[str, float]:
+        return {
+            "flood_m": round(self.flood_m, 2),
+            "debris": round(self.debris, 2),
+            "obstruction": round(self.obstruction, 2),
+            "bridge_damage": round(self.bridge_damage, 2),
+        }
+
+
+NO_HAZARD = Hazard()
+
+
+@dataclass(frozen=True)
+class Event:
+    """Một mốc biến động: tập cạnh nhận tình trạng mới."""
+
+    t_sim: float  # phút
+    label: str
+    changes: dict[int, Hazard]
+    source: str = "simulation"  # simulation | uav
+
+
+@dataclass(frozen=True)
+class Team:
+    id: str
+    vehicle: VehicleType
+    depot_node: int
+    time_budget_min: float
+    fuel_budget: float
+
+
+@dataclass(frozen=True)
+class VictimSite:
+    id: str
+    node: int
+    people: int
+    service_min: float
+    source: str = "simulation"
+
+
+@dataclass(frozen=True)
+class Scenario:
+    id: str
+    graph_id: str
+    scenario_seed: int
+    intensity: str
+    teams: tuple[Team, ...]
+    sites: tuple[VictimSite, ...]
+    events: tuple[Event, ...]  # events[0] là tình trạng ban đầu
+
+
+@dataclass(frozen=True)
+class Plan:
+    """routes[k] là dãy chỉ số điểm nạn nhân (0..n-1) của đội k."""
+
+    routes: tuple[tuple[int, ...], ...]
+    objectives: tuple[float, float, float]  # (phút, rủi ro, số điểm bỏ lại)
+
+    @property
+    def served(self) -> int:
+        return sum(len(r) for r in self.routes)
+
+
+@dataclass
+class EpochResult:
+    """Kết quả tối ưu tại một mốc biến động."""
+
+    archive: list[Plan]
+    history: dict[str, list[float]] = field(default_factory=dict)
+    info: dict = field(default_factory=dict)
