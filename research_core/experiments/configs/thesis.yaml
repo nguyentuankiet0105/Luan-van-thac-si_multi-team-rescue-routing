@@ -1,0 +1,34 @@
+# Bộ thực nghiệm chính của luận văn. Chạy trên đồ thị OSM thật khu vực Đông Hà, Quảng Trị.
+# Ngân sách nhỏ (20–60 vòng) là vùng cần kiểm chứng của khởi động ấm; 100 và 200 để thấy cả vùng ngân sách lớn.
+defaults:
+  scenarios: 30
+  algo_seed: 1
+  iterations: 60
+  scenario:
+    graph_id: quangtri-medium
+    n_sites: 24
+    intensity: medium
+    n_events: 4
+    time_budget_min: 70
+suites:
+  - {name: main}
+  - {name: budget-020, iterations: 20, presets: [mmas_warm, mmas_plain, mmas_cold, mmas_noreset]}
+  - {name: budget-040, iterations: 40, presets: [mmas_warm, mmas_plain, mmas_cold, mmas_noreset]}
+  - {name: budget-100, iterations: 100, presets: [mmas_warm, mmas_plain, mmas_cold, mmas_noreset]}
+  - {name: budget-200, iterations: 200, presets: [mmas_warm, mmas_plain, mmas_cold, mmas_noreset]}
+  - {name: beta-1.0, mmas: {beta: 1.0}, presets: [mmas_warm, mmas_plain, mmas_cold]}
+  - {name: beta-2.0, mmas: {beta: 2.0}, presets: [mmas_warm, mmas_plain, mmas_cold]}
+  - {name: beta-3.0, mmas: {beta: 3.0}, presets: [mmas_warm, mmas_plain, mmas_cold]}
+  - {name: beta-5.0, mmas: {beta: 5.0}, presets: [mmas_warm, mmas_plain, mmas_cold]}
+  - name: order
+    presets: [mmas_warm]
+    variants: {blend_first: {restart: impact, warm_start_order: blend_first}}
+  - {name: intensity-low, presets: [mmas_warm, mmas_plain, mmas_cold], scenario: {intensity: low}}
+  - {name: intensity-high, presets: [mmas_warm, mmas_plain, mmas_cold], scenario: {intensity: high}}
+  - {name: size-small, presets: [mmas_warm, mmas_plain, mmas_cold], scenario: {graph_id: quangtri-small}}
+  - name: size-large
+    presets: [mmas_warm, mmas_plain, mmas_cold]
+    scenario: {graph_id: quangtri-large, time_budget_min: 100}
+  - {name: reopen, presets: [mmas_warm, mmas_plain, mmas_cold], scenario: {reopen: true}}
+  - {name: risk-max, risk_mode: max, presets: [mmas_warm, mmas_plain, mmas_cold]}
+  - {name: risk-neglog, risk_mode: neglog, presets: [mmas_warm, mmas_plain, mmas_cold]}

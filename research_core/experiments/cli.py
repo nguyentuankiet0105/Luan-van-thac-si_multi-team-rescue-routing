@@ -1,0 +1,172 @@
+"""Dòng lệnh của lõi nghiên cứu: python -m research_core.experiments.cli <lệnh> --help"""
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+from research_core.hazard.generator import ScenarioSpec, generate
+
+from . import stats, studies
+from .artifact import build_artifact, save_artifact
+from .config import load_suites
+from .runner import PRESETS, SuiteConfig, get_graph, run_suite
+
+ROOT = Path(__file__).resolve().parents[2]
+METRICS = {"hv": False, "recovery95": True, "recovery99": True, "spread": False, "min_unserved": True}
+
+
+def _load(runs: str, suite: str) -> list[dict]:
+    path = Path(runs) / f"{suite}.jsonl"
+    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    stats.add_recovery(rows)
+    return rows
+
+
+def cmd_suite(a) -> None:
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for cfg in load_suites(a.config):
+        if a.only and cfg.name not in a.only:
+            continue
+        t0 = time.time()
+        rows = run_suite(cfg, a.workers)
+        (out / f"{cfg.name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        meta = {"config": asdict(cfg), "python": platform.python_version(), "seconds": round(time.time() - t0, 1)}
+        (out / f"{cfg.name}.meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"{cfg.name}: {len(rows)} lượt chạy, {meta['seconds']} s", flush=True)
+
+
+def _print_compare(c: dict) -> None:
+    print(f"{c['metric']:13} n={c['n']}  {c['baseline']}={c['baseline_mean']:.4f}±{c['baseline_sd']:.4f}  "
+          f"{c['treatment']}={c['treatment_mean']:.4f}±{c['treatment_sd']:.4f}  "
+          f"thắng/hòa/thua={c['wins']}/{c['ties']}/{c['losses']}  p={c['p']:.4g}")
+
+
+def cmd_wilcoxon(a) -> None:
+    rows = _load(a.runs, a.suite)
+    for m in a.metric or METRICS:
+        _print_compare(stats.compare(rows, a.baseline, a.treatment, m, METRICS[m]))
+
+
+def cmd_recovery(a) -> None:
+    rows = _load(a.runs, a.suite)
+    for m in ("recovery95", "recovery99"):
+        _print_compare(stats.compare(rows, a.baseline, a.treatment, m, True))
+
+
+def cmd_summary(a) -> None:
+    for r in stats.summary_table(_load(a.runs, a.suite)):
+        cells = [f"{k}={v[0]:.4g}±{v[1]:.2g}" for k, v in r.items() if isinstance(v, list)]
+        print(f"{r['algorithm']:14}", *cells)
+
+
+def cmd_studies(a) -> None:
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+
+    def dump(name, data):
+        (out / f"study-{name}.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
+        print("đã ghi", name, flush=True)
+
+    base = ScenarioSpec("quangtri-medium", time_budget_min=70)
+    if "oracle" in a.which:
+        dump("oracle", studies.oracle_benchmark(
+            [ScenarioSpec(g) for g in ("quangtri-small", "quangtri-medium", "quangtri-large")], a.scenarios // 3))
+    if "exact" in a.which:
+        spec = ScenarioSpec("quangtri-medium", vehicles=("pickup",), time_budget_min=100, n_events=0)
+        dump("exact", studies.exact_gap(spec, (6, 8, 10, 12), a.scenarios, 60, a.workers))
+    if "sensitivity" in a.which:
+        dump("sensitivity", studies.sensitivity(base, a.scenarios, 60, a.workers))
+    if "vehicles" in a.which:
+        dump("vehicles", studies.vehicle_routes(base, range(a.scenarios)))
+
+
+def cmd_plan(a) -> None:
+    """Lập kế hoạch cho một kịch bản và xuất artifact cho web."""
+    graph = get_graph(a.graph)
+    spec = ScenarioSpec(a.graph, a.sites, tuple(a.vehicles), a.intensity, a.events, time_budget_min=a.time_budget,
+                        reopen=a.reopen)
+    sc = generate(graph, spec, a.seed)
+    if a.uav:
+        from research_core.uav.pipeline import merge_observations
+
+        sc = merge_observations(sc, graph, json.loads(Path(a.uav).read_text(encoding="utf-8")))
+    cfg = SuiteConfig("plan", spec, iterations=a.iterations, algo_seed=a.algo_seed)
+    art = build_artifact(a.id or sc.id, a.title or sc.id, cfg, sc, graph, tuple(a.algorithms), a.note)
+    print("đã ghi", save_artifact(art, Path(a.out)))
+
+
+def cmd_report(a) -> None:
+    from .report import build_report
+
+    build_report(Path(a.runs), Path(a.out))
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="rescue")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("suite", help="chạy bộ thực nghiệm từ file YAML")
+    p.add_argument("--config", default="thesis.yaml")
+    p.add_argument("--out", default="runs")
+    p.add_argument("--only", nargs="*", help="chỉ chạy các suite này")
+    p.add_argument("--workers", type=int, default=4)
+    p.set_defaults(fn=cmd_suite)
+
+    for name, fn, h in (("wilcoxon", cmd_wilcoxon, "kiểm định ghép cặp"),
+                        ("recovery", cmd_recovery, "số vòng lặp hồi phục")):
+        p = sub.add_parser(name, help=h)
+        p.add_argument("--runs", default="runs")
+        p.add_argument("--suite", default="main")
+        p.add_argument("--baseline", default="mmas_plain")
+        p.add_argument("--treatment", default="mmas_warm")
+        if name == "wilcoxon":
+            p.add_argument("--metric", nargs="*", choices=list(METRICS))
+        p.set_defaults(fn=fn)
+
+    p = sub.add_parser("summary", help="bảng trung bình ± độ lệch chuẩn")
+    p.add_argument("--runs", default="runs")
+    p.add_argument("--suite", default="main")
+    p.set_defaults(fn=cmd_summary)
+
+    p = sub.add_parser("studies", help="thí nghiệm oracle, nghiệm chính xác, độ nhạy, ba phương tiện")
+    p.add_argument("which", nargs="*", default=["oracle", "exact", "sensitivity", "vehicles"])
+    p.add_argument("--out", default="runs")
+    p.add_argument("--scenarios", type=int, default=30)
+    p.add_argument("--workers", type=int, default=4)
+    p.set_defaults(fn=cmd_studies)
+
+    p = sub.add_parser("plan", help="lập kế hoạch cho một kịch bản, xuất artifact cho web")
+    p.add_argument("--graph", default="quangtri-medium")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--algo-seed", type=int, default=1)
+    p.add_argument("--sites", type=int, default=24)
+    p.add_argument("--vehicles", nargs="+", default=["heavy", "pickup", "motorbike", "boat"])
+    p.add_argument("--intensity", choices=["low", "medium", "high"], default="medium")
+    p.add_argument("--events", type=int, default=4)
+    p.add_argument("--time-budget", type=float, default=70)
+    p.add_argument("--iterations", type=int, default=60)
+    p.add_argument("--reopen", action="store_true")
+    p.add_argument("--uav", help="file observations.json do tầng UAV sinh ra")
+    p.add_argument("--algorithms", nargs="+", choices=list(PRESETS)[:-1], default=["mmas_warm", "mmas_plain"])
+    p.add_argument("--id")
+    p.add_argument("--title")
+    p.add_argument("--note", default="")
+    p.add_argument("--out", default=str(ROOT / "artifacts" / "runs"))
+    p.set_defaults(fn=cmd_plan)
+
+    p = sub.add_parser("report", help="tổng hợp bảng và hình từ thư mục runs")
+    p.add_argument("--runs", default="runs")
+    p.add_argument("--out", default=str(ROOT / "artifacts" / "report"))
+    p.set_defaults(fn=cmd_report)
+
+    a = ap.parse_args(argv)
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
