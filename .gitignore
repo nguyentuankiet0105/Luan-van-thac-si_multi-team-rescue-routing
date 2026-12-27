@@ -11,3 +11,5 @@ out/
 *.pt
 .env*
 /artifacts/uav/images/
+*.tsbuildinfo
+next-env.d.ts
