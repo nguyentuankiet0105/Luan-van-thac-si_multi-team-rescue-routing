@@ -1,0 +1,51 @@
+export type EdgeState = "AVAILABLE" | "CONDITIONAL" | "BLOCKED";
+
+export interface RunSummary {
+  id: string; title: string; note: string; graph: string; scenario_seed: number; algo_seed: number;
+  iterations: number; intensity: string; algorithms: string[]; teams: number; sites: number; epochs: number;
+  uav: boolean; hv: number[]; pareto_size: number;
+}
+export interface Plan { obj: [number, number, number]; routes: number[][] }
+export interface Leg { p: number[]; t: number; r: number; f: number }
+export interface AlgoResult {
+  hv: number; ms: number; plans: Plan[];
+  info: { branch?: string; gamma_mean?: number; gamma_full?: number };
+  history: { hv: number[]; diversity?: number[] };
+}
+export interface FiredRule { id: string; name: string; because: string[] }
+export interface EdgeInfo {
+  h: Record<string, number>;
+  s: Record<string, EdgeState>;
+  why: Record<string, FiredRule[]>;
+}
+export interface Epoch {
+  t: number; label: string; source: string; changed: number; changed_edges: number[];
+  edges: Record<string, EdgeInfo>; legs: Record<string, Leg>; algorithms: Record<string, AlgoResult>;
+  oracle_ms: number; dirty_pairs: number; total_pairs: number;
+}
+export interface Team { id: string; vehicle: string; node: number; time_budget: number; fuel_budget: number }
+export interface Site { id: string; node: number; people: number; service: number; source: string }
+export interface Run {
+  id: string; title: string; note: string; graph: string; scenario: string; scenario_seed: number;
+  algo_seed: number; iterations: number; intensity: string; algorithms: string[];
+  vehicles: Record<string, string>; teams: Team[]; sites: Site[]; epochs: Epoch[];
+}
+export interface GraphEdge {
+  u: number; v: number; len: number; cls: string; width: number; speed: number; elev: number; slope: number;
+  bridge: boolean; name: string; geom: [number, number][];
+}
+export interface Graph {
+  id: string; nodes: [number, number, number][]; edges: GraphEdge[]; meta: Record<string, string>;
+}
+export interface UavDetection {
+  cls: string; conf: number; bbox: [number, number, number, number]; lat: number; lon: number;
+  edge?: number | null; node?: number | null;
+}
+export interface UavImage {
+  file: string; width: number; height: number; footprint: [number, number][]; detections: UavDetection[];
+  pose: { lat: number; lon: number; altitude_m: number; heading_deg: number; simulated: boolean };
+}
+export interface Observations {
+  graph?: string; t_sim?: number; images?: UavImage[]; obstruction?: Record<string, number>;
+  persons?: Record<string, number>; source?: string; model?: string;
+}

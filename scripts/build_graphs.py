@@ -21,5 +21,5 @@ if __name__ == "__main__":
         g = overture_graph(gid, bbox, RELEASE, classes, prune, rows, dem)
         elev = sorted(n[2] for n in g.nodes)
         print(gid, len(g.nodes), "nút", len(g.edges), "cạnh", f"{sum(e.length_m for e in g.edges)/1000:.0f} km",
-              f"cầu={sum(e.bridge for e in g.edges)}", "độ cao p5/50/95", *[elev[int(len(elev)*q)] for q in (.05, .5, .95)],
-              g.save())
+              f"cầu={sum(e.bridge for e in g.edges)}", "độ cao p5/50/95",
+              *[elev[int(len(elev) * q)] for q in (.05, .5, .95)], g.save())

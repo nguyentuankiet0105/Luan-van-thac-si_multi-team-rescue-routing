@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 
 
-class VehicleType(str, Enum):
+class VehicleType(StrEnum):
     HEAVY = "heavy"  # xe hạng nặng
     PICKUP = "pickup"  # bán tải
     MOTORBIKE = "motorbike"  # xe máy
@@ -40,7 +40,7 @@ VEHICLES: dict[VehicleType, Capability] = {
 }
 
 
-class EdgeState(str, Enum):
+class EdgeState(StrEnum):
     AVAILABLE = "AVAILABLE"
     CONDITIONAL = "CONDITIONAL"
     BLOCKED = "BLOCKED"

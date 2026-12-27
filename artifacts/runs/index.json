@@ -1,0 +1,111 @@
+[
+ {
+  "id": "dong-ha-uav",
+  "title": "Đông Hà, có thêm quan sát từ ảnh UAV",
+  "note": "Mốc phút 30 lấy từ nhận diện YOLO trên ảnh RescueNet, vị trí chụp mô phỏng",
+  "graph": "quangtri-medium",
+  "scenario_seed": 0,
+  "algo_seed": 1,
+  "iterations": 60,
+  "intensity": "medium",
+  "algorithms": [
+   "mmas_warm",
+   "mmas_plain",
+   "mmas_cold"
+  ],
+  "teams": 4,
+  "sites": 24,
+  "epochs": 6,
+  "uav": true,
+  "hv": [
+   0.61239,
+   0.61234,
+   0.61214,
+   0.61087,
+   0.61234,
+   0.60647
+  ],
+  "pareto_size": 93
+ },
+ {
+  "id": "dong-ha-vua",
+  "title": "Đông Hà, ngập mức vừa",
+  "note": "",
+  "graph": "quangtri-medium",
+  "scenario_seed": 0,
+  "algo_seed": 1,
+  "iterations": 60,
+  "intensity": "medium",
+  "algorithms": [
+   "mmas_warm",
+   "mmas_plain",
+   "mmas_cold"
+  ],
+  "teams": 4,
+  "sites": 24,
+  "epochs": 5,
+  "uav": false,
+  "hv": [
+   0.61239,
+   0.61234,
+   0.61087,
+   0.61169,
+   0.60647
+  ],
+  "pareto_size": 100
+ },
+ {
+  "id": "trieu-phong-nang",
+  "title": "Đông Hà – Triệu Phong, ngập nặng",
+  "note": "",
+  "graph": "quangtri-large",
+  "scenario_seed": 3,
+  "algo_seed": 1,
+  "iterations": 60,
+  "intensity": "high",
+  "algorithms": [
+   "mmas_warm",
+   "mmas_plain",
+   "mmas_cold"
+  ],
+  "teams": 4,
+  "sites": 24,
+  "epochs": 5,
+  "uav": false,
+  "hv": [
+   0.61447,
+   0.62593,
+   0.62238,
+   0.61123,
+   0.61198
+  ],
+  "pareto_size": 58
+ },
+ {
+  "id": "trung-tam-mo-lai",
+  "title": "Trung tâm Đông Hà, đường mở lại dần",
+  "note": "",
+  "graph": "quangtri-small",
+  "scenario_seed": 2,
+  "algo_seed": 1,
+  "iterations": 60,
+  "intensity": "medium",
+  "algorithms": [
+   "mmas_warm",
+   "mmas_plain",
+   "mmas_cold"
+  ],
+  "teams": 4,
+  "sites": 14,
+  "epochs": 5,
+  "uav": false,
+  "hv": [
+   0.69332,
+   0.63378,
+   0.63631,
+   0.67235,
+   0.67243
+  ],
+  "pareto_size": 29
+ }
+]

@@ -10,3 +10,4 @@ out/
 /runs/
 *.pt
 .env*
+/artifacts/uav/images/

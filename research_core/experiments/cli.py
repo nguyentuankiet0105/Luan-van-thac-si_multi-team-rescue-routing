@@ -78,7 +78,7 @@ def cmd_studies(a) -> None:
             [ScenarioSpec(g) for g in ("quangtri-small", "quangtri-medium", "quangtri-large")], a.scenarios // 3))
     if "exact" in a.which:
         spec = ScenarioSpec("quangtri-medium", vehicles=("pickup",), time_budget_min=100, n_events=0)
-        dump("exact", studies.exact_gap(spec, (6, 8, 10, 12), a.scenarios, 60, a.workers))
+        dump("exact", studies.exact_gap(spec, (6, 8, 10, 12, 14), a.scenarios, 60, a.workers))
     if "sensitivity" in a.which:
         dump("sensitivity", studies.sensitivity(base, a.scenarios, 60, a.workers))
     if "vehicles" in a.which:
@@ -98,6 +98,27 @@ def cmd_plan(a) -> None:
     cfg = SuiteConfig("plan", spec, iterations=a.iterations, algo_seed=a.algo_seed)
     art = build_artifact(a.id or sc.id, a.title or sc.id, cfg, sc, graph, tuple(a.algorithms), a.note)
     print("đã ghi", save_artifact(art, Path(a.out)))
+
+
+def cmd_uav(a) -> None:
+    """Nhận diện trên ảnh UAV rồi gắn kết quả vào mạng đường."""
+    from research_core.uav.detector import YoloDetector
+    from research_core.uav.pipeline import observe, simulate_poses
+
+    graph = get_graph(a.graph)
+    images = sorted(p for p in Path(a.images).iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
+    if not images:
+        raise SystemExit(f"Không có ảnh trong {a.images}")
+    sc = generate(graph, ScenarioSpec(a.graph, time_budget_min=70), a.seed)
+    poses = simulate_poses(graph, sc, len(images), a.seed, a.altitude)
+    obs = observe(graph, images[: len(poses)], poses, YoloDetector(a.weights, a.conf, a.imgsz), a.t_sim)
+    obs |= {"model": Path(a.weights).stem, "source": a.source}
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(obs, ensure_ascii=False, indent=1), encoding="utf-8")
+    n = sum(len(i["detections"]) for i in obs["images"])
+    print(f"{len(obs['images'])} ảnh, {n} phát hiện, {len(obs['obstruction'])} cạnh có vật cản, "
+          f"{len(obs['persons'])} điểm nghi có người → {out}")
 
 
 def cmd_report(a) -> None:
@@ -158,6 +179,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--note", default="")
     p.add_argument("--out", default=str(ROOT / "artifacts" / "runs"))
     p.set_defaults(fn=cmd_plan)
+
+    p = sub.add_parser("uav", help="nhận diện YOLOv8 trên ảnh UAV, xuất observations.json (extra [uav])")
+    p.add_argument("--images", required=True)
+    p.add_argument("--graph", default="quangtri-medium")
+    p.add_argument("--seed", type=int, default=0, help="seed của kịch bản mà ảnh được đặt vào")
+    p.add_argument("--weights", default="yolov8n-obb.pt")
+    p.add_argument("--conf", type=float, default=0.4)
+    p.add_argument("--imgsz", type=int, default=1024)
+    p.add_argument("--source", default="Ảnh: bộ dữ liệu RescueNet (Rahnemoonfar và cộng sự, 2023).")
+    p.add_argument("--altitude", type=float, default=60)
+    p.add_argument("--t-sim", type=float, default=30)
+    p.add_argument("--out", default=str(ROOT / "artifacts" / "uav" / "observations.json"))
+    p.set_defaults(fn=cmd_uav)
 
     p = sub.add_parser("report", help="tổng hợp bảng và hình từ thư mục runs")
     p.add_argument("--runs", default="runs")

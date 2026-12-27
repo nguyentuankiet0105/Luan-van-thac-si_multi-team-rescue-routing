@@ -32,3 +32,12 @@ suites:
   - {name: reopen, presets: [mmas_warm, mmas_plain, mmas_cold], scenario: {reopen: true}}
   - {name: risk-max, risk_mode: max, presets: [mmas_warm, mmas_plain, mmas_cold]}
   - {name: risk-neglog, risk_mode: neglog, presets: [mmas_warm, mmas_plain, mmas_cold]}
+  # Kiểm tra riêng vùng "ngân sách nhỏ, sự cố nặng", nơi reset theo mức ảnh hưởng được kỳ vọng có ích nhất.
+  - name: budget-020-high
+    iterations: 20
+    presets: [mmas_warm, mmas_plain, mmas_cold, mmas_noreset]
+    scenario: {intensity: high}
+  - name: budget-020-large
+    iterations: 20
+    presets: [mmas_warm, mmas_plain, mmas_cold, mmas_noreset]
+    scenario: {graph_id: quangtri-large, time_budget_min: 100}

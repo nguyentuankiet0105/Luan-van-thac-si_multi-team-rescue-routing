@@ -6,7 +6,14 @@ import random
 from dataclasses import dataclass, replace
 
 from research_core.domain.models import (
-    NO_HAZARD, VEHICLES, Event, Hazard, Scenario, Team, VehicleType, VictimSite,
+    NO_HAZARD,
+    VEHICLES,
+    Event,
+    Hazard,
+    Scenario,
+    Team,
+    VehicleType,
+    VictimSite,
 )
 from research_core.roadgraph.graph import RoadGraph, haversine_m
 

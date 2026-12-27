@@ -86,11 +86,13 @@ def _sens_one(spec: ScenarioSpec, seed: int, iterations: int, algo_seed: int) ->
     graph = get_graph(spec.graph_id)
     sc = generate(graph, spec, seed)
     rows, base = [], None
-    for name, kw in [("base", {}), *((f"{p}{s:+.0%}", {f"{p}_scale": 1 + s})
+    # "seed khác" là mức nền: độ lệch chỉ do tính ngẫu nhiên của thuật toán, không đổi hệ số nào.
+    for name, kw in [("base", {}), ("seed khác", {}), *((f"{p}{s:+.0%}", {f"{p}_scale": 1 + s})
                                      for p in ("risk", "speed", "threshold") for s in (-.3, .3))]:
         expert = ExpertSystem(**kw)
         inst = build_instances(graph, sc, expert=expert)[0][-1]
-        res = MMASSolver(MMASConfig(), make_rng(algo_seed, seed)).solve(inst, iterations)
+        rng = make_rng(algo_seed + (name == "seed khác"), seed)
+        res = MMASSolver(MMASConfig(), rng).solve(inst, iterations)
         best = min(res.archive, key=inst.scalar)
         served = frozenset(s for r in best.routes for s in r)
         assign = {s: k for k, r in enumerate(best.routes) for s in r}
