@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import { MapView, Status } from "@/components/ui";
-import { num, useJson } from "@/lib/data";
+import { dataUrl, num, useJson } from "@/lib/data";
 import type { Graph, Observations } from "@/lib/types";
 
 const NAME: Record<string, string> = { person: "người", car: "ô tô", truck: "xe tải", bus: "xe buýt", motorcycle: "xe máy", boat: "thuyền" };
@@ -29,7 +29,7 @@ export default function Uav() {
         <section className="panel">
           <div className="uavimg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/uav/images/${img.file}`} alt={`Ảnh UAV ${i + 1}`} hidden={missing} onError={() => setMissing(true)} />
+            <img src={dataUrl(`/api/uav/images/${img.file}`)} alt={`Ảnh UAV ${i + 1}`} hidden={missing} onError={() => setMissing(true)} />
             {missing && <p className="lead">Ảnh gốc không nằm trong repo. Chạy <b>python scripts/fetch_uav_images.py</b> để tải về; kết quả nhận diện vẫn xem được ở bảng dưới.</p>}
             <svg style={missing ? { display: "none" } : undefined} viewBox={`0 0 ${img.width} ${img.height}`} aria-hidden="true">
               {img.detections.map((d, k) => (

@@ -2,12 +2,22 @@
 import { useEffect, useState } from "react";
 import type { Epoch, Leg, Plan, Run } from "./types";
 
+const STATIC = process.env.NEXT_PUBLIC_STATIC === "1";
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+/** Đổi đường dẫn API thành file tĩnh khi web được xuất không kèm máy chủ. */
+export function dataUrl(path: string): string {
+  if (!STATIC) return path;
+  const p = path.replace(/^\/api\//, "");
+  return `${BASE}/data/${p === "runs" ? "runs/index" : p}${p.startsWith("uav/images/") ? "" : ".json"}`;
+}
+
 const cache = new Map<string, Promise<unknown>>();
 
 function load(url: string): Promise<unknown> {
   let p = cache.get(url);
   if (!p) {
-    p = fetch(url).then((r) => {
+    p = fetch(dataUrl(url)).then((r) => {
       if (!r.ok) throw new Error(r.status === 404 ? "Không tìm thấy dữ liệu" : `Máy chủ trả lỗi ${r.status}`);
       return r.json();
     });

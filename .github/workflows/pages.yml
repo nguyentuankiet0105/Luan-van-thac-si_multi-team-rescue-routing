@@ -1,0 +1,44 @@
+name: Deploy web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json}
+      - uses: actions/cache@v4
+        with:
+          path: artifacts/uav/images
+          key: uav-${{ hashFiles('scripts/fetch_uav_images.py') }}
+      - run: python3 scripts/fetch_uav_images.py
+        continue-on-error: true  # thiếu ảnh thì trang UAV vẫn hiện bảng kết quả
+      - run: python3 scripts/export_static_data.py
+      - run: npm ci
+        working-directory: apps/web
+      - run: npm run build
+        working-directory: apps/web
+        env:
+          RESCUE_STATIC: "1"
+          RESCUE_BASE_PATH: /${{ github.event.repository.name }}
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: apps/web/out}
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

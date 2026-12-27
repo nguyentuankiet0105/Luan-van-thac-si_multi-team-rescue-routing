@@ -6,6 +6,12 @@ Sau thiên tai, nhiều đoạn đường bị chặn hoặc chỉ một số ph
 
 ![Bản cho chỉ huy](docs/hinh/s4-chi-huy.jpg)
 
+## Bản web trực tuyến
+
+<https://nguyentuankiet0105.github.io/Luan-van-thac-si_multi-team-rescue-routing/>
+
+Đây là bản tĩnh trên GitHub Pages, tự cập nhật mỗi khi nhánh `main` đổi. Nó hiển thị các lần chạy đã lưu trong `artifacts/runs`: chạy lệnh `plan`, commit kết quả rồi push là lần chạy mới xuất hiện. Cần bật một lần tại Settings → Pages → Source: GitHub Actions.
+
 ## Chạy thử
 
 Cần Python 3.11 trở lên và Node.js 22. Repo đã có sẵn đồ thị và bốn lần chạy mẫu.

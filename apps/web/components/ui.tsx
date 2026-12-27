@@ -9,7 +9,7 @@ export const MapView = dynamic(() => import("./MapView"), { ssr: false, loading:
 
 export function Status({ error, what = "dữ liệu" }: { error?: string; what?: string }) {
   if (!error) return <p className="status" role="status">Đang tải {what}…</p>;
-  return <p className="status error" role="alert">{error}. Kiểm tra API đã chạy ở cổng 8000 chưa, rồi tải lại trang.</p>;
+  return <p className="status error" role="alert">{error}. {process.env.NEXT_PUBLIC_STATIC ? "Hãy tải lại trang." : "Kiểm tra API đã chạy ở cổng 8000 chưa, rồi tải lại trang."}</p>;
 }
 
 export function useRun(id: string) {
@@ -19,7 +19,7 @@ export function useRun(id: string) {
 }
 
 export function RunHeader({ run }: { run: Run }) {
-  const path = usePathname();
+  const path = usePathname().replace(/\/$/, "");
   const base = `/runs/${run.id}`;
   return (
     <header className="runhead">

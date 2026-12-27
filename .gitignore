@@ -13,3 +13,4 @@ out/
 /artifacts/uav/images/
 *.tsbuildinfo
 next-env.d.ts
+/apps/web/public/data/
