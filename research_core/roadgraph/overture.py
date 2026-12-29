@@ -27,8 +27,9 @@ def _wkb_line(b: bytes) -> list[tuple[float, float]]:
     return [(c[i + 1], c[i]) for i in range(0, 2 * n, 2)]
 
 
-def fetch_segments(bbox: tuple[float, float, float, float], release: str) -> list[dict]:
-    """bbox = (tây, nam, đông, bắc)."""
+def fetch_rows(kind: str, bbox: tuple[float, float, float, float], release: str,
+               columns: list[str] | None = None) -> list[dict]:
+    """Đọc một lớp Overture trong vùng bbox = (tây, nam, đông, bắc). kind ví dụ "buildings/type=building"."""
     import pyarrow.compute as pc
     import pyarrow.dataset as ds
     from pyarrow import fs
@@ -39,12 +40,19 @@ def fetch_segments(bbox: tuple[float, float, float, float], release: str) -> lis
         opts["proxy_options"] = os.environ["HTTPS_PROXY"]
     if os.environ.get("SSL_CERT_FILE"):
         opts["tls_ca_file_path"] = os.environ["SSL_CERT_FILE"]
-    d = ds.dataset(f"overturemaps-us-west-2/release/{release}/theme=transportation/type=segment/",
+    d = ds.dataset(f"overturemaps-us-west-2/release/{release}/theme={kind}/",
                    filesystem=fs.S3FileSystem(**opts), format="parquet")
     w, s, e, n = bbox
     flt = ((pc.field("bbox", "xmin") < e) & (pc.field("bbox", "xmax") > w) & (pc.field("bbox", "ymin") < n)
-           & (pc.field("bbox", "ymax") > s) & (pc.field("subtype") == "road"))
-    return d.to_table(filter=flt, columns=["id", "geometry", "connectors", "class", "road_flags", "names"]).to_pylist()
+           & (pc.field("bbox", "ymax") > s))
+    return d.to_table(filter=flt, columns=columns).to_pylist()
+
+
+def fetch_segments(bbox: tuple[float, float, float, float], release: str) -> list[dict]:
+    """bbox = (tây, nam, đông, bắc)."""
+    rows = fetch_rows("transportation/type=segment", bbox, release,
+                      ["id", "geometry", "connectors", "class", "road_flags", "names", "subtype"])
+    return [r for r in rows if r["subtype"] == "road"]
 
 
 def to_raw(rows: list[dict], bbox: tuple[float, float, float, float], classes: set[str]) -> list[RawSegment]:

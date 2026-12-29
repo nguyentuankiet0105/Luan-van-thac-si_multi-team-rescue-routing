@@ -62,3 +62,4 @@ flowchart LR
 - **YOLO không nhận diện ngập lụt hay sạt lở.** Vị trí ảnh UAV trong bản minh họa là mô phỏng vì bộ ảnh không công bố tọa độ.
 - **D\* Lite quy về LPA\*** vì một lần tìm kiếm phục vụ mọi đích, nên heuristic bằng 0.
 - **Đường coi là hai chiều**, không áp dụng quy định một chiều.
+- **Phố 3D chỉ để minh họa.** Vị trí nhà, đường, bờ sông và cầu là dữ liệu thật; chiều cao nhà hầu hết được ước lượng từ diện tích nền, mặt tiền và cây là hình minh họa. Nước dâng đều trên mặt đất phẳng, không phải mô phỏng thủy lực. Trạng thái của xe ở từng mức nước do hệ chuyên gia tính sẵn, web không chép lại luật. Cảnh này chưa nối với bài toán định tuyến.

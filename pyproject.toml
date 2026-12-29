@@ -11,7 +11,7 @@ dependencies = ["numpy>=1.26", "scipy>=1.11", "pyyaml>=6"]
 
 [project.optional-dependencies]
 api = ["fastapi>=0.110", "uvicorn>=0.29"]
-data = ["pyarrow>=16", "pillow>=10"]
+data = ["pyarrow>=16", "pillow>=10", "shapely>=2.1"]
 osm = ["osmnx>=2.0"]
 uav = ["ultralytics>=8.2", "pillow>=10"]
 plot = ["matplotlib>=3.8"]

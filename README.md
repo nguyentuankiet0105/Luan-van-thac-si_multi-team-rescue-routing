@@ -35,8 +35,11 @@ Hoặc dùng Docker: `docker compose up --build`.
 | Màn hình | Nội dung |
 |---|---|
 | Mô phỏng | Với mỗi sự cố: đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe chạy theo tuyến. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
+| Phố 3D | Đường Bạch Đằng, Đà Nẵng dựng bằng Three.js: xem toàn cảnh, đi dọc phố, đi theo xe cứu hộ, đổi ngày đêm; kéo mực nước để xem xe nào còn đi được theo hệ chuyên gia |
 | Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
+
+![Phố 3D: đường Bạch Đằng nhìn từ Cầu Rồng](docs/hinh/pho-3d.jpg)
 
 ## Lập kế hoạch cho tình huống mới
 
@@ -85,6 +88,7 @@ lint-imports
 
 - Mạng đường: © OpenStreetMap contributors, qua Overture Maps bản 2026-12-16.0, giấy phép ODbL 1.0. Dựng lại bằng `pip install -e ".[data]"` rồi `python scripts/build_graphs.py`.
 - Độ cao: AWS Terrain Tiles.
+- Phố 3D: dấu nhà của OpenStreetMap, Microsoft và Google qua Overture Maps cùng bản trên. Dựng lại bằng `python scripts/build_street3d.py`; phải chạy lại khi sửa luật ngập hoặc năng lực phương tiện.
 - Ảnh UAV: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Các nơi phát hành ghi giấy phép khác nhau nên repo và bản web trực tuyến không chứa ảnh.
 - Ultralytics YOLOv8: AGPL-3.0, chỉ cần khi cài phần `[uav]`.
 

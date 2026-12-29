@@ -7,6 +7,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 /** Đổi đường dẫn API thành file tĩnh khi web được xuất không kèm máy chủ. */
 export function dataUrl(path: string): string {
+  if (path.startsWith("/street3d/")) return BASE + path; // file có sẵn trong public, không qua API
   if (!STATIC) return path;
   const p = path.replace(/^\/api\//, "");
   return `${BASE}/data/${p === "runs" ? "runs/index" : p}${p.startsWith("uav/images/") ? "" : ".json"}`;

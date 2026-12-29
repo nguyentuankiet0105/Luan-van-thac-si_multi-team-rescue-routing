@@ -15,7 +15,7 @@ export function TopNav() {
   const on = (p: string) => (p === "/" ? path === "/" || path.startsWith("/runs") : path.startsWith(p));
   return (
     <nav aria-label="Chính">
-      {[["/", "Mô phỏng"], ["/uav", "Ảnh UAV"], ["/report", "Kết quả nghiên cứu"]].map(([p, t]) => (
+      {[["/", "Mô phỏng"], ["/street", "Phố 3D"], ["/uav", "Ảnh UAV"], ["/report", "Kết quả nghiên cứu"]].map(([p, t]) => (
         <Link key={p} href={p} aria-current={on(p) ? "page" : undefined}>{t}</Link>
       ))}
     </nav>
