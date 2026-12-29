@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { num, placeNames } from "@/lib/data";
 import { KINDS, type Kind } from "@/lib/scene3d/disasters";
 import { MissionEngine, TEAM_TONES } from "@/lib/scene3d/engine";
+import type { Report } from "@/lib/scene3d/report";
 import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
 import type { Graph, Run } from "@/lib/types";
 import { VehicleIcon } from "./ui";
@@ -16,7 +17,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
   const stage = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), pip = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null);
   const engine = useRef<MissionEngine | null>(null), count = useRef(0);
   const [load, setLoad] = useState(0), [failed, setFailed] = useState(false), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
-  const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [best, setBest] = useState<number | null>(null);
+  const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [tried, setTried] = useState(false), [best, setBest] = useState<number | null>(null);
   const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + s.people, 0), [run]);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
   const again = act((e) => { setToasts([]); setPlaying(true); e.restart(); });
   const flying = phase === "scan" || phase === "incident", manual = !!hud && hud.cam === "uav" && !hud.auto && phase !== "ready" && phase !== "end";
   const playable = !!hud && phase !== "ready" && phase !== "end";
+  const near = !!hud?.focus; useEffect(() => { if (near) setTried(true); }, [near]);
   const step = phase === "scan" ? 0 : phase === "search" ? 1 : 2;
   const cam = (c: Cam, name: string) => <button aria-pressed={hud?.cam === c} onClick={act((e) => e.setCam(c))}>{name}</button>;
 
@@ -56,7 +58,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             <p className="keys"><span><kbd>W</kbd><kbd>S</kbd> tiến, lùi</span><span><kbd>A</kbd><kbd>D</kbd> xoay</span><span><kbd>E</kbd><kbd>Q</kbd> lên, xuống</span><span><kbd>Shift</kbd> tăng tốc</span></p>
           </div></div>)}
 
-        {hud && phase !== "ready" && phase !== "end" && (
+        {hud && phase !== "ready" && phase !== "end" && !hud.focus && (
           <section className="hud goal" aria-live="polite">
             <ol>{STEPS.map(([k, name], i) => <li key={k} data-state={phase === "incident" ? "off" : i < step ? "done" : i === step ? "on" : "off"}>{name}</li>)}</ol>
             {phase === "scan" && <>
@@ -77,9 +79,12 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}<li><i className="wet" />Nước ngập</li></ul>
           </section>)}
 
+        {hud?.focus && <Brief f={hud.focus} onClose={act((e) => e.leave())} onTeam={(k) => engine.current?.setCam(`team:${k}`)} />}
+        {hud?.cam === "overview" && phase !== "ready" && phase !== "end" && !tried && <p className="hint3d">Bấm vào nhãn, đoạn đường hoặc bản đồ nhỏ để xem gần</p>}
+
         <canvas className="hud radar" ref={map} width={420} height={390} hidden={!hud || phase === "ready"} aria-label="Bản đồ nhỏ" />
 
-        <figure className="hud eye" hidden={!flying}>
+        <figure className="hud eye" hidden={!flying || !!hud?.focus}>
           <canvas ref={pip} aria-label="Hình từ camera UAV" />
           <figcaption><span className="rec">Camera UAV</span><span>cao {num(hud?.alt ?? 0, 0)} m</span></figcaption>
         </figure>
@@ -93,7 +98,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
               <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, places) : "Chờ tuyến mới"}</small></span>
               <em>{t.got}/{t.total}</em></button></li>))}</ul>)}
 
-        {phase === "end" && hud && (
+        {phase === "end" && hud && !hud.focus && (
           <div className="cover low"><div className="card">
             <p className="eyebrow">Hoàn thành nhiệm vụ</p>
             <h1>{hud.saved}/{total} người đã được cứu</h1>
@@ -132,6 +137,21 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
         </ul>
       </details>
     </div>
+  );
+}
+
+const PASS = { AVAILABLE: "Đi được", CONDITIONAL: "Đi chậm", BLOCKED: "Không qua được" } as const;
+/** Hiện trạng và cảnh báo của nơi vừa bấm vào. */
+function Brief({ f, onClose, onTeam }: { f: Report; onClose: () => void; onTeam: (k: number) => void }) {
+  return (
+    <section className="hud brief" style={{ "--tone": f.tone } as React.CSSProperties} aria-label="Cảnh báo khu vực">
+      <button className="shut" onClick={onClose} aria-label="Đóng, quay lại góc nhìn trước"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+      <h2>{f.title}</h2><p className="where">{f.place}</p>
+      <p className="level" data-level={f.level}>{f.verdict}</p>
+      {f.alerts.length > 0 && <ul>{f.alerts.map((a) => <li key={a}>{a}</li>)}</ul>}
+      {f.status && <p className="aid">{f.status} {f.team != null && <button onClick={() => onTeam(f.team!)}>Đi theo đội này</button>}</p>}
+      {f.roads.length > 0 && <><h3>{f.roadsOf}</h3><dl>{f.roads.map((r) => <div key={r.state + r.why}><dt>{r.vehicles.join(", ")}</dt><dd data-state={r.state}><b>{PASS[r.state]}</b>{r.why && <small>{r.why}</small>}</dd></div>)}</dl></>}
+    </section>
   );
 }
 

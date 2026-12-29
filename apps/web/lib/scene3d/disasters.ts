@@ -11,8 +11,8 @@ export const KINDS: Record<Kind, { name: string; color: string }> = {
   tree: { name: "Cây đổ", color: "#5fd068" }, collapse: { name: "Sập công trình", color: "#d9a066" },
   fire: { name: "Hỏa hoạn", color: "#ff5a36" }, electric: { name: "Rò điện", color: "#ffe03a" },
 };
-/** Một sự cố trong cảnh. `falls` là mã tòa nhà bị sập. */
-export interface Spot { kind: Kind; edge: number; at: THREE.Vector3; seen: boolean; fall?: number }
+/** Một sự cố trong cảnh. `fall` là mã tòa nhà bị sập, `core` là đỉnh tòa nhà cháy hoặc sập. */
+export interface Spot { kind: Kind; edge: number; at: THREE.Vector3; seen: boolean; fall?: number; core?: THREE.Vector3 }
 interface House { id: number; x: number; z: number; r: number; h: number }
 
 /** Các hạt lửa, khói, bụi: vị trí tính trong shader nên không tốn CPU. */
@@ -102,7 +102,7 @@ export class Disasters {
   private ruins(spots: Spot[], down: boolean) {
     const R = rng(41), bits: { p: THREE.Vector3; s: THREE.Vector3; r: THREE.Euler; c: string }[] = [];
     spots.forEach((s) => {
-      const h = this.house("collapse", s.edge, s.at); if (!h) return;
+      const h = this.house("collapse", s.edge, s.at); if (!h) return; s.core = new THREE.Vector3(h.x, h.h, h.z);
       if (s.fall == null) { s.fall = h.id; this.falling.push({ id: h.id, k: 0, go: down }); }
       const to = new THREE.Vector2(s.at.x - h.x, s.at.z - h.z), n = 150;
       for (let k = 0; k < n; k++) {
@@ -122,6 +122,7 @@ export class Disasters {
     const flame = { rise: 13, size: 6.5, speed: 0.95, from: "#ffd35a", to: "#ff2d06", alpha: 0.85, glow: true, grow: 0.35, map: this.soft };
     for (const s of spots) {
       const h = this.house("fire", s.edge, s.at), p = h ? new THREE.Vector3(h.x, h.h, h.z) : s.at.clone().setY(0.5), wide = h ? h.r * 0.62 : 3, k = h ? Math.min(1, (h.r * 0.95) / (Math.hypot(s.at.x - h.x, s.at.z - h.z) || 1)) : 0;
+      if (h) s.core = new THREE.Vector3(h.x, h.h, h.z);
       // Lửa táp ra phía mặt đường
       const face = h ? new THREE.Vector3(h.x + (s.at.x - h.x) * k, h.h * 0.35, h.z + (s.at.z - h.z) * k) : p;
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(46, 46).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.soft, color: "#ff6a1e", transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.set(s.at.x, 0.4, s.at.z);

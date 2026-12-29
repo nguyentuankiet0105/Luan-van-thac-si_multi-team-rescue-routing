@@ -1,4 +1,5 @@
 import type { Kind } from "./disasters";
+import type { Report } from "./report";
 
 type Ring = number[]; // x0, y0, x1, y1, … (dm)
 export type Rings = Ring[]; // vòng ngoài, rồi các lỗ
@@ -23,7 +24,7 @@ export interface SceneData {
 }
 
 export type Phase = "ready" | "scan" | "incident" | "search" | "drive" | "end";
-export type Cam = "uav" | "overview" | "street" | `team:${number}`;
+export type Cam = "uav" | "overview" | "street" | "focus" | `team:${number}`;
 export interface TeamHud { got: number; total: number; people: number; doing: "go" | "serve" | "wait" | "done"; site?: number }
 /** Ảnh chụp trạng thái nhiệm vụ, engine gửi cho giao diện vài lần mỗi giây. */
 export interface Hud {
@@ -33,5 +34,6 @@ export interface Hud {
   alt: number;
   iter: number; iters: number; kept: number;
   minute: number; saved: number; teams: TeamHud[];
+  focus: Report | null; // nơi đang xem gần
 }
 export interface Toast { id: number; text: string; tone: "find" | "bad" | "good" | "warn" }
