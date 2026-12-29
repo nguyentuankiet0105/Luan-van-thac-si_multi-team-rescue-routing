@@ -14,7 +14,7 @@ import type { Cam, Hud, Phase, SceneData, TeamHud, Toast } from "./types";
 export interface Screens { box: HTMLElement; pip: HTMLCanvasElement; map: HTMLCanvasElement }
 export interface Events { onHud(h: Hud): void; onToast(t: Omit<Toast, "id">): void }
 // Các mức chất lượng: độ phân giải tối đa, vẽ lại bóng đổ và camera UAV sau mấy khung hình.
-const TIERS = [{ ratio: 2, shadow: 2, eye: 1 }, { ratio: 1.25, shadow: 3, eye: 2 }, { ratio: 1, shadow: 4, eye: 3 }, { ratio: 0.8, shadow: 6, eye: 3 }, { ratio: 0.65, shadow: 8, eye: 4 }];
+const TIERS = [{ ratio: 2, shadow: 2, eye: 1 }, { ratio: 1.25, shadow: 3, eye: 2 }, { ratio: 1, shadow: 4, eye: 3 }, { ratio: 0.85, shadow: 8, eye: 4 }];
 const ENOUGH = 0.7; // tự lái: đủ người rồi thì chỉ cần quét chừng này diện tích
 const UP = new THREE.Vector3(0, 1, 0), SWATH = 235, WALK_MPS = 7;
 export const TEAM_TONES = ["#4aa3ff", "#b48cff", "#21d19f", "#ff7ac2", "#ffc14a", "#5fe0f0"];
@@ -108,7 +108,7 @@ export class MissionEngine {
     this.disasters = new Disasters(this.field, this.lines, data, this.victims.map((v) => v.at), (id, k) => this.city.sink(id, k), (x, z) => this.flood.at(x, z)); this.scene.add(this.disasters.group);
     // Mỗi loại sự cố có sẵn vài nhãn, gắn vào sự cố nào đang có trong mốc hiện tại.
     for (const kind of Object.keys(KINDS) as Kind[]) for (let i = 0; i < 4; i++) {
-      const at = new THREE.Vector3(), el = this.tag(KINDS[kind].name, at, "haz3d", () => { const s = this.disasters.spots.filter((q) => q.kind === kind)[i]; if (s) at.set(s.at.x, 13, s.at.z); return !!s?.seen; }, 750); el.style.setProperty("--tone", KINDS[kind].color);
+      const at = new THREE.Vector3(), el = this.tag(KINDS[kind].name, at, "haz3d", () => { const s = this.disasters.spots.filter((q) => q.kind === kind)[i]; if (s) at.set(s.at.x, 13, s.at.z); return !!s?.seen; }, 1300); el.style.setProperty("--tone", KINDS[kind].color);
     }
     run.teams.forEach((t, k) => {
       const g = rescueVehicle(t.vehicle); g.scale.setScalar(1.25); this.scene.add(g);
@@ -268,9 +268,9 @@ export class MissionEngine {
     this.raf = requestAnimationFrame(this.loop);
     const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.1);
     // Máy yếu: hạ dần độ phân giải, rồi vẽ bóng đổ và camera UAV thưa hơn. Không tắt hẳn bóng vì phải dịch lại mọi shader.
-    const gap = now - this.last; if (!document.hidden && gap < 400) this.pace += (gap - this.pace) * 0.03;
+    const gap = now - this.last; if (!document.hidden && gap < 150) this.pace += (gap - this.pace) * 0.03;
     this.last = now; this.frame++;
-    if (this.pace > 27 && now - this.tuned > 1800 && this.tier < TIERS.length - 1) { this.tuned = now; this.tier++; this.pace = 20; this.renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[this.tier].ratio)); this.resize(); }
+    if (this.pace > 35 && now - this.tuned > 2500 && this.tier < TIERS.length - 1) { this.tuned = now; this.tier++; this.pace = 20; this.renderer.setPixelRatio(Math.min(devicePixelRatio, TIERS[this.tier].ratio)); this.resize(); }
     this.sun.shadow.needsUpdate = this.frame % TIERS[this.tier].shadow === 0;
     this.tick(dt, now / 1000); this.draw();
     this.sound.hum(this.playing && !document.hidden && this.phase !== "ready" && this.phase !== "end" ? (this.cam === "uav" ? 1 : 0.15) : 0, Math.hypot(this.drone.vx, this.drone.vz));
