@@ -63,7 +63,7 @@ export class Disasters {
   }
   reset() { this.spots.length = 0; this.taken.clear(); this.falling.forEach((f) => this.sink(f.id, 0)); this.falling = []; this.clear(); }
   private clear() { for (const o of [...this.group.children]) { o.removeFromParent(); o.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose(); for (const k of [m.material].flat()) (k as THREE.Material | undefined)?.dispose(); }); } this.arcs = []; this.rings = []; this.owned = []; }
-  private own(s: Spot, ...l: THREE.Object3D[]) { for (const o of l) { o.userData.y = o.position.y; this.owned.push({ o, s }); this.group.add(o); } }
+  private own(s: Spot, ...l: THREE.Object3D[]) { for (const o of l) { o.userData.y = o.position.y; o.renderOrder = 2; /* vẽ sau mặt nước */ this.owned.push({ o, s }); this.group.add(o); } }
 
   /** Dựng lại theo tình trạng của mốc; trả về các sự cố vừa xuất hiện. */
   enter(epoch: Epoch): Spot[] {
