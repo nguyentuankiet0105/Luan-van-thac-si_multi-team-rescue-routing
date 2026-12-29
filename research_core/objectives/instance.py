@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 
 from research_core.domain.models import Plan
@@ -13,6 +13,14 @@ Routes = tuple[tuple[int, ...], ...]
 
 @dataclass(frozen=True)
 class TaskInstance:
+    """Đỉnh 0..K-1 là nơi các đội đang đứng, K..K+n-1 là các điểm nạn nhân.
+
+    Mỗi đội đi theo thứ tự các điểm được giao và tuân theo một quy tắc cố định về chỗ trên xe:
+    không đủ chỗ cho cả nhóm ở điểm kế tiếp thì về trạm trả người trước; nhóm đông hơn sức chứa thì chạy
+    thêm chuyến đi về giữa điểm đó và trạm; xong điểm cuối thì về trạm. Vì vậy nghiệm vẫn chỉ là thứ tự
+    các điểm, còn các chuyến về được suy ra. Bỏ trống `people` là bài toán không giới hạn chỗ, không về trạm.
+    """
+
     vehicles: tuple[str, ...]
     time: dict[str, list[list[float]]]
     risk: dict[str, list[list[float]]]
@@ -21,6 +29,14 @@ class TaskInstance:
     time_budget: list[float]
     fuel_budget: list[float]
     risk_mode: str = "sum"
+    people: tuple[int, ...] = ()  # số người còn ở mỗi điểm
+    seats: tuple[int, ...] = ()  # sức chứa của từng đội
+    load: tuple[int, ...] = ()  # số người đang có trên xe của từng đội
+    # Từ trạm gần nhất (theo thời gian) tới từng đỉnh: base[v][i] là số thứ tự trạm,
+    # home[v] = (phút, rủi ro, nhiên liệu) theo đỉnh, via[v] = ma trận (i, j) khi ghé trạm gần i rồi mới tới j.
+    base: dict[str, list[int]] = field(default_factory=dict)
+    home: dict[str, tuple[list[float], ...]] = field(default_factory=dict)
+    via: dict[str, tuple[list[list[float]], ...]] = field(default_factory=dict)
 
     @property
     def K(self) -> int:
@@ -30,34 +46,86 @@ class TaskInstance:
     def n(self) -> int:
         return len(self.service)
 
-    def route_metrics(self, k: int, route) -> tuple[float, float, float]:
-        """(phút kể cả thời gian cứu hộ, rủi ro, nhiên liệu) của đội k; INF nếu có chặng không đi được."""
-        v, K = self.vehicles[k], self.K
-        T, R, F = self.time[v], self.risk[v], self.fuel[v]
-        t = r = f = 0.0
-        cur = k
+    def start_load(self, k: int) -> int:
+        return self.load[k] if self.load else 0
+
+    def shuttles(self, k: int, s: int) -> int:
+        """Số chuyến đi về phải chạy thêm vì nhóm ở điểm s đông hơn sức chứa."""
+        return max(-(-self.people[s] // self.seats[k]) - 1, 0) if self.people else 0
+
+    def extend(self, k: int, cur: int, load: int, s: int) -> tuple[float, float, float, int]:
+        """Đội k từ đỉnh `cur`, đang chở `load` người, tới đón hết điểm s: (phút, rủi ro, nhiên liệu, tải mới)."""
+        v, j = self.vehicles[k], self.K + s
+        if not self.people:
+            return self.time[v][cur][j] + self.service[s], self.risk[v][cur][j], self.fuel[v][cur][j], 0
+        p, seats = self.people[s], self.seats[k]
+        if load and load + p > seats:
+            t, r, f = (m[cur][j] for m in self.via[v])
+            load = 0
+        else:
+            t, r, f = self.time[v][cur][j], self.risk[v][cur][j], self.fuel[v][cur][j]
+        extra = self.shuttles(k, s)
+        if extra:
+            dt, dr, df = (m[j][j] for m in self.via[v])
+            t, f = t + extra * dt, f + extra * df
+            r = max(r, dr) if self.risk_mode == "max" else r + extra * dr
+        return t + self.service[s], r, f, load + p - extra * seats
+
+    def back(self, k: int, cur: int) -> tuple[float, float, float]:
+        """Chặng từ `cur` về trạm gần nhất. Đội chưa đi đâu mà không có lối về thì đứng yên, không tính gì."""
+        if not self.people:
+            return 0.0, 0.0, 0.0
+        t, r, f = (m[cur] for m in self.home[self.vehicles[k]])
+        return (0.0, 0.0, 0.0) if cur == k and t == INF else (t, r, f)
+
+    def visits(self, k: int, route) -> list[int]:
+        """Các đỉnh đội k lần lượt ghé khi theo `route`, kể cả trạm (đánh số từ K+n), kết thúc ở trạm.
+
+        Nhóm đông hơn sức chứa thì điểm đó xuất hiện nhiều lần, xen giữa là các lần về trạm.
+        """
+        N, out, cur, load = self.K + self.n, [], k, self.start_load(k)
+        base = self.base.get(self.vehicles[k], [])
         for s in route:
-            j = K + s
-            t += T[cur][j] + self.service[s]
-            r = max(r, R[cur][j]) if self.risk_mode == "max" else r + R[cur][j]
-            f += F[cur][j]
-            cur = j
-        return t, r, f
+            j = self.K + s
+            if base and load and load + self.people[s] > self.seats[k]:
+                out.append(N + base[cur])
+            out.append(j)
+            for _ in range(self.shuttles(k, s)):
+                out += [N + base[j], j]
+            load, cur = self.extend(k, cur, load, s)[3], j
+        if base and self.home[self.vehicles[k]][0][cur] < INF:
+            out.append(N + base[cur])
+        return out
+
+    def fits(self, k: int, cur: int, t: float, f: float) -> bool:
+        """Đứng ở `cur` sau t phút và f nhiên liệu thì còn đủ tài nguyên để về trạm không."""
+        ht, _, hf = self.back(k, cur)
+        return t + ht <= self.time_budget[k] and f + hf <= self.fuel_budget[k]
+
+    def route_metrics(self, k: int, route) -> tuple[float, float, float]:
+        """(phút kể cả cứu hộ và các chuyến về trạm, rủi ro, nhiên liệu) của đội k; INF nếu có chặng không đi được."""
+        t = r = f = 0.0
+        cur, load = k, self.start_load(k)
+        worst = self.risk_mode == "max"
+        for s in route:
+            dt, dr, df, load = self.extend(k, cur, load, s)
+            t, f, r = t + dt, f + df, max(r, dr) if worst else r + dr
+            cur = self.K + s
+        dt, dr, df = self.back(k, cur)
+        return t + dt, max(r, dr) if worst else r + dr, f + df
 
     def feasible_prefix(self, k: int, route) -> tuple[int, ...]:
-        """Phần đầu dài nhất của tuyến còn đi được và trong giới hạn tài nguyên."""
-        v, K = self.vehicles[k], self.K
+        """Phần đầu dài nhất của tuyến còn đi được, còn trong giới hạn tài nguyên và còn về được trạm."""
         t = f = 0.0
-        cur, out = k, []
-        for s in route:
-            j = K + s
-            t += self.time[v][cur][j] + self.service[s]
-            f += self.fuel[v][cur][j]
+        cur, load, keep = k, self.start_load(k), 0
+        for i, s in enumerate(route):
+            dt, _, df, load = self.extend(k, cur, load, s)
+            t, f, cur = t + dt, f + df, self.K + s
             if t > self.time_budget[k] or f > self.fuel_budget[k]:
                 break
-            out.append(s)
-            cur = j
-        return tuple(out)
+            if self.fits(k, cur, t, f):
+                keep = i + 1
+        return tuple(route[:keep])
 
     def violations(self, routes: Routes) -> list[str]:
         out = []
@@ -67,6 +135,8 @@ class TaskInstance:
                 if s in seen:
                     out.append(f"điểm {s} được phục vụ hai lần")
                 seen.add(s)
+            if not route:
+                continue  # đội không được giao thêm việc; chặng về (nếu có) là hệ quả của tình huống
             t, _, f = self.route_metrics(k, route)
             if t == INF:
                 out.append(f"đội {k}: có chặng không khả thông")
@@ -79,11 +149,10 @@ class TaskInstance:
     def evaluate(self, routes: Routes) -> Plan:
         ts, rs, served = 0.0, 0.0, 0
         for k, route in enumerate(routes):
-            if route:
-                t, r, _ = self.route_metrics(k, route)
-                ts += t
-                rs = max(rs, r) if self.risk_mode == "max" else rs + r
-                served += len(route)
+            t, r, _ = self.route_metrics(k, route)
+            ts += t
+            rs = max(rs, r) if self.risk_mode == "max" else rs + r
+            served += len(route)
         return Plan(tuple(tuple(r) for r in routes), (ts, rs, float(self.n - served)))
 
     # --- Vô hướng hóa f(s): CHỈ dùng nội bộ (chọn nghiệm bồi pheromone, tính tau_max) ---
@@ -91,29 +160,31 @@ class TaskInstance:
     @cached_property
     def greedy(self) -> Plan:
         """Nghiệm tham lam tất định: đội rảnh sớm nhất nhận điểm gần nhất."""
+        return self.evaluate(self.assign(lambda k, cur, s, dt, dr: dt - self.service[s]))
+
+    def assign(self, cost) -> Routes:
+        """Phân công tham lam: đội rảnh sớm nhất nhận điểm có `cost(k, cur, s, phút, rủi ro)` nhỏ nhất."""
         K, n = self.K, self.n
         routes: list[list[int]] = [[] for _ in range(K)]
         t, f, cur = [0.0] * K, [0.0] * K, list(range(K))
+        load = [self.start_load(k) for k in range(K)]
         left, active = set(range(n)), set(range(K))
         while left and active:
             k = min(active, key=lambda a: (t[a], a))
-            v = self.vehicles[k]
             best = None
             for s in left:
-                j = K + s
-                nt = t[k] + self.time[v][cur[k]][j] + self.service[s]
-                nf = f[k] + self.fuel[v][cur[k]][j]
-                if nt <= self.time_budget[k] and nf <= self.fuel_budget[k]:
-                    cand = (self.time[v][cur[k]][j], s, nt, nf)
+                dt, dr, df, new = self.extend(k, cur[k], load[k], s)
+                if self.fits(k, K + s, t[k] + dt, f[k] + df):
+                    cand = (cost(k, cur[k], s, dt, dr), s, t[k] + dt, f[k] + df, new)
                     best = cand if best is None or cand < best else best
             if best is None:
                 active.discard(k)
                 continue
-            _, s, t[k], f[k] = best
+            _, s, t[k], f[k], load[k] = best
             routes[k].append(s)
             cur[k] = K + s
             left.discard(s)
-        return self.evaluate(tuple(map(tuple, routes)))
+        return tuple(map(tuple, routes))
 
     @cached_property
     def scales(self) -> tuple[float, float]:

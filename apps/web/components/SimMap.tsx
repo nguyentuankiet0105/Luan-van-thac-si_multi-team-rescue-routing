@@ -1,7 +1,7 @@
 "use client";
 import type { Marker, Polyline } from "leaflet";
 import { useEffect, useMemo, type RefObject } from "react";
-import { HAZARD, TEAM_COLORS, hazardText } from "@/lib/data";
+import { HAZARD, TEAM_COLORS, hazardText, waiting } from "@/lib/data";
 import { type Pt, type Track, poseAt, roadStatus, routePaths } from "@/lib/sim";
 import type { Epoch, Graph, Run } from "@/lib/types";
 import { homeSvg, vehicleSvg } from "@/lib/vehicles";
@@ -82,7 +82,13 @@ export default function SimMap(p: Props) {
     const owner = new Map<number, [number, number]>();
     const busy = new Set(epoch.teams.map((t) => t.serving)); // đang cứu dở thì chưa đánh dấu xong
     for (const [s, k] of Object.entries(epoch.done)) if (!busy.has(+s)) owner.set(+s, [k, -1]);
-    if (drive) tracks.forEach((tr, k) => tr.stops.forEach((s) => owner.set(s.site, [k, s.leave])));
+    const takes = new Map<number, [number, number][]>(); // điểm -> [phút, số người được đón đi]
+    if (drive) tracks.forEach((tr, k) => tr.stops.forEach((s) => {
+      if (s.site == null) return;
+      owner.set(s.site, [k, s.leave]);
+      takes.set(s.site, [...(takes.get(s.site) ?? []), [s.leave, s.took]]);
+    }));
+    const wait = waiting(epoch);
 
     const done: Polyline[] = [];
     if (phase !== "search")
@@ -91,21 +97,21 @@ export default function SimMap(p: Props) {
         if (drive) done[k] = L.polyline([], { renderer: svg, color: TEAM_COLORS[k], weight: 5, opacity: dim(k) ? 0.12 : 1, interactive: false }).addTo(group);
       });
 
-    const pins: { el: HTMLElement; until: number; people: number }[] = [];
+    const pins: { el: HTMLElement; people: number; takes: [number, number][] }[] = [];
     run.sites.forEach((s, i) => {
       const o = owner.get(i), n = graph.nodes[s.node];
       const mk = L.marker([n[0], n[1]], {
-        icon: L.divIcon({ className: `site${drive && !o ? " site-left" : ""}`, html: String(s.people), iconSize: [22, 22] }), keyboard: false,
+        icon: L.divIcon({ className: `site${drive && !o ? " site-left" : ""}`, html: String(wait[i]), iconSize: [22, 22] }), keyboard: false,
       }).bindTooltip(`${places[i]}: ${s.people} người${o ? `, ${run.vehicles[run.teams[o[0]].vehicle].toLowerCase()} ${o[1] < 0 ? "đã cứu" : "phụ trách"}` : drive ? ", chưa có đội nào tới được" : ""}`).addTo(group);
       const el = mk.getElement()!;
       if (o) {
         el.style.setProperty("--team", TEAM_COLORS[o[0]]);
         el.style.opacity = dim(o[0]) ? "0.25" : "1";
-        pins.push({ el, until: o[1], people: s.people });
+        pins.push({ el, people: wait[i], takes: takes.get(i) ?? [] });
       }
     });
 
-    const bases = [...new Set(run.teams.map((t) => t.node))];
+    const bases = run.stations;
     for (const n of bases)
       L.marker([graph.nodes[n][0], graph.nodes[n][1]], { icon: L.divIcon({ className: "base", html: homeSvg, iconSize: [26, 26] }), keyboard: false })
         .bindTooltip("Căn cứ").addTo(group);
@@ -144,10 +150,10 @@ export default function SimMap(p: Props) {
         done[k]?.setLatLngs(pose.done);
       });
       for (const s of pins) {
-        const ok = t >= s.until;
-        if (s.el.classList.contains("site-done") !== ok) {
-          s.el.classList.toggle("site-done", ok);
-          s.el.textContent = ok ? "✓" : String(s.people);
+        const left = s.takes.reduce((n, [at, took]) => (t >= at ? n - took : n), s.people), text = left ? String(left) : "✓";
+        if (s.el.textContent !== text) {
+          s.el.classList.toggle("site-done", !left);
+          s.el.textContent = text;
         }
       }
     };

@@ -6,7 +6,7 @@ from research_core.domain.models import EdgeState, VehicleType
 from research_core.experiments import stats
 from research_core.experiments.artifact import build_artifact, save_artifact
 from research_core.experiments.config import load_suites
-from research_core.experiments.rolling import priority, run_rolling
+from research_core.experiments.rolling import run_rolling
 from research_core.experiments.runner import PRESETS, SuiteConfig, build_instances, run_scenario, run_suite
 from research_core.roadgraph.passability import PassabilityLayer
 from research_core.uav.detector import Detection
@@ -69,14 +69,16 @@ def test_artifact_is_self_contained(tmp_path, graph, scenario, spec):
     veh = [t["vehicle"] for t in art["teams"]]
     K = len(veh)
     for ep in art["epochs"]:
-        node = [t["node"] for t in ep["teams"]] + [s["node"] for s in art["sites"]]
+        node = [t["node"] for t in ep["teams"]] + [s["node"] for s in art["sites"]] + art["stations"]
+        N = K + len(art["sites"])
         for p in (p for a in ep["algorithms"].values() for p in a["plans"]):
             total = 0.0
-            for k, route in enumerate(p["routes"]):
-                prev = k
-                for j in (K + s for s in route):
+            for k, stops in enumerate(p["visits"]):
+                prev, load, left = k, ep["teams"][k].get("load", 0), list(ep["left"])
+                assert [j - K for i, j in enumerate(stops) if j < N and j not in stops[:i]] == p["routes"][k]
+                for j in stops:
                     leg = ep["legs"][f"{veh[k]}:{prev}:{j}"]
-                    total += leg["t"] + art["sites"][j - K]["service"]
+                    total += leg["t"]
                     cur = node[prev]
                     for c in leg["p"]:  # các cạnh phải nối tiếp nhau và khả thông
                         e = graph.edges[abs(c) - 1]
@@ -86,28 +88,18 @@ def test_artifact_is_self_contained(tmp_path, graph, scenario, spec):
                         info = ep["edges"].get(abs(c) - 1)
                         assert not info or info["s"][veh[k]] != "BLOCKED"
                     assert cur == node[j]
+                    if j >= N:
+                        load = 0
+                    else:
+                        site, s = art["sites"][j - K], j - K
+                        total += site["service"] if left[s] == site["people"] else 0
+                        taken = min(left[s], art["teams"][k]["seats"] - load)
+                        assert taken > 0  # không ghé điểm khi hết chỗ
+                        load, left[s] = load + taken, left[s] - taken
                     prev = j
-            assert total == pytest.approx(p["obj"][0], abs=.3)
-
-
-def test_teams_bring_people_home(graph, scenario, spec):
-    """Chặng về nối từ điểm cuối tới một căn cứ, không qua đường bị chặn, và chỉ có ở mốc cuối."""
-    art = build_artifact("r", "Thử", SuiteConfig("t", spec, iterations=5), scenario, graph, ("mmas_warm",))
-    *before, last = art["epochs"]
-    assert all("home" not in e for e in before) and len(last["home"]) == len(art["teams"])
-    routes = last["algorithms"]["mmas_warm"]["plans"][0]["routes"]
-    for team, state, route, home in zip(art["teams"], last["teams"], routes, last["home"]):
-        if home is None:
-            continue
-        cur = art["sites"][route[-1]]["node"] if route else state["node"]
-        for c in home["p"]:
-            e = graph.edges[abs(c) - 1]
-            a, cur_next = (e.u, e.v) if c > 0 else (e.v, e.u)
-            assert a == cur
-            cur = cur_next
-            info = last["edges"].get(abs(c) - 1)
-            assert not info or info["s"][team["vehicle"]] != "BLOCKED"
-        assert cur in {t["node"] for t in art["teams"]}
+                if p["routes"][k]:  # đón hết người ở các điểm đã nhận và đưa tất cả về trạm
+                    assert stops[-1] >= N and load == 0 and not any(left[s] for s in p["routes"][k])
+            assert total == pytest.approx(p["obj"][0], abs=.5)
 
 
 def test_teams_continue_from_where_they_are(graph, scenario, spec):
@@ -115,17 +107,17 @@ def test_teams_continue_from_where_they_are(graph, scenario, spec):
     steps = list(run_rolling(SuiteConfig("t", spec, iterations=5), scenario, graph, ("mmas_warm", "mmas_plain")))
     assert len(steps) > 1
     for a, b in zip(steps, steps[1:]):
-        plan = min(a.results["mmas_warm"].archive, key=priority(a.inst))
-        assert a.done.items() <= b.done.items() and len(b.done) > len(a.done)
-        for k, (x, y) in enumerate(zip(a.teams, b.teams)):
-            new = [s for s in plan.routes[k] if b.done.get(s) == k]
-            assert new == list(plan.routes[k][: len(new)])  # đi đúng thứ tự
+        assert a.done.items() <= b.done.items()
+        assert all(x >= y >= 0 for x, y in zip(a.left, b.left)) and sum(b.left) < sum(a.left)
+        assert {s for s, x in enumerate(b.left) if not x} == set(b.done)
+        for x, y, seats in zip(a.teams, b.teams, a.inst.seats):
+            assert 0 <= y.load <= seats
             assert y.time_left <= x.time_left and y.fuel_left <= x.fuel_left + 1e-9
             if y.move:
                 edge = graph.edges[abs(y.move[0]) - 1]
                 assert y.node == (edge.v if y.move[0] > 0 else edge.u) and 0 <= y.move[1] <= 1
-            elif new:
-                assert y.node == scenario.sites[new[-1]].node
+            elif y.serving is not None:
+                assert y.node == scenario.sites[y.serving].node and y.boarding <= y.load
         for res in b.results.values():
             for p in res.archive:
                 assert not b.inst.violations(p.routes)

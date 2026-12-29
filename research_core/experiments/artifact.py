@@ -13,7 +13,7 @@ from research_core.roadgraph.graph import RoadGraph
 from .rolling import priority, run_rolling
 from .runner import SuiteConfig
 
-SCHEMA = 2
+SCHEMA = 3
 
 
 def write_json(path: Path, data) -> None:
@@ -32,33 +32,16 @@ def _path_nodes(graph: RoadGraph, start: int, path: list[int]) -> list[int]:
     return out
 
 
-def _compact(trace: list[dict], served: int) -> list[dict]:
+def _compact(trace: list[dict], served: int, visits) -> list[dict]:
     """Bỏ nghiệm tốt nhất ở những vòng nó không đổi; web giữ lại bản gần nhất."""
     out, last = [], None
     for step in trace:
         found = [[round(t, 1), round(r, 4), int(u) - served] for t, r, u in step["found"]]
-        row = {"tried": step["tried"], "found": found}
+        row = {"tried": [visits(x) for x in step["tried"]], "found": found}
         if step["best"] != last:
-            row["best"] = last = step["best"]
+            last = step["best"]
+            row["best"] = visits(last)
         out.append(row)
-    return out
-
-
-def _homeward(graph: RoadGraph, sc: Scenario, now, plan) -> list[dict | None]:
-    """Chặng đưa người về căn cứ gần nhất sau điểm cuối, chỉ để trình diễn trên web.
-
-    Bài toán tối ưu không tính chặng này: không nằm trong mục tiêu, quỹ thời gian hay nhiên liệu.
-    """
-    bases, out = {t.depot_node for t in sc.teams}, []
-    for k, route in enumerate(plan.routes):
-        v, start = sc.teams[k].vehicle, now.cache.terminals[now.inst.K + route[-1] if route else k]
-        ways = [p for p in now.cache.routers[v].paths(start, bases).values() if p is not None]
-        costs = [(now.cache.layer.path_metrics(v, p)[0], p) for p in ways]
-        if not costs:
-            out.append(None)  # mọi lối về đều bị chặn
-            continue
-        t, path = min(costs)
-        out.append({"p": _path_nodes(graph, start, path), "t": round(t, 2)})
     return out
 
 
@@ -70,6 +53,10 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
     for now in run_rolling(cfg, sc, graph, algorithms, ExpertSystem(**cfg.expert)):
         ev, inst, cache, layer = now.event, now.inst, now.cache, now.cache.layer
         legs: dict[str, dict] = {}
+
+        def visits(routes, inst=inst):
+            return [inst.visits(k, x) for k, x in enumerate(routes)]
+
         algos = {}
         # Trục thứ ba trong artifact chỉ đếm điểm còn phải cứu, không tính điểm đã xong.
         served = len(now.done)
@@ -81,22 +68,21 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
             for step in r.trace:
                 shown += [*step["tried"], *([step["best"]] if step["best"] else [])]
             for routes in shown:
-                for k, route in enumerate(routes):
+                for k, stops in enumerate(visits(routes)):
                     v, prev = sc.teams[k].vehicle, k
-                    for s in route:
-                        j = inst.K + s
+                    for j in stops:
                         key = f"{v.value}:{prev}:{j}"
                         if key not in legs:
-                            m = inst.time[v.value][prev][j], inst.risk[v.value][prev][j], inst.fuel[v.value][prev][j]
-                            legs[key] = {"p": _path_nodes(graph, cache.terminals[prev], cache.path[(v, prev, j)]),
-                                         "t": round(m[0], 2), "r": round(m[1], 4), "f": round(m[2], 3)}
+                            path, t, risk, fuel = cache.leg(v, prev, j)
+                            legs[key] = {"p": _path_nodes(graph, cache.terminals[prev], path),
+                                         "t": round(t, 2), "r": round(risk, 4), "f": round(fuel, 3)}
                         prev = j
             algos[name] = {
-                **({"trace": _compact(r.trace, served)} if r.trace else {}),
+                **({"trace": _compact(r.trace, served, visits)} if r.trace else {}),
                 "hv": round(hypervolume(r.archive, inst), 5), "ms": round(r.history["ms"][-1], 1),
                 "info": r.info,
                 "plans": [{"obj": [round(p.objectives[0], 2), round(p.objectives[1], 4), int(p.objectives[2]) - served],
-                           "routes": [list(x) for x in p.routes]} for p in plans],
+                           "routes": [list(x) for x in p.routes], "visits": visits(p.routes)} for p in plans],
                 "history": {h: [round(x, 5) for x in r.history[h]] for h in ("hv", "diversity") if h in r.history},
             }
         edges = {}
@@ -111,16 +97,15 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
         epochs.append({"t": ev.t_sim, "label": ev.label, "source": ev.source, "changed": len(ev.changes),
                        "changed_edges": sorted(ev.changes), "edges": edges, "legs": legs, "algorithms": algos,
                        "done": {str(s): k for s, k in sorted(now.done.items())},
-                       "teams": [t.as_dict() for t in now.teams]})
-    # Chỉ mốc cuối mới có chặng về; ở các mốc trước, đội xong việc đứng chờ kế hoạch mới.
-    epochs[-1]["home"] = _homeward(graph, sc, now, min(now.results[algorithms[0]].archive, key=priority(now.inst)))
+                       "left": list(now.left), "teams": [t.as_dict() for t in now.teams]})
     return {
         "schema": SCHEMA, "id": run_id, "title": title, "note": note, "graph": graph.id, "scenario": sc.id,
         "scenario_seed": sc.scenario_seed, "algo_seed": cfg.algo_seed, "iterations": cfg.iterations,
         "intensity": sc.intensity, "algorithms": list(algorithms),
         "vehicles": {v.value: VEHICLES[v].label for v in vehicles},
         "teams": [{"id": t.id, "vehicle": t.vehicle.value, "node": t.depot_node, "time_budget": t.time_budget_min,
-                   "fuel_budget": t.fuel_budget} for t in sc.teams],
+                   "fuel_budget": t.fuel_budget, "seats": VEHICLES[t.vehicle].seats} for t in sc.teams],
+        "stations": list(sc.stations),
         "sites": [{"id": s.id, "node": s.node, "people": s.people, "service": s.service_min, "source": s.source}
                   for s in sc.sites],
         "epochs": epochs,

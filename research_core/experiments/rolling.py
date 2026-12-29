@@ -31,11 +31,15 @@ class TeamState:
     ready: float = 0.0
     serving: int | None = None  # điểm đang cứu dở
     move: tuple[int, float, float] | None = None  # (mã cạnh ±(id+1), đã đi tới tỉ lệ nào, số phút đi nốt)
+    load: int = 0  # số người trên xe sau khi làm xong việc dở
+    boarding: int = 0  # trong đó có bao nhiêu người đang được đưa lên xe ở điểm `serving`
 
     def as_dict(self) -> dict:
         out = {"node": self.node, "ready": round(self.ready, 2)}
         if self.serving is not None:
-            out["serving"] = self.serving
+            out |= {"serving": self.serving, "boarding": self.boarding}
+        if self.load:
+            out["load"] = self.load
         if self.move:
             out["move"] = [self.move[0], round(self.move[1], 4)]
         return out
@@ -45,7 +49,8 @@ class TeamState:
 class Step:
     event: Event
     teams: tuple[TeamState, ...]
-    done: dict[int, int]  # điểm đã xong hoặc đang cứu dở -> đội
+    done: dict[int, int]  # điểm không còn ai (kể cả nhóm cuối đang lên xe) -> đội
+    left: tuple[int, ...]  # số người còn ở mỗi điểm
     inst: TaskInstance
     cache: CostMatrixCache
     results: dict[str, EpochResult] = field(default_factory=dict)
@@ -59,44 +64,53 @@ def priority(inst: TaskInstance):
     return lambda p: (p.objectives[2], inst.scalar(p))
 
 
-def advance(graph: RoadGraph, step: Step, plan: Plan, minutes: float) -> tuple[tuple[TeamState, ...], dict[int, int]]:
-    """Cho các đội đi theo `plan` trong `minutes` phút, trả về trạng thái mới và các điểm đã nhận."""
-    done, out = dict(step.done), []
+def advance(graph: RoadGraph, step: Step, plan: Plan, minutes: float
+            ) -> tuple[tuple[TeamState, ...], dict[int, int], tuple[int, ...]]:
+    """Cho các đội đi theo `plan` trong `minutes` phút: (trạng thái mới, các điểm đã nhận, số người còn ở mỗi điểm)."""
+    done, left, out = dict(step.done), list(step.left), []
     for k, (team, route) in enumerate(zip(step.teams, plan.routes)):
         state, taken = _advance_team(graph, step, k, team, route, minutes)
         out.append(state)
-        done |= {s: k for s in taken}
-    return tuple(out), done
+        for s, count in taken:
+            left[s] -= count
+            if not left[s]:
+                done[s] = k
+    return tuple(out), done, tuple(left)
 
 
-def _advance_team(graph, step, k, team, route, minutes) -> tuple[TeamState, list[int]]:
+def _advance_team(graph, step, k, team, route, minutes) -> tuple[TeamState, list[tuple[int, int]]]:
     inst, cache = step.inst, step.cache
-    v = inst.vehicles[k]
-    left = max(team.time_left - minutes, 0.0)
+    v, end = cache.scenario.teams[k].vehicle, inst.K + inst.n
+    budget = max(team.time_left - minutes, 0.0)
     if minutes < team.ready:  # vẫn chưa xong việc dở của mốc trước
         move = team.move
         if move:
             code, at, total = move
             move = code, at + (1 - at) * minutes / team.ready, total
-        return replace(team, time_left=left, ready=team.ready - minutes, move=move), []
-    t, node, fuel, cur, taken = team.ready, team.node, team.fuel_left, k, []
-    for s in route:
-        j = inst.K + s
-        leg, burn = inst.time[v][cur][j], inst.fuel[v][cur][j]
+        return replace(team, time_left=budget, ready=team.ready - minutes, move=move), []
+    t, node, fuel, load, cur = team.ready, team.node, team.fuel_left, team.load, k
+    rest, taken = dict(enumerate(step.left)), []
+    for j in inst.visits(k, route):
+        path, leg, _, burn = cache.leg(v, cur, j)
         if minutes < t + leg:
-            path = cache.path[(step.cache.scenario.teams[k].vehicle, cur, j)]
-            return _on_road(graph, path, node, (minutes - t) / leg, leg, left, fuel, burn), taken
+            return _on_road(graph, path, node, (minutes - t) / leg, leg, budget, fuel, burn, load), taken
         t += leg
         fuel -= burn
         node, cur = cache.terminals[j], j
-        taken.append(s)
-        if minutes < t + inst.service[s]:
-            return TeamState(node, left, fuel, t + inst.service[s] - minutes, serving=s), taken
-        t += inst.service[s]
-    return TeamState(node, left, fuel), taken
+        if j >= end:
+            load = 0
+            continue
+        s = j - inst.K
+        count, first = min(rest[s], inst.seats[k] - load), all(s != x for x, _ in taken)
+        load, rest[s] = load + count, rest[s] - count
+        taken.append((s, count))
+        if first and minutes < t + inst.service[s]:
+            return TeamState(node, budget, fuel, t + inst.service[s] - minutes, s, load=load, boarding=count), taken
+        t += inst.service[s] if first else 0
+    return TeamState(node, budget, fuel, load=load), taken
 
 
-def _on_road(graph, path, node, share, leg, left, fuel, burn) -> TeamState:
+def _on_road(graph, path, node, share, leg, left, fuel, burn, load) -> TeamState:
     """Đội đang ở giữa một cạnh: đi hết cạnh đó rồi mới đổi hướng. Tốc độ trong chặng coi là đều, như trên web."""
     total = sum(graph.edges[e].length_m for e in path)
     gone, cum = share * total, 0.0
@@ -107,7 +121,7 @@ def _on_road(graph, path, node, share, leg, left, fuel, burn) -> TeamState:
             at = min(max((gone - cum) / edge.length_m, 0.0), 1.0) if edge.length_m else 1.0
             reach = (cum + edge.length_m) / total
             ready = max(leg * (reach - share), 0.0)
-            return TeamState(end, left, fuel - burn * reach, ready, move=(code, at, ready))
+            return TeamState(end, left, fuel - burn * reach, ready, move=(code, at, ready), load=load)
         cum += edge.length_m
         node = end
     raise AssertionError("chặng rỗng")
@@ -125,23 +139,26 @@ def run_rolling(cfg: SuiteConfig, sc: Scenario, graph: RoadGraph, algorithms: tu
     layer = PassabilityLayer(graph, sorted({t.vehicle for t in sc.teams}), expert)
     teams = tuple(TeamState(t.depot_node, t.time_budget_min, t.fuel_budget) for t in sc.teams)
     done: dict[int, int] = {}
+    left = tuple(s.people for s in sc.sites)
     step: Step | None = None
     for ev in sc.events:
         if step:
             main = step.results[algorithms[0]]
             plan = min(main.archive, key=priority(step.inst))
-            teams, done = advance(graph, step, plan, ev.t_sim - step.event.t_sim)
-            if len(done) == len(sc.sites):
-                return  # không còn điểm nào để phân công, sự cố sau không đổi được gì
+            teams, done, left = advance(graph, step, plan, ev.t_sim - step.event.t_sim)
+            if len(done) == len(sc.sites) and not any(t.load for t in teams):
+                return  # mọi người đã về trạm, sự cố sau không đổi được gì
         layer.apply(ev.changes)
-        now = replace(sc, teams=tuple(
+        # Điểm đã có đội tới thì sơ cứu xong rồi, người còn lại chỉ chờ xe.
+        now = replace(sc, bases=sc.stations, sites=tuple(
+            x if p == x.people else replace(x, people=p, service_min=0.0) for x, p in zip(sc.sites, left)), teams=tuple(
             replace(t, depot_node=x.node, time_budget_min=max(x.time_left - x.ready, 0.0),
-                    fuel_budget=max(x.fuel_left, 0.0)) for t, x in zip(sc.teams, teams)))
+                    fuel_budget=max(x.fuel_left, 0.0), load=x.load) for t, x in zip(sc.teams, teams)))
         cache = CostMatrixCache(layer, now, risk_mode=cfg.risk_mode)
         inst = cache.instance()
         # Điểm đã xong có thời gian phục vụ vô hạn nên không đội nào nhận lại được.
         inst = replace(inst, service=[math.inf if s in done else x for s, x in enumerate(inst.service)])
-        step = Step(ev, teams, done, inst, cache)
+        step = Step(ev, teams, done, left, inst, cache)
         for name, solver in solvers.items():
             solver.drop_sites(set(done))
             step.results[name] = solver.solve(inst, cfg.iterations)

@@ -65,14 +65,13 @@ class NSGA2Solver:
         K = inst.K
         routes: list[list[int]] = [[] for _ in range(K)]
         t, f, cur = [0.0] * K, [0.0] * K, list(range(K))
+        load = [inst.start_load(k) for k in range(K)]
         for s in perm:
             k = assign[s]
-            v = inst.vehicles[k]
-            nt = t[k] + inst.time[v][cur[k]][K + s] + inst.service[s]
-            nf = f[k] + inst.fuel[v][cur[k]][K + s]
-            if nt <= inst.time_budget[k] and nf <= inst.fuel_budget[k]:
+            dt, _, df, new = inst.extend(k, cur[k], load[k], s)
+            if inst.fits(k, K + s, t[k] + dt, f[k] + df):
                 routes[k].append(s)
-                t[k], f[k], cur[k] = nt, nf, K + s
+                t[k], f[k], cur[k], load[k] = t[k] + dt, f[k] + df, K + s, new
         return inst.evaluate(tuple(map(tuple, routes)))
 
     @staticmethod

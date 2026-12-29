@@ -117,8 +117,11 @@ class MMASSolver:
         m, K, n = self.cfg.ants, inst.K, inst.n
         a = np.arange(m)
         omega = self.rng.random(m)[:, None, None, None]  # trọng số riêng của từng con kiến, chỉ dùng trong η
-        eta = 1.0 / (omega * x.tn + (1 - omega) * x.rn + 0.05)
-        w = (self.store.tau[:, K:] ** self.cfg.alpha) * eta ** self.cfg.beta  # [m, V, size, n]
+        # Chặng kế tiếp đi thẳng (0) hoặc phải ghé trạm trả người trước (1); η tính theo đúng chặng sẽ đi.
+        tau = self.store.tau[:, K:] ** self.cfg.alpha
+        w = [tau * (1.0 / (omega * tn + (1 - omega) * rn + 0.05)) ** self.cfg.beta  # [m, đội, size, n]
+             for tn, rn in zip(x.tn, x.rn)]
+        load = np.tile(x.load, (m, 1))
         cur = np.tile(np.arange(K), (m, 1))
         t, f = np.zeros((m, K)), np.zeros((m, K))
         free = np.ones((m, n), bool)
@@ -129,11 +132,13 @@ class MMASSolver:
             if not alive.any():
                 break
             k = np.where(active, t, np.inf).argmin(axis=1)
-            v, c = x.veh[k], cur[a, k]
-            nt = t[a, k][:, None] + x.T[v, c] + x.service
-            nf = f[a, k][:, None] + x.F[v, c]
-            ok = free & (nt <= x.tb[k][:, None]) & (nf <= x.fb[k][:, None]) & alive[:, None]
-            cum = np.where(ok, w[a, v, c], 0.0).cumsum(axis=1)
+            c, on = cur[a, k], load[a, k][:, None]
+            full = (on > 0) & (on + x.people > x.seats[k][:, None])
+            nt = t[a, k][:, None] + np.where(full, x.T[1][k, c], x.T[0][k, c]) + x.service
+            nf = f[a, k][:, None] + np.where(full, x.F[1][k, c], x.F[0][k, c])
+            ok = (free & alive[:, None] & (nt + x.home_t[k] <= x.tb[k][:, None])
+                  & (nf + x.home_f[k] <= x.fb[k][:, None]))
+            cum = np.where(ok, np.where(full, w[1][a, k, c], w[0][a, k, c]), 0.0).cumsum(axis=1)
             total = cum[:, -1]
             go = total > 0
             active[a[~go], k[~go]] = False
@@ -145,6 +150,7 @@ class MMASSolver:
             g, kg, sg = a[go], k[go], s[go]
             t[g, kg], f[g, kg] = nt[g, sg], nf[g, sg]
             cur[g, kg] = K + sg
+            load[g, kg] = np.where(full[g, sg], 0, load[g, kg]) + x.rest[kg, sg]
             free[g, sg] = False
         return [tuple(tuple(r) for r in ant) for ant in routes]
 
@@ -170,21 +176,39 @@ class _Tensors:
     """Dữ liệu của TaskInstance dưới dạng mảng, chỉ gồm các cột là điểm nạn nhân."""
 
     def __init__(self, inst: TaskInstance, cfg: MMASConfig):
-        names = sorted(inst.time)
-        K = inst.K
-        self.veh = np.array([names.index(v) for v in inst.vehicles])
-        self.T = np.array([inst.time[v] for v in names])[:, :, K:]
-        self.F = np.array([inst.fuel[v] for v in names])[:, :, K:]
-        risk = np.array([inst.risk[v] for v in names])[:, :, K:]
+        K, n = inst.K, inst.n
+        teams = range(K)
+        self.people = np.array(inst.people or [0] * n)
+        self.seats = np.array(inst.seats or [1] * K)
+        self.load = np.array(inst.load or [0] * K)
+        extra = np.array([[inst.shuttles(k, s) for s in range(n)] for k in teams])  # chuyến chạy thêm
+        self.rest = self.people - extra * self.seats[:, None]  # số người trên xe lúc rời điểm, nếu tới bằng xe trống
         self.service = np.array(inst.service)
         self.tb, self.fb = np.array(inst.time_budget), np.array(inst.fuel_budget)
+
+        def legs(metric: int) -> tuple[np.ndarray, np.ndarray]:
+            """Ma trận [đội, đỉnh, điểm] khi đi thẳng và khi ghé trạm, đã cộng các chuyến chạy thêm."""
+            direct = np.array([(inst.time, inst.risk, inst.fuel)[metric][v] for v in inst.vehicles])[:, :, K:]
+            if not inst.people:
+                return direct, direct
+            via = np.array([inst.via[v][metric] for v in inst.vehicles])[:, :, K:]
+            trip = np.array([[via[k][K + s][s] if extra[k][s] else 0.0 for s in range(n)] for k in teams])[:, None, :]
+            if metric == 1 and inst.risk_mode == "max":
+                return np.maximum(direct, trip), np.maximum(via, trip)
+            return direct + extra[:, None, :] * trip, via + extra[:, None, :] * trip
+
+        self.T, risk, self.F = legs(0), legs(1), legs(2)
+        back = [[inst.back(k, K + s) for s in range(n)] for k in teams]
+        self.home_t = np.array([[b[0] for b in row] for row in back])
+        self.home_f = np.array([[b[2] for b in row] for row in back])
         self.tn, self.rn = _normalize(self.T), _normalize(risk)
 
 
-def _normalize(x: np.ndarray) -> np.ndarray:
-    ok = np.isfinite(x)
-    mean = x[ok].mean() if ok.any() else 1.0
-    return np.where(ok, x, 1e6) / max(mean, 1e-9)
+def _normalize(pair: tuple[np.ndarray, np.ndarray]) -> list[np.ndarray]:
+    """Chia cho trung bình của các chặng đi thẳng, để hai loại chặng so được với nhau."""
+    ok = np.isfinite(pair[0])
+    mean = max(pair[0][ok].mean() if ok.any() else 1.0, 1e-9)
+    return [np.where(np.isfinite(x), x, 1e6) / mean for x in pair]
 
 
 def _arcs(p: Plan, K: int) -> list[tuple[int, int]]:

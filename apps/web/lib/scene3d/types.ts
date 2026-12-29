@@ -25,7 +25,8 @@ export interface SceneData {
 
 export type Phase = "ready" | "scan" | "incident" | "search" | "drive" | "end";
 export type Cam = "uav" | "overview" | "street" | "focus" | `team:${number}`;
-export interface TeamHud { got: number; total: number; people: number; doing: "go" | "serve" | "home" | "wait" | "done"; site?: number; back: boolean }
+/** `load` trên `seats` chỗ; `people` là tổng số người đã đưa về trạm. */
+export interface TeamHud { load: number; seats: number; people: number; again: boolean; doing: "go" | "serve" | "home" | "wait" | "done"; site?: number; back: boolean }
 /** Ảnh chụp trạng thái nhiệm vụ, engine gửi cho giao diện vài lần mỗi giây. */
 export interface Hud {
   phase: Phase; epoch: number; cam: Cam; auto: boolean;

@@ -62,29 +62,36 @@ export const num = (x: number, d = 1) =>
 export const hazardText = (h: Record<string, number>) =>
   Object.entries(h).map(([k, v]) => `${HAZARD[k]} ${k === "flood_m" ? `${num(v, 2)} m` : `${Math.round(v * 100)}%`}`).join(", ");
 
-export interface Stop { site: number; leg: Leg; arrive: number; leave: number }
-export interface TeamPlan { stops: Stop[]; time: number; fuel: number; risk: number; people: number }
+/** Một lần dừng: ở điểm `site` thì đón `took` người, về trạm (không có `site`) thì trả `-took` người. `load` là số người trên xe khi rời đi. */
+export interface Stop { site?: number; leg: Leg; arrive: number; leave: number; took: number; load: number; again?: boolean }
+export interface TeamPlan { stops: Stop[]; time: number; load: number }
 
-/** Dựng lịch trình từng đội từ một phương án và các chặng đã lưu trong artifact. */
+/** Dựng lịch trình từng đội từ các đỉnh ghé trong artifact. Hết chỗ thì đón được bao nhiêu hay bấy nhiêu. */
 export function schedule(run: Run, epoch: Epoch, plan: Plan): TeamPlan[] {
-  const K = run.teams.length;
-  return plan.routes.map((route, k) => {
-    const start = epoch.teams[k];
-    let prev = k, t = start.ready, fuel = 0, risk = 0, people = 0;
-    const stops: Stop[] = [];
-    if (start.serving != null) {
-      const s = run.sites[start.serving];
-      people += s.people;
-      stops.push({ site: start.serving, leg: { p: [], t: 0, r: 0, f: 0 }, arrive: t - s.service, leave: t });
+  const K = run.teams.length, N = K + run.sites.length;
+  return plan.visits.map((visits, k) => {
+    const start = epoch.teams[k], left = [...epoch.left], stops: Stop[] = [], seen = new Set<number>();
+    let prev = k, t = start.ready, load = start.load ?? 0;
+    const initial = load - (start.boarding ?? 0);
+    if (start.serving != null)
+      stops.push({ site: start.serving, leg: { p: [], t: 0, r: 0, f: 0 }, arrive: Math.min(0, t - run.sites[start.serving].service), leave: t, took: start.boarding ?? 0, load });
+    for (const j of visits) {
+      const leg = epoch.legs[`${run.teams[k].vehicle}:${prev}:${j}`], arrive = t + leg.t;
+      prev = j;
+      if (j >= N) { t = arrive; stops.push({ leg, arrive, leave: t, took: -load, load: 0 }); load = 0; continue; }
+      const site = j - K, again = seen.has(site), took = Math.min(left[site], run.teams[k].seats - load);
+      // Sơ cứu chỉ làm một lần, ở lượt tới đầu tiên của điểm còn đủ người.
+      t = arrive + (again || left[site] < run.sites[site].people ? 0 : run.sites[site].service);
+      seen.add(site); left[site] -= took; load += took;
+      stops.push({ site, leg, arrive, leave: t, took, load, again });
     }
-    for (const s of route) {
-      const leg = epoch.legs[`${run.teams[k].vehicle}:${prev}:${K + s}`];
-      const arrive = t + leg.t;
-      t = arrive + run.sites[s].service;
-      fuel += leg.f; risk += leg.r; people += run.sites[s].people;
-      prev = K + s;
-      stops.push({ site: s, leg, arrive, leave: t });
-    }
-    return { stops, time: t, fuel, risk, people };
+    return { stops, time: t, load: initial };
   });
+}
+
+/** Số người còn chờ ở mỗi điểm đầu mốc, tính cả nhóm đang lên xe dở. */
+export function waiting(epoch: Epoch): number[] {
+  const left = [...epoch.left];
+  for (const t of epoch.teams) if (t.serving != null) left[t.serving] += t.boarding ?? 0;
+  return left;
 }

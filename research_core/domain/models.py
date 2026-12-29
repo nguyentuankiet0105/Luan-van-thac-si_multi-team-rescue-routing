@@ -26,17 +26,18 @@ class Capability:
     obstruction_tolerance: float  # mức vật cản vượt được, 0..1
     bridge_tolerance: float  # mức hư hại cầu còn qua được, 0..1
     fuel_per_km: float  # đơn vị nhiên liệu trên 1 km
+    seats: int  # số người được cứu chở được mỗi chuyến, không tính đội cứu hộ
     floats: bool = False
     draft_m: float = 0.0  # mớn nước tối thiểu để nổi
 
 
 # Các giá trị dưới đây là GIẢ ĐỊNH mô phỏng, cần hiệu chỉnh với đơn vị cứu hộ trước khi dùng thật.
 VEHICLES: dict[VehicleType, Capability] = {
-    VehicleType.HEAVY: Capability("Xe hạng nặng", 50, 0.90, 3.5, 0.12, 0.45, 0.55, 0.15, 1.00),
-    VehicleType.PICKUP: Capability("Bán tải", 60, 0.55, 2.4, 0.18, 0.30, 0.35, 0.40, 0.50),
-    VehicleType.MOTORBIKE: Capability("Xe máy", 45, 0.25, 0.8, 0.22, 0.35, 0.70, 0.60, 0.12),
-    VehicleType.FOOT: Capability("Đi bộ", 5, 0.45, 0.4, 0.45, 0.80, 0.95, 0.75, 0.05),
-    VehicleType.BOAT: Capability("Xuồng", 15, 99.0, 1.2, 0.30, 0.50, 0.50, 0.60, 0.30, True, 0.35),
+    VehicleType.HEAVY: Capability("Xe hạng nặng", 50, 0.90, 3.5, 0.12, 0.45, 0.55, 0.15, 1.00, 16),
+    VehicleType.PICKUP: Capability("Bán tải", 60, 0.55, 2.4, 0.18, 0.30, 0.35, 0.40, 0.50, 6),
+    VehicleType.MOTORBIKE: Capability("Xe máy", 45, 0.25, 0.8, 0.22, 0.35, 0.70, 0.60, 0.12, 1),
+    VehicleType.FOOT: Capability("Đi bộ", 5, 0.45, 0.4, 0.45, 0.80, 0.95, 0.75, 0.05, 1),
+    VehicleType.BOAT: Capability("Xuồng", 15, 99.0, 1.2, 0.30, 0.50, 0.50, 0.60, 0.30, 6, True, 0.35),
 }
 
 
@@ -95,6 +96,7 @@ class Team:
     depot_node: int
     time_budget_min: float
     fuel_budget: float
+    load: int = 0  # số người đang có trên xe
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,11 @@ class Scenario:
     teams: tuple[Team, ...]
     sites: tuple[VictimSite, ...]
     events: tuple[Event, ...]  # events[0] là tình trạng ban đầu
+    bases: tuple[int, ...] = ()  # các trạm nhận người; để trống thì là nơi các đội xuất phát
+
+    @property
+    def stations(self) -> tuple[int, ...]:
+        return self.bases or tuple(dict.fromkeys(t.depot_node for t in self.teams))
 
 
 @dataclass(frozen=True)

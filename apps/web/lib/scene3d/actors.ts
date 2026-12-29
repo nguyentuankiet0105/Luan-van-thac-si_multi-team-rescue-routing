@@ -135,8 +135,10 @@ export function person(R: () => number, call: boolean): THREE.BufferGeometry {
 export class Victims {
   readonly g = new THREE.Group();
   private people = new THREE.Group(); private pole: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private pad: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  found = false; saved = false;
-  constructor(readonly at: THREE.Vector3, count: number, seed: number) {
+  found = false; left: number;
+  get saved() { return !this.left; }
+  constructor(readonly at: THREE.Vector3, readonly count: number, seed: number) {
+    this.left = count;
     const R = rng(seed * 31 + 7), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     for (let i = 0; i < count; i++) {
       const o = new THREE.Mesh(person(R, true), cloth), a = (i / count) * 6.28, r = count > 1 ? 0.75 + R() * 0.35 : 0;
@@ -149,7 +151,7 @@ export class Victims {
   update(time: number, cam: THREE.Vector3) {
     this.g.visible = this.found; this.people.visible = !this.saved && cam.distanceTo(this.at) < 420;
     const c = this.saved ? "#27c46b" : "#ff7a1a"; this.pole.material.color.set(c); this.pad.material.color.set(c); this.pole.material.opacity = this.saved ? 0.07 : 0.2 + 0.08 * Math.sin(time * 3); this.pad.scale.setScalar(this.saved ? 1 : 1 + 0.25 * ((time * 0.8) % 1));
-    if (this.people.visible) this.people.children.forEach((p, i) => { p.position.y = Math.max(0, Math.sin(time * 5 + i * 1.7)) * 0.22; p.rotation.z = Math.sin(time * 4 + i) * 0.06; });
+    if (this.people.visible) this.people.children.forEach((p, i) => { p.visible = i < this.left; p.position.y = Math.max(0, Math.sin(time * 5 + i * 1.7)) * 0.22; p.rotation.z = Math.sin(time * 4 + i) * 0.06; });
   }
 }
 

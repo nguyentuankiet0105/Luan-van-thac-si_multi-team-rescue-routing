@@ -5,9 +5,10 @@ export interface RunSummary {
   iterations: number; intensity: string; algorithms: string[]; teams: number; sites: number; epochs: number;
   uav: boolean; hv: number[]; pareto_size: number;
 }
-export interface Plan { obj: [number, number, number]; routes: number[][] }
+/** `visits`: các đỉnh mỗi đội lần lượt ghé: từ K là điểm nạn nhân, từ K + n là trạm. */
+export interface Plan { obj: [number, number, number]; routes: number[][]; visits: number[][] }
 export interface Leg { p: number[]; t: number; r: number; f: number }
-/** Một vòng lặp được ghi lại: nghiệm vừa thử, nghiệm tốt nhất (nếu đổi) và các phương án mới tìm thấy. */
+/** Một vòng lặp được ghi lại, tuyến ghi theo kiểu `visits`: nghiệm vừa thử, nghiệm tốt nhất (nếu đổi) và các phương án mới tìm thấy. */
 export interface TraceStep { tried: number[][][]; found: [number, number, number][]; best?: number[][] }
 export interface AlgoResult {
   hv: number; ms: number; plans: Plan[];
@@ -21,21 +22,21 @@ export interface EdgeInfo {
   s: Record<string, EdgeState>;
   why: Record<string, FiredRule[]>;
 }
-/** Đội ở đầu một mốc: làm nốt việc dở trong `ready` phút rồi mới đi theo kế hoạch mới từ `node`. */
-export interface TeamStart { node: number; ready: number; serving?: number; move?: [code: number, at: number] }
+/** `load` là số người trên xe sau việc dở, trong đó `boarding` người đang lên xe ở điểm `serving`. Đội ở đầu một mốc: làm nốt việc dở trong `ready` phút rồi mới đi theo kế hoạch mới từ `node`. */
+export interface TeamStart { node: number; ready: number; serving?: number; boarding?: number; load?: number; move?: [code: number, at: number] }
 export interface Epoch {
   t: number; label: string; source: string; changed: number; changed_edges: number[];
   edges: Record<string, EdgeInfo>; legs: Record<string, Leg>; algorithms: Record<string, AlgoResult>;
-  done: Record<string, number>; // điểm đã xong hoặc đang cứu dở lúc sự cố xảy ra -> đội
+  done: Record<string, number>; // điểm không còn ai chờ (kể cả nhóm cuối đang lên xe) -> đội
+  left: number[]; // số người còn chờ ở mỗi điểm
   teams: TeamStart[];
-  home?: ({ p: number[]; t: number } | null)[]; // chặng về căn cứ của phương án đầu, chỉ có ở mốc cuối
 }
-export interface Team { id: string; vehicle: string; node: number; time_budget: number; fuel_budget: number }
+export interface Team { id: string; vehicle: string; node: number; time_budget: number; fuel_budget: number; seats: number }
 export interface Site { id: string; node: number; people: number; service: number; source: string }
 export interface Run {
   id: string; title: string; note: string; graph: string; scenario: string; scenario_seed: number;
   algo_seed: number; iterations: number; intensity: string; algorithms: string[];
-  vehicles: Record<string, string>; teams: Team[]; sites: Site[]; epochs: Epoch[];
+  vehicles: Record<string, string>; teams: Team[]; stations: number[]; sites: Site[]; epochs: Epoch[];
 }
 export interface GraphEdge {
   u: number; v: number; len: number; cls: string; width: number; speed: number; elev: number; slope: number;

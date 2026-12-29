@@ -2,7 +2,7 @@
 
 Mã nguồn đề tài *"Hệ thống hỗ trợ lập kế hoạch tuyến cứu hộ đa đội dựa trên dữ liệu không gian UAV và thuật toán tối ưu đàn kiến đa mục tiêu có ràng buộc"*.
 
-Sau thiên tai, nhiều đoạn đường bị chặn hoặc chỉ một số phương tiện đi được. Hệ thống phân công và định tuyến cho nhiều đội cứu hộ, trả về một tập phương án Pareto theo ba tiêu chí (thời gian, rủi ro, số điểm bỏ lại) và lập lại kế hoạch khi tình trạng đường thay đổi. Mạng đường là dữ liệu OpenStreetMap thật ở trung tâm Đà Nẵng, quanh đường Hàm Nghi.
+Sau thiên tai, nhiều đoạn đường bị chặn hoặc chỉ một số phương tiện đi được. Hệ thống phân công và định tuyến cho nhiều đội cứu hộ, trả về một tập phương án Pareto theo ba tiêu chí (thời gian, rủi ro, số điểm bỏ lại) và lập lại kế hoạch khi tình trạng đường thay đổi. Mỗi xe có sức chứa riêng: đầy thì về trạm trả người rồi đi tiếp, và mọi tuyến đều kết thúc ở trạm. Mạng đường là dữ liệu OpenStreetMap thật ở trung tâm Đà Nẵng, quanh đường Hàm Nghi.
 
 ![Các đội di chuyển trên bản đồ](docs/hinh/mo-phong.jpg)
 
@@ -35,7 +35,7 @@ Hoặc dùng Docker: `docker compose up --build`.
 | Màn hình | Nội dung |
 |---|---|
 | Mô phỏng | Trọn một chiến dịch: sự cố làm đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe đi tiếp từ chỗ đang đứng cho tới sự cố kế tiếp. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
-| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; bấm vào một điểm có người, sự cố, đoạn đường hoặc bản đồ nhỏ để camera bay lại gần và xem cảnh báo của nơi đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ từ trạm chỉ huy, đón người rồi đưa về trạm, qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
+| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; bấm vào một điểm có người, sự cố, đoạn đường hoặc bản đồ nhỏ để camera bay lại gần và xem cảnh báo của nơi đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ từ trạm chỉ huy, đón người, hết chỗ thì đưa về trạm rồi đi tiếp, qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
 | Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
 

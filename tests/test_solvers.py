@@ -25,7 +25,7 @@ def test_mmas_feasible_nondominated_and_reproducible(instances, restart):
         assert [p.objectives for p in r.archive] == [p.objectives for p in q.archive]
         for p in r.archive:
             assert inst.violations(p.routes) == []
-            assert inst.evaluate(p.routes).objectives == p.objectives
+            assert inst.evaluate(p.routes).objectives == pytest.approx(p.objectives, rel=1e-12)
         for x, y in itertools.permutations(r.archive, 2):
             assert not dominates(x.objectives, y.objectives)
         assert len(r.history["hv"]) == 13
@@ -114,6 +114,65 @@ def test_exact_matches_brute_force(rng):
                     brute.add(inst.evaluate((route,)))
         got = sorted(p.objectives for p in exact_front(inst))
         assert np.allclose(got, sorted(p.objectives for p in brute.plans))
+
+
+def _with_station(rng, n, seats, load=0, risk_mode="sum") -> TaskInstance:
+    """Bài toán ngẫu nhiên một đội, một trạm, ma trận đối xứng."""
+    pts = rng.uniform(0, 10, (n + 2, 2))  # đội, n điểm, trạm
+    t = np.linalg.norm(pts[:, None] - pts[None], axis=2)
+    r = np.triu(rng.uniform(0, 1, t.shape), 1)
+    m = [t, r + r.T, t * .3]
+    to = [x[-1, :-1] for x in m]
+    join = [np.maximum if risk_mode == "max" and i == 1 else np.add for i in range(3)]
+    return TaskInstance(
+        ("pickup",), *({"pickup": x[:-1, :-1].tolist()} for x in m), [2.0] * n, [70.0], [22.0], risk_mode,
+        people=tuple(int(x) for x in rng.integers(1, 9, n)), seats=(seats,), load=(load,),
+        base={"pickup": [0] * (n + 1)}, home={"pickup": tuple(x.tolist() for x in to)},
+        via={"pickup": tuple(f(x[:, None], x[None, :]).tolist() for f, x in zip(join, to))})
+
+
+def _drive(inst, route) -> tuple[float, float, float]:
+    """Chạy lại tuyến từng chặng một theo `visits`, độc lập với cách tính gộp trong `route_metrics`."""
+    N, cur, load, left = inst.K + inst.n, 0, inst.load[0], list(inst.people)
+    t = f = 0.0
+    risks = [0.0]
+    for j in inst.visits(0, route):
+        a, b = (cur, j) if cur < N else (j, cur)  # trạm chỉ có trong bảng `home`
+        cost = [inst.home["pickup"][m][a] if b >= N else (inst.time, inst.risk, inst.fuel)[m]["pickup"][a][b]
+                for m in range(3)]
+        t, f, cur = t + cost[0], f + cost[2], j
+        risks.append(cost[1])
+        if j >= N:
+            load = 0
+            continue
+        s = j - inst.K
+        t += inst.service[s] if left[s] == inst.people[s] else 0
+        take = min(left[s], inst.seats[0] - load)
+        assert take > 0
+        load, left[s] = load + take, left[s] - take
+    assert load == 0 and not any(left[s] for s in route)
+    return t, max(risks) if inst.risk_mode == "max" else sum(risks), f
+
+
+@pytest.mark.parametrize("risk_mode", ["sum", "max"])
+@pytest.mark.parametrize("seats", [1, 6, 16])
+def test_capacity_and_return_trips(rng, seats, risk_mode):
+    """Chi phí gộp phải khớp khi đi từng chặng; thuật toán chính xác khớp vét cạn; mọi bộ giải đều hợp lệ."""
+    for _ in range(4):
+        inst = _with_station(rng, 4, seats, load=int(rng.integers(0, seats + 1)), risk_mode=risk_mode)
+        brute = ParetoArchive(10**9)
+        for m in range(5):
+            for route in itertools.permutations(range(4), m):
+                assert inst.route_metrics(0, route) == pytest.approx(_drive(inst, route))
+                if not inst.violations((route,)):
+                    brute.add(inst.evaluate((route,)))
+        got = sorted(p.objectives for p in exact_front(inst))
+        assert np.allclose(got, sorted(p.objectives for p in brute.plans))
+        for solver in (MMASSolver(MMASConfig(), np.random.default_rng(1)), NSGA2Solver(np.random.default_rng(1))):
+            res = solver.solve(inst, 25)
+            assert not any(inst.violations(p.routes) for p in res.archive)
+            assert all(inst.evaluate(p.routes).objectives == pytest.approx(p.objectives) for p in res.archive)
+            assert hypervolume(res.archive, inst) >= .85 * hypervolume(exact_front(inst), inst)
 
 
 def test_mmas_reaches_exact_on_toy(toy):

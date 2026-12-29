@@ -36,11 +36,14 @@ flowchart LR
 
 ## Phát biểu bài toán đang cài đặt
 
-- Mỗi đội k có căn cứ, loại phương tiện, giới hạn thời gian `T_k` và nhiên liệu `B_k`.
-- Mỗi điểm được phục vụ nhiều nhất một lần; được phép bỏ lại điểm.
-- Tối thiểu vector `(tổng phút của các đội, rủi ro tích lũy, số điểm bỏ lại)`. Phút gồm cả thời gian cứu hộ tại điểm.
-- Đội kết thúc tại điểm cuối cùng, không tính đường về căn cứ. Chưa giới hạn số người mỗi xe chở được.
-- Riêng web chiếu thêm chặng về: trường `home` ở mốc cuối của artifact là đường nhanh nhất từ điểm cuối tới căn cứ gần nhất. Chặng này không nằm trong mục tiêu, quỹ thời gian hay số liệu thực nghiệm.
+- Mỗi đội k có căn cứ, loại phương tiện, sức chứa `Q_k` (số người chở được mỗi chuyến), giới hạn thời gian `T_k` và nhiên liệu `B_k`. Các căn cứ cũng là trạm nhận người.
+- Mỗi điểm được giao cho nhiều nhất một đội; được phép bỏ lại điểm. Nghiệm là thứ tự điểm của từng đội.
+- Các chuyến về trạm được suy ra từ thứ tự đó theo ba quy tắc cố định (`TaskInstance.extend`, `back`):
+  1. Xe không đủ chỗ cho cả nhóm ở điểm kế tiếp thì ghé trạm gần nhất trả người trước.
+  2. Nhóm đông hơn sức chứa thì đội chạy thêm chuyến đi về giữa điểm đó và trạm cho tới khi hết người.
+  3. Xong điểm cuối thì về trạm gần nhất. Tuyến chỉ hợp lệ khi còn đủ thời gian và nhiên liệu cho cả chặng về này.
+- Tối thiểu vector `(tổng phút của các đội, rủi ro tích lũy, số điểm bỏ lại)`. Phút gồm thời gian cứu hộ tại điểm và mọi chuyến về trạm.
+- Sức chứa giả định: xe hạng nặng 16, bán tải 6, xuồng 6, xe máy 1 người. Trạm gần nhất tính theo thời gian của loại xe đó. Chưa tính thời gian cho người xuống xe.
 - Rủi ro trên một cạnh bằng mức rủi ro (0 đến 1) nhân chiều dài theo km, cộng dồn dọc tuyến.
 
 ## Quyết định đang dùng, cần giảng viên xác nhận
@@ -51,12 +54,15 @@ flowchart LR
 | Cộng rủi ro dọc tuyến | Tổng | `risk_mode`: `max`, `neglog` |
 | Thước đo γ | Thay đổi chi phí tương đối của cặp, bị chặn thì bằng 1 | `binary`, `eta`, `full`, `none` |
 | Trục mục tiêu thứ ba | Số điểm bỏ lại | |
+| Sức chứa và chuyến về | Quy tắc cố định, thuật toán chỉ chọn thứ tự điểm | Bỏ trống `people` trong `TaskInstance` thì thành bài toán không giới hạn chỗ |
 
 ## Giới hạn cần nêu trong luận văn
 
-- **Thực nghiệm và web dùng hai kiểu tái tối ưu khác nhau.** Trong bộ thực nghiệm, mỗi mốc lập lại kế hoạch từ căn cứ để mọi thuật toán gặp đúng cùng một chuỗi bài toán và so sánh ghép cặp có nghĩa. Trên web (`experiments/rolling.py`), các đội đi tiếp từ chỗ đang đứng: làm nốt việc dở, điểm đã xong không tính lại, thời gian và nhiên liệu trừ dần. Số liệu của luận văn lấy từ bộ thực nghiệm, không lấy từ web.
+- **Thực nghiệm và web dùng hai kiểu tái tối ưu khác nhau.** Trong bộ thực nghiệm, mỗi mốc lập lại kế hoạch từ căn cứ để mọi thuật toán gặp đúng cùng một chuỗi bài toán và so sánh ghép cặp có nghĩa. Trên web (`experiments/rolling.py`), các đội đi tiếp từ chỗ đang đứng: làm nốt việc dở, điểm đã xong không tính lại, thời gian và nhiên liệu trừ dần, người đang trên xe vẫn ở trên xe. Số liệu của luận văn lấy từ bộ thực nghiệm, không lấy từ web.
 - **Phương án được thi hành trên web** là phương án cứu nhiều điểm nhất, rồi mới xét hàm vô hướng. Dùng hàm vô hướng một mình sẽ bỏ lại điểm vẫn tới được khi quỹ thời gian gần cạn.
 - **Hệ số là giả định.** Năng lực phương tiện, hệ số luật và bề rộng đường theo cấp đường chưa được đơn vị cứu hộ hiệu chỉnh.
+- **Quy tắc về trạm không phải là quyết định của thuật toán.** Đội không chủ động về sớm khi còn chỗ, không đón một phần nhóm rồi đi tiếp điểm khác, và một điểm không được chia cho hai đội trong cùng một kế hoạch. Thuật toán chính xác vì thế tối ưu trong phạm vi các quy tắc này. Khi kế hoạch bị ngắt giữa chừng trên web, những người còn lại ở điểm đón dở có thể được giao cho đội khác.
+- **γ chỉ đo trên chặng đi thẳng giữa các điểm**, không đo thay đổi của chặng về trạm.
 - **Mỗi chặng chỉ có một đường đi** (đường nhanh nhất). Thuật toán chính xác vì thế tối ưu trên `G_task`, không phải trên mọi đường đi của `G_road`.
 - **DEM có độ phân giải khoảng 30 m**, đủ để phân biệt vùng trũng nhưng không đủ để mô phỏng thủy lực.
 - **Chiếu lại quá trình tìm.** Artifact lưu từng vòng lặp của phương án đề xuất: hai nghiệm đang thử, nghiệm tốt nhất và các điểm mới vào tập Pareto. Web chỉ chiếu lại dữ liệu này, không chạy thuật toán. Việc ghi không dùng bộ sinh số ngẫu nhiên nên không đổi kết quả (có kiểm thử). Khi xe chạy, vị trí trong một chặng được nội suy theo quãng đường, coi tốc độ trong chặng là đều.

@@ -24,7 +24,7 @@ def client(tmp_path, monkeypatch, graph, scenario, spec):
 def test_read_endpoints(client, graph):
     assert client.get("/api/runs").json()[0]["id"] == "demo"
     run = client.get("/api/runs/demo").json()
-    assert run["schema"] == 2 and 1 <= len(run["epochs"]) <= 4
+    assert run["schema"] == 3 and 1 <= len(run["epochs"]) <= 4
     assert len(client.get(f"/api/graphs/{graph.id}").json()["nodes"]) == len(graph.nodes)
     assert client.get("/api/report").json() == {} == client.get("/api/uav").json()
 

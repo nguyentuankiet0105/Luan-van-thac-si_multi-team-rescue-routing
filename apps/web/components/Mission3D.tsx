@@ -96,7 +96,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             <li key={k}><button aria-pressed={hud.cam === `team:${k}`} style={{ "--tone": TEAM_TONES[k] } as React.CSSProperties} onClick={act((e) => e.setCam(`team:${k}`))}>
               <span className="dot"><VehicleIcon vehicle={run.teams[k].vehicle} /></span>
               <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, places) : "Chờ tuyến mới"}</small></span>
-              <em>{t.got}/{t.total}</em></button></li>))}</ul>)}
+              <em title="Số người trên xe / số chỗ">{t.load}/{t.seats}</em></button></li>))}</ul>)}
 
         {phase === "end" && hud && !hud.focus && (
           <div className="cover low"><div className="card">
@@ -133,8 +133,8 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
           <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
           <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung nhận diện trên camera UAV.</li>
           <li>Mô phỏng: người gặp nạn, mực nước, cây đổ, nhà sập, đám cháy và rò điện do bộ sinh kịch bản tạo ra. Mặt đất coi như phẳng.</li>
-          <li>Minh họa thêm: chặng đưa người về trạm sau điểm cuối. Bài toán tối ưu kết thúc ở điểm cuối cùng, chưa tính chặng về và chưa giới hạn số người mỗi xe chở được.</li>
-          <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
+          <li>Giả định: mỗi chuyến {run.teams.map((t) => `${run.vehicles[t.vehicle].toLowerCase()} chở ${t.seats} người`).join(", ")}, chưa tính thời gian cho người xuống xe ở trạm.</li>
+          <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội, kể cả lúc nào xe đầy phải về trạm. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
         </ul>
       </details>
     </div>
@@ -158,9 +158,9 @@ function Brief({ f, onClose, onTeam }: { f: Report; onClose: () => void; onTeam:
 
 function status(t: TeamHud, places: string[]) {
   if (t.doing === "wait") return "Chưa được giao điểm nào";
-  if (t.doing === "done") return t.back ? `Đã đưa ${t.people} người về trạm` : `Xong việc, đã đón ${t.people} người`;
-  if (t.doing === "home") return `Đang đưa ${t.people} người về trạm`;
-  return t.site == null ? "Đang tìm chỗ dừng" : `${t.doing === "go" ? "Đang tới" : "Đang đón người ở"} ${places[t.site].replace(/^Đường /, "")}`;
+  if (t.doing === "done") return t.back ? `Đã về trạm, chở được ${t.people} người` : "Giữ người trên xe, chưa có lối về";
+  if (t.doing === "home") return t.load ? `Đang đưa ${t.load} người về trạm` : "Đang về trạm";
+  return t.site == null ? "Đang tìm chỗ dừng" : `${t.doing === "serve" ? "Đang đón người ở" : t.again ? "Quay lại đón tiếp ở" : "Đang tới"} ${places[t.site].replace(/^Đường /, "")}`;
 }
 
 /** Cần lái cho màn hình cảm ứng. */

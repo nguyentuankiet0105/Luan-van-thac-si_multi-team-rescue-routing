@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TEAM_COLORS, hazardText, num, placeNames, useJson } from "@/lib/data";
+import { TEAM_COLORS, hazardText, num, placeNames, useJson, waiting } from "@/lib/data";
 import { type Track, buildTracks, impactOf, planOptions, poseAt } from "@/lib/sim";
 import type { Epoch, Graph, Plan, Run, RunSummary, TraceStep } from "@/lib/types";
 import { LineChart, PlanCloud } from "./charts";
@@ -215,37 +215,38 @@ function SearchPanel({ sites, epoch, trace, iter, compare }: { sites: number; ep
 function DrivePanel({ run, epoch, places, tracks, t, left, most, team, onTeam }: {
   run: Run; epoch: Epoch; places: string[]; tracks: Track[]; t: number; left: number; most: boolean; team: number | null; onTeam: (k: number) => void;
 }) {
-  const poses = tracks.map((tr) => poseAt(tr, t)), people = (sites: number[]) => sites.reduce((n, s) => n + run.sites[s].people, 0);
-  // Điểm mỗi đội đã xong từ các mốc trước; điểm đang cứu dở nằm trong hành trình hiện tại.
-  const before = run.teams.map((_, k) => Object.entries(epoch.done).filter(([s, o]) => o === k && epoch.teams[k].serving !== +s).map(([s]) => +s));
-  const now = tracks.map((tr, k) => [...before[k], ...tr.stops.slice(0, poses[k].served).map((s) => s.site)]);
-  const saved = people(now.flat()), total = people(run.sites.map((_, i) => i));
+  const poses = tracks.map((tr) => poseAt(tr, t)), sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+  const total = sum(run.sites.map((s) => s.people)), taken = sum(tracks.map((tr, k) => sum(tr.stops.slice(0, poses[k].served).map((s) => Math.max(s.took, 0)))));
+  const saved = total - sum(waiting(epoch)) + taken, home = saved - sum(poses.map((p) => p.load));
   return (
     <section className="panel">
       <div className="counter">
-        <div><b>{saved}</b><span>/{total} người đã được cứu</span></div>
+        <div><b>{saved}</b><span>/{total} người đã được đón</span></div>
         <div><span>phút </span><b>{num(epoch.t + t, 0)}</b></div>
       </div>
       <div className="bar"><i style={{ width: `${(saved / total) * 100}%` }} /></div>
+      <p className="muted">Trong đó {home} người đã về tới căn cứ.</p>
       {left > 0 && <p className="warn">{left} điểm {most ? "chưa xếp được đội nào, do đường bị chặn hoặc thiếu thời gian, nhiên liệu" : "bị bỏ lại trong phương án này"}.</p>}
       <ul className="teams">
         {tracks.map((tr, k) => {
-          const { seg, finished } = poses[k], got = now[k].length, n = before[k].length + tr.stops.length, at = seg?.site;
+          const { seg, finished, load } = poses[k], seats = run.teams[k].seats, at = seg?.site, back = tr.stops.length > 0 && tr.stops[tr.stops.length - 1].site == null;
+          const doing = finished ? (back ? "Đã về căn cứ" : load ? "Đang giữ người trên xe, chưa có lối về" : "Không được giao điểm nào, đứng chờ")
+            : seg!.kind === "home" ? (load ? `Đang đưa ${load} người về căn cứ` : "Đang về căn cứ") : at == null ? "Đang tìm chỗ dừng"
+            : seg!.kind === "go" ? `${seg!.again ? "Quay lại đón tiếp ở" : "Đang tới"} ${places[at]}` : `Đang cứu người ở ${places[at]}`;
           return (
             <li key={k}>
               <button aria-pressed={team === k} onClick={() => onTeam(k)}>
                 <VehicleBadge vehicle={run.teams[k].vehicle} k={k} />
                 <span className="who"><b>{run.vehicles[run.teams[k].vehicle]}</b>
-                  <span>{finished ? (got ? `${tr.home < Infinity ? "Đã về căn cứ cùng" : "Xong việc, đã cứu"} ${people(now[k])} người` : "Không được giao điểm nào, đứng chờ")
-                    : seg!.kind === "home" ? `Đang đưa ${people(now[k])} người về căn cứ` : at == null ? "Đang tìm chỗ dừng" : seg!.kind === "go" ? `Đang tới ${places[at]}` : `Đang cứu ${run.sites[at].people} người ở ${places[at]}`}</span>
-                  <span className="bar"><i style={{ width: `${n ? (got / n) * 100 : 0}%`, background: TEAM_COLORS[k] }} /></span></span>
-                <span className="count">{got}/{n} điểm</span>
+                  <span>{doing}</span>
+                  <span className="bar"><i style={{ width: `${(load / seats) * 100}%`, background: TEAM_COLORS[k] }} /></span></span>
+                <span className="count">{load}/{seats} chỗ</span>
               </button>
             </li>
           );
         })}
       </ul>
-      <p className="muted">Bấm vào một đội để chỉ xem tuyến của đội đó.</p>
+      <p className="muted">Hết chỗ thì xe về căn cứ trả người rồi đi tiếp. Bấm vào một đội để chỉ xem tuyến của đội đó.</p>
     </section>
   );
 }
@@ -260,13 +261,14 @@ function Itineraries({ run, graph, places, epoch, tracks }: { run: Run; graph: G
       {tracks.map((tr, k) => {
         const v = run.teams[k].vehicle;
         return (
-          <section key={k}><h2>Đội {run.teams[k].id}, {run.vehicles[v].toLowerCase()}: {tr.stops.length} điểm, {tr.people} người</h2>
-            <ol>{tr.stops.map((s) => {
+          <section key={k}><h2>Đội {run.teams[k].id}, {run.vehicles[v].toLowerCase()}: {new Set(tr.stops.flatMap((s) => s.site ?? [])).size} điểm, {tr.stops.reduce((n, s) => n + Math.max(s.took, 0), 0)} người, {run.teams[k].seats} chỗ</h2>
+            <ol>{tr.stops.map((s, i) => {
+              if (s.site == null) return <li key={i}>{clock(epoch.t + s.arrive)} về căn cứ{s.took < 0 && `, trả ${-s.took} người`}</li>;
               const care = new Set(s.leg.p.flatMap((c) => {
                 const id = Math.abs(c) - 1, x = epoch.edges[id];
                 return x?.s[v] === "CONDITIONAL" && Object.keys(x.h).length ? [`${graph.edges[id].name || "đường không tên"} (${hazardText(x.h).toLowerCase()})`] : [];
               }));
-              return <li key={s.site}>{s.leg.p.length ? `${clock(epoch.t + s.arrive)} tới` : "Đang cứu dở ở"} {places[s.site]} ({run.sites[s.site].id}), {run.sites[s.site].people} người{care.size > 0 && `. Chú ý ${[...care].slice(0, 2).join(", ")}`}</li>;
+              return <li key={i}>{s.leg.p.length ? `${clock(epoch.t + s.arrive)} tới` : "Đang cứu dở ở"} {places[s.site]} ({run.sites[s.site].id}), đón {s.took} người{care.size > 0 && `. Chú ý ${[...care].slice(0, 2).join(", ")}`}</li>;
             })}</ol></section>
         );
       })}

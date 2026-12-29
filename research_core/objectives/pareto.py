@@ -41,18 +41,26 @@ class ParetoArchive:
         if not self.add(p):
             return False
         ts, rs = inst.scales
-        routes = [list(r) for r in p.routes]
-        while any(routes):
+        # parts[k][i]: (phút, rủi ro, nhiên liệu) khi đội k chỉ làm i điểm đầu rồi về trạm.
+        parts = [[inst.route_metrics(k, r[:i]) for i in range(len(r) + 1)] for k, r in enumerate(p.routes)]
+        size = [len(r) for r in p.routes]
+        worst = inst.risk_mode == "max"
+        while any(size):
             best = None
-            for k, r in enumerate(routes):
-                if r:
-                    v, j = inst.vehicles[k], inst.K + r[-1]
-                    i = inst.K + r[-2] if len(r) > 1 else k
-                    gain = (inst.time[v][i][j] + inst.service[r[-1]]) / ts + inst.risk[v][i][j] / rs
+            for k, i in enumerate(size):
+                if i:
+                    (t1, r1, _), (t0, r0, _) = parts[k][i], parts[k][i - 1]
+                    gain = (t1 - t0) / ts + (r1 - r0) / rs
                     if best is None or gain > best[0]:
                         best = (gain, k)
-            routes[best[1]].pop()
-            self.add(inst.evaluate(tuple(map(tuple, routes))))
+            size[best[1]] -= 1
+            now = [parts[k][i] for k, i in enumerate(size)]
+            # Bỏ điểm cuối có thể đổi trạm về, nên phải xem lại nhiên liệu.
+            if all(not i or (m[0] <= inst.time_budget[k] and m[2] <= inst.fuel_budget[k])
+                   for k, (i, m) in enumerate(zip(size, now))):
+                risk = max(m[1] for m in now) if worst else sum(m[1] for m in now)
+                self.add(Plan(tuple(r[:i] for r, i in zip(p.routes, size)),
+                              (sum(m[0] for m in now), risk, float(inst.n - sum(size)))))
         return True
 
     def _drop_crowded(self) -> None:
