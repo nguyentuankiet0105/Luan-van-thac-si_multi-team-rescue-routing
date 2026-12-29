@@ -1,0 +1,148 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { num, placeNames } from "@/lib/data";
+import { MissionEngine, TEAM_TONES } from "@/lib/scene3d/engine";
+import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
+import type { Graph, Run } from "@/lib/types";
+import { VehicleIcon } from "./ui";
+
+const STEPS = [["scan", "UAV quét khu phố"], ["search", "Đàn kiến tìm tuyến"], ["drive", "Các đội đi cứu"]] as const;
+
+export default function Mission3D({ scene, run, graph }: { scene: SceneData; run: Run; graph: Graph }) {
+  const stage = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), pip = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null);
+  const engine = useRef<MissionEngine | null>(null), count = useRef(0);
+  const [load, setLoad] = useState(0), [failed, setFailed] = useState(false), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
+  const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false);
+  const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + s.people, 0), [run]);
+
+  useEffect(() => {
+    let off = false;
+    const toast = (t: Omit<Toast, "id">) => { const id = ++count.current; setToasts((l) => [...l.slice(-2), { ...t, id }]); setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 4200); };
+    MissionEngine.create({ box: box.current!, pip: pip.current!, map: map.current! }, scene, run, graph, { onHud: setHud, onToast: toast }, setLoad, () => off)
+      .then((e) => { if (off) e.dispose(); else { engine.current = e; if (location.hash === "#thu") Object.assign(window, { mission: e }); } }, () => { if (!off) setFailed(true); });
+    return () => { off = true; engine.current?.dispose(); engine.current = null; };
+  }, [scene, run, graph]);
+  const ready = !!hud;
+  useEffect(() => engine.current?.setSpeed(speed), [speed, ready]);
+  useEffect(() => engine.current?.setPlaying(playing), [playing, ready]);
+  useEffect(() => { if (ready) engine.current?.setNight(night); }, [night, ready]);
+
+  const phase = hud?.phase, act = (f: (e: MissionEngine) => void) => () => { if (engine.current) f(engine.current); };
+  const again = act((e) => { setToasts([]); setPlaying(true); e.restart(); });
+  const flying = phase === "scan" || phase === "incident", manual = !!hud && hud.cam === "uav" && !hud.auto && phase !== "ready" && phase !== "end";
+  const step = phase === "scan" ? 0 : phase === "search" ? 1 : 2;
+  const cam = (c: Cam, name: string) => <button aria-pressed={hud?.cam === c} onClick={act((e) => e.setCam(c))}>{name}</button>;
+
+  return (
+    <div className="game" ref={stage}>
+      <div className="world" ref={box}>
+        {failed && <div className="cover"><div className="card"><h1>Không bật được đồ họa 3D</h1><p>Trình duyệt này không chạy được WebGL. Hãy thử Chrome hoặc Edge bản mới, hoặc bật tăng tốc phần cứng.</p></div></div>}
+        {!failed && !hud && <div className="cover"><div className="card"><h1>Đang dựng khu Hàm Nghi</h1><p>{scene.meta.buildings.toLocaleString("vi-VN")} căn nhà, chờ vài giây.</p><div className="meter"><i style={{ width: `${load * 100}%` }} /></div></div></div>}
+
+        {phase === "ready" && (
+          <div className="cover"><div className="card">
+            <p className="eyebrow">Đường Hàm Nghi, Đà Nẵng</p>
+            <h1>Nhiệm vụ cứu hộ</h1>
+            <p>Khu phố vừa ngập nặng và mất liên lạc. Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường.</p>
+            <div className="row"><button className="go" onClick={act((e) => e.begin(false))}>Tự lái UAV</button><button className="go ghost" onClick={act((e) => e.begin(true))}>Để UAV tự bay</button></div>
+            <p className="keys"><kbd>W</kbd><kbd>S</kbd> tiến, lùi <kbd>A</kbd><kbd>D</kbd> xoay <kbd>E</kbd><kbd>Q</kbd> lên, xuống <kbd>Shift</kbd> tăng tốc</p>
+          </div></div>)}
+
+        {hud && phase !== "ready" && phase !== "end" && (
+          <section className="hud goal" aria-live="polite">
+            <ol>{STEPS.map(([k, name], i) => <li key={k} data-state={phase === "incident" ? "off" : i < step ? "done" : i === step ? "on" : "off"}>{name}</li>)}</ol>
+            {phase === "scan" && <>
+              <div className="meter"><i style={{ width: `${hud.scanned * 100}%` }} /></div>
+              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> đã quét</span><span><b>{hud.people}/{total}</b> người</span><span><b>{hud.roads}</b> đường nguy hiểm</span></div>
+            </>}
+            {phase === "incident" && <p><b>Nước lên thêm.</b> UAV quét lại vùng vừa thay đổi.</p>}
+            {phase === "search" && <>
+              <div className="meter"><i style={{ width: `${(hud.iter / hud.iters) * 100}%` }} /></div>
+              <div className="stats"><span>Vòng <b>{hud.iter}/{hud.iters}</b></span><span>đang giữ <b>{hud.kept}</b> phương án tốt</span></div>
+              <p>Đốm vàng là các tuyến đàn kiến đang thử, dải màu là phương án tốt nhất lúc này.</p>
+            </>}
+            {phase === "drive" && <>
+              <div className="meter good"><i style={{ width: `${(hud.saved / total) * 100}%` }} /></div>
+              <div className="stats"><span><b>{hud.saved}/{total}</b> người đã được cứu</span><span>phút <b>{num(hud.minute, 0)}</b></span></div>
+            </>}
+          </section>)}
+
+        <canvas className="hud radar" ref={map} width={420} height={390} hidden={!hud || phase === "ready"} aria-label="Bản đồ nhỏ" />
+
+        <figure className="hud eye" hidden={!flying}>
+          <canvas ref={pip} aria-label="Hình từ camera UAV" />
+          <figcaption><span className="rec">Camera UAV</span><span>cao {num(hud?.alt ?? 0, 0)} m</span></figcaption>
+        </figure>
+
+        <ul className="toasts" aria-live="polite">{toasts.map((t) => <li key={t.id} className={t.tone}>{t.text}</li>)}</ul>
+
+        {hud && (phase === "drive" || phase === "search" || phase === "incident") && (
+          <ul className="hud squad">{hud.teams.map((t, k) => (
+            <li key={k}><button aria-pressed={hud.cam === `team:${k}`} style={{ "--tone": TEAM_TONES[k] } as React.CSSProperties} onClick={act((e) => e.setCam(`team:${k}`))}>
+              <span className="dot"><VehicleIcon vehicle={run.teams[k].vehicle} /></span>
+              <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, places) : phase === "search" ? "Chờ tuyến mới" : "Tạm dừng"}</small></span>
+              <em>{t.got}/{t.total}</em></button></li>))}</ul>)}
+
+        {phase === "end" && hud && (
+          <div className="cover low"><div className="card">
+            <p className="eyebrow">Hoàn thành nhiệm vụ</p>
+            <h1>{hud.saved}/{total} người đã được cứu</h1>
+            <p>Sau {num(hud.minute, 0)} phút mô phỏng và {run.epochs.length - 1} lần nước lên. {hud.saved < total ? "Số còn lại nằm sau các đoạn đường bị chặn, hoặc đội không còn đủ thời gian và nhiên liệu." : "Không ai bị bỏ lại."}</p>
+            <ul className="score">{hud.teams.map((t, k) => <li key={k}><i style={{ background: TEAM_TONES[k] }} />{run.vehicles[run.teams[k].vehicle]}<b>{t.people} người</b></li>)}</ul>
+            <div className="row"><button className="go" onClick={again}>Chơi lại</button></div>
+          </div></div>)}
+
+        {manual && <Pad on={(i) => engine.current?.setInput(i)} />}
+        <p className="credit3d">{scene.meta.attribution}</p>
+      </div>
+
+      <div className="deck">
+        <button className="play" onClick={() => setPlaying(!playing)} aria-label={playing ? "Tạm dừng" : "Chạy tiếp"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M8 5v14l11-7z"} /></svg></button>
+        <div className="seg" role="group" aria-label="Góc nhìn">{cam("uav", "UAV")}{cam("overview", "Toàn cảnh")}{cam("street", "Đường Hàm Nghi")}</div>
+        {hud && phase !== "ready" && phase !== "end" && <>
+          <div className="seg" role="group" aria-label="Cách lái UAV"><button aria-pressed={hud.auto} onClick={act((e) => e.setAuto(true))}>UAV tự bay</button><button aria-pressed={!hud.auto} onClick={act((e) => e.setAuto(false))}>Tự lái</button></div>
+          <div className="seg" role="group" aria-label="Tốc độ">{[1, 2, 4].map((k) => <button key={k} aria-pressed={speed === k} onClick={() => setSpeed(k)}>{k}×</button>)}</div>
+          <button className="btn" onClick={act((e) => e.skip())}>{phase === "scan" ? "Quét xong ngay" : "Bỏ qua bước này"}</button></>}
+        <span className="grow" />
+        <div className="seg" role="group" aria-label="Thời điểm"><button aria-pressed={!night} onClick={() => setNight(false)}>Ngày</button><button aria-pressed={night} onClick={() => setNight(true)}>Đêm</button></div>
+        <button className="btn full3d" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen?.())}>Toàn màn hình</button>
+      </div>
+
+      <details className="panel about">
+        <summary>Phần nào là thật?</summary>
+        <ul>
+          <li>Thật, theo dữ liệu bản đồ mở: vị trí nhà, đường, hồ và tên {scene.meta.signs} cửa hàng dọc Hàm Nghi.</li>
+          <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
+          <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung nhận diện trên camera UAV.</li>
+          <li>Mô phỏng: người gặp nạn, mực nước và sự cố do bộ sinh kịch bản tạo ra. Mặt đất coi như phẳng.</li>
+          <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội. Quét nhanh hay chậm không làm thay đổi phương án.</li>
+        </ul>
+      </details>
+    </div>
+  );
+}
+
+function status(t: TeamHud, places: string[]) {
+  if (t.doing === "wait") return "Chưa được giao điểm nào";
+  if (t.doing === "done") return `Xong việc, đã cứu ${t.people} người`;
+  return t.site == null ? "Đang tìm chỗ dừng" : `${t.doing === "go" ? "Đang tới" : "Đang cứu người ở"} ${places[t.site].replace(/^Đường /, "")}`;
+}
+
+/** Cần lái cho màn hình cảm ứng. */
+function Pad({ on }: { on: (i: { x?: number; y?: number; up?: number }) => void }) {
+  const knob = useRef<HTMLSpanElement>(null);
+  const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.type === "pointerdown") e.currentTarget.setPointerCapture(e.pointerId);
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const r = e.currentTarget.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l;
+    knob.current!.style.transform = `translate(${x * 34}px, ${y * 34}px)`; on({ x, y: -y });
+  };
+  const stop = () => { knob.current!.style.transform = ""; on({ x: 0, y: 0 }); };
+  const hold = (up: number) => ({ onPointerDown: () => on({ up }), onPointerUp: () => on({ up: 0 }), onPointerLeave: () => on({ up: 0 }) });
+  return (
+    <div className="pad">
+      <div className="stick" aria-label="Cần lái" onPointerDown={move} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}><span ref={knob} /></div>
+      <div className="lift"><button aria-label="Bay lên" {...hold(1)}>Lên</button><button aria-label="Hạ xuống" {...hold(-1)}>Xuống</button></div>
+    </div>
+  );
+}

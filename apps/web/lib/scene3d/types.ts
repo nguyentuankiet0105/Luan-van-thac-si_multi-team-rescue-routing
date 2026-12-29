@@ -1,0 +1,34 @@
+type Ring = number[]; // x0, y0, x1, y1, … (dm)
+export type Rings = Ring[]; // vòng ngoài, rồi các lỗ
+type Pt = [number, number];
+
+/** Do scripts/build_scene3d.py tạo. Tọa độ tính bằng decimet, x hướng đông, y hướng bắc. */
+export interface SceneData {
+  meta: {
+    street: string; origin: Pt; k: Pt; window: [number, number, number, number];
+    buildings: number; known: number; signs: number; attribution: string;
+  };
+  street: Pt[];
+  road: Rings[]; walk: Rings[]; green: Rings[]; land: Rings[]; ground: Rings[]; water: Rings[];
+  marks: [width: number, line: Ring][];
+  names: string[];
+  /** Cạnh `front` quay ra đường; hạng đường 0 = kiệt, 1 = đường nhỏ, 2 = phố lớn. */
+  buildings: [height: number, estimated: 0 | 1, name: number, front: number, rank: 0 | 1 | 2, ring: Ring][];
+  ring: [x: number, y: number, w: number, d: number, deg: number, h: number][]; // khối hộp ngoài vùng quét, mét
+  signs: [building: number, text: string][];
+  trees: Pt[]; lamps: Pt[];
+  landmarks: { name: string; at: [number, number, number] }[];
+}
+
+export type Phase = "ready" | "scan" | "incident" | "search" | "drive" | "end";
+export type Cam = "uav" | "overview" | "street" | `team:${number}`;
+export interface TeamHud { got: number; total: number; people: number; doing: "go" | "serve" | "wait" | "done"; site?: number }
+/** Ảnh chụp trạng thái nhiệm vụ, engine gửi cho giao diện vài lần mỗi giây. */
+export interface Hud {
+  phase: Phase; epoch: number; cam: Cam; auto: boolean;
+  scanned: number; sites: number; people: number; roads: number; // những gì UAV đã thấy
+  alt: number;
+  iter: number; iters: number; kept: number;
+  minute: number; saved: number; teams: TeamHud[];
+}
+export interface Toast { id: number; text: string; tone: "find" | "bad" | "good" }

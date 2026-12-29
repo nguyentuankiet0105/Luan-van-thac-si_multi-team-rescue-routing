@@ -2,7 +2,7 @@
 
 Mã nguồn đề tài *"Hệ thống hỗ trợ lập kế hoạch tuyến cứu hộ đa đội dựa trên dữ liệu không gian UAV và thuật toán tối ưu đàn kiến đa mục tiêu có ràng buộc"*.
 
-Sau thiên tai, nhiều đoạn đường bị chặn hoặc chỉ một số phương tiện đi được. Hệ thống phân công và định tuyến cho nhiều đội cứu hộ, trả về một tập phương án Pareto theo ba tiêu chí (thời gian, rủi ro, số điểm bỏ lại) và lập lại kế hoạch khi tình trạng đường thay đổi. Mạng đường là dữ liệu OpenStreetMap thật quanh Đông Hà, Quảng Trị.
+Sau thiên tai, nhiều đoạn đường bị chặn hoặc chỉ một số phương tiện đi được. Hệ thống phân công và định tuyến cho nhiều đội cứu hộ, trả về một tập phương án Pareto theo ba tiêu chí (thời gian, rủi ro, số điểm bỏ lại) và lập lại kế hoạch khi tình trạng đường thay đổi. Mạng đường là dữ liệu OpenStreetMap thật ở trung tâm Đà Nẵng, quanh đường Hàm Nghi.
 
 ![Các đội di chuyển trên bản đồ](docs/hinh/mo-phong.jpg)
 
@@ -14,7 +14,7 @@ Sau thiên tai, nhiều đoạn đường bị chặn hoặc chỉ một số ph
 
 ## Chạy thử
 
-Cần Python 3.11 trở lên và Node.js 22. Repo đã có sẵn đồ thị và ba tình huống mẫu.
+Cần Python 3.11 trở lên và Node.js 22. Repo đã có sẵn đồ thị và bốn tình huống mẫu.
 
 ```bash
 # Cửa sổ 1: API
@@ -35,16 +35,16 @@ Hoặc dùng Docker: `docker compose up --build`.
 | Màn hình | Nội dung |
 |---|---|
 | Mô phỏng | Trọn một chiến dịch: sự cố làm đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe đi tiếp từ chỗ đang đứng cho tới sự cố kế tiếp. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
-| Phố 3D | Đường Bạch Đằng, Đà Nẵng dựng bằng Three.js: xem toàn cảnh, đi dọc phố, đi theo xe cứu hộ, đổi ngày đêm; kéo mực nước để xem xe nào còn đi được theo hệ chuyên gia |
+| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ qua các đợt nước lên |
 | Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
 
-![Phố 3D: đường Bạch Đằng nhìn từ Cầu Rồng](docs/hinh/pho-3d.jpg)
+![UAV quét khu phố Hàm Nghi trong Nhiệm vụ 3D](docs/hinh/nhiem-vu-3d.jpg)
 
 ## Lập kế hoạch cho tình huống mới
 
 ```bash
-python -m research_core.experiments.cli plan --graph quangtri-medium --seed 7 \
+python -m research_core.experiments.cli plan --graph danang-medium --seed 7 \
   --intensity high --vehicles heavy pickup motorbike boat --id tinh-huong-7 --title "Tình huống 7"
 ```
 
@@ -66,8 +66,8 @@ Cùng seed cho cùng kết quả, trừ các cột thời gian (ms). Kết quả
 ```bash
 pip install -e ".[uav]"
 python scripts/fetch_uav_images.py                          # 12 ảnh RescueNet, khoảng 60 MB
-python -m research_core.experiments.cli uav --images artifacts/uav/images
-python -m research_core.experiments.cli plan --seed 0 --uav artifacts/uav/observations.json --id co-uav
+python -m research_core.experiments.cli uav --images artifacts/uav/images --seed 4
+python -m research_core.experiments.cli plan --seed 4 --uav artifacts/uav/observations.json --id co-uav
 ```
 
 ## Kiểm thử
@@ -88,7 +88,7 @@ lint-imports
 
 - Mạng đường: © OpenStreetMap contributors, qua Overture Maps bản 2026-12-16.0, giấy phép ODbL 1.0. Dựng lại bằng `pip install -e ".[data]"` rồi `python scripts/build_graphs.py`.
 - Độ cao: AWS Terrain Tiles.
-- Phố 3D: dấu nhà của OpenStreetMap, Microsoft và Google qua Overture Maps cùng bản trên. Dựng lại bằng `python scripts/build_street3d.py`; phải chạy lại khi sửa luật ngập hoặc năng lực phương tiện.
+- Nhiệm vụ 3D: dấu nhà của OpenStreetMap, Microsoft, Google và tên cửa hàng của Meta, Microsoft, Foursquare, AllThePlaces qua Overture Maps cùng bản trên. Dựng lại bằng `python scripts/build_scene3d.py`. Kịch bản và lịch chạy lấy từ `artifacts/runs/ham-nghi.json.gz`.
 - Ảnh UAV: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Các nơi phát hành ghi giấy phép khác nhau nên repo và bản web trực tuyến không chứa ảnh.
 - Ultralytics YOLOv8: AGPL-3.0, chỉ cần khi cài phần `[uav]`.
 

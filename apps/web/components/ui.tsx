@@ -15,12 +15,14 @@ export function TopNav() {
   const on = (p: string) => (p === "/" ? path === "/" || path.startsWith("/runs") : path.startsWith(p));
   return (
     <nav aria-label="Chính">
-      {[["/", "Mô phỏng"], ["/street", "Phố 3D"], ["/uav", "Ảnh UAV"], ["/report", "Kết quả nghiên cứu"]].map(([p, t]) => (
+      {[["/", "Mô phỏng"], ["/mission", "Nhiệm vụ 3D"], ["/uav", "Ảnh UAV"], ["/report", "Kết quả nghiên cứu"]].map(([p, t]) => (
         <Link key={p} href={p} aria-current={on(p) ? "page" : undefined}>{t}</Link>
       ))}
     </nav>
   );
 }
+
+export const VehicleIcon = ({ vehicle }: { vehicle: string }) => <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: vehicleSvg(vehicle) }} />;
 
 export function VehicleBadge({ vehicle, k }: { vehicle: string; k: number }) {
   return <span className="badge" style={{ color: TEAM_COLORS[k], borderColor: TEAM_COLORS[k] }}

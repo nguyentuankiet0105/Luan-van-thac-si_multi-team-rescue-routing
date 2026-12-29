@@ -21,8 +21,8 @@ def test_graph_connected_and_roundtrip(graph):
     assert RoadGraph.from_dict(once.to_dict()).to_dict() == once.to_dict()
 
 
-@pytest.mark.parametrize("gid,lo,hi", [("quangtri-small", 80, 200), ("quangtri-medium", 800, 1500),
-                                       ("quangtri-large", 4000, 6500)])
+@pytest.mark.parametrize("gid,lo,hi", [("danang-small", 80, 200), ("danang-medium", 800, 1500),
+                                       ("danang-large", 4000, 6500)])
 def test_real_graphs(gid, lo, hi):
     g = load_graph(gid)
     assert lo <= len(g.nodes) <= hi

@@ -72,12 +72,12 @@ def cmd_studies(a) -> None:
         (out / f"study-{name}.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
         print("đã ghi", name, flush=True)
 
-    base = ScenarioSpec("quangtri-medium", time_budget_min=70)
+    base = ScenarioSpec("danang-medium", time_budget_min=70)
     if "oracle" in a.which:
         dump("oracle", studies.oracle_benchmark(
-            [ScenarioSpec(g) for g in ("quangtri-small", "quangtri-medium", "quangtri-large")], a.scenarios // 3))
+            [ScenarioSpec(g) for g in ("danang-small", "danang-medium", "danang-large")], a.scenarios // 3))
     if "exact" in a.which:
-        spec = ScenarioSpec("quangtri-medium", vehicles=("pickup",), time_budget_min=100, n_events=0)
+        spec = ScenarioSpec("danang-medium", vehicles=("pickup",), time_budget_min=100, n_events=0)
         dump("exact", studies.exact_gap(spec, (6, 8, 10, 12, 14), a.scenarios, 60, a.workers))
     if "sensitivity" in a.which:
         dump("sensitivity", studies.sensitivity(base, a.scenarios, 60, a.workers))
@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(fn=cmd_studies)
 
     p = sub.add_parser("plan", help="lập kế hoạch cho một kịch bản, xuất artifact cho web")
-    p.add_argument("--graph", default="quangtri-medium")
+    p.add_argument("--graph", default="danang-medium")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--algo-seed", type=int, default=1)
     p.add_argument("--sites", type=int, default=24)
@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> None:
 
     p = sub.add_parser("uav", help="nhận diện YOLOv8 trên ảnh UAV, xuất observations.json (extra [uav])")
     p.add_argument("--images", required=True)
-    p.add_argument("--graph", default="quangtri-medium")
+    p.add_argument("--graph", default="danang-medium")
     p.add_argument("--seed", type=int, default=0, help="seed của kịch bản mà ảnh được đặt vào")
     p.add_argument("--weights", default="yolov8n-obb.pt")
     p.add_argument("--conf", type=float, default=0.4)

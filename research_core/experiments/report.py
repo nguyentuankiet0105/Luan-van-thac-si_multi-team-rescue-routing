@@ -260,7 +260,7 @@ def _vehicle_map(v: dict, rep: dict, plt, save) -> None:
     from .runner import get_graph
 
     cfg = dict(rep["suites"]["main"]["config"]["scenario"]) if "main" in rep["suites"] else {
-        "graph_id": "quangtri-medium", "time_budget_min": 70}
+        "graph_id": "danang-medium", "time_budget_min": 70}
     cfg["vehicles"] = tuple(cfg.get("vehicles", ("heavy", "pickup", "motorbike", "boat")))
     graph = get_graph(cfg["graph_id"])
     sc = generate(graph, ScenarioSpec(**cfg), v["seed"])

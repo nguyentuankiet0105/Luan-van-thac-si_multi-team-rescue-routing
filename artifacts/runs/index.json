@@ -1,10 +1,10 @@
 [
  {
-  "id": "dong-ha-uav",
-  "title": "Đông Hà, ngập mức vừa",
-  "note": "Mốc phút 30 lấy từ nhận diện YOLO trên ảnh RescueNet, vị trí chụp mô phỏng",
-  "graph": "quangtri-medium",
-  "scenario_seed": 0,
+  "id": "ham-nghi",
+  "title": "Khu Hàm Nghi, ngập mức vừa",
+  "note": "Cùng dữ liệu với Nhiệm vụ 3D",
+  "graph": "danang-hamnghi",
+  "scenario_seed": 18,
   "algo_seed": 1,
   "iterations": 60,
   "intensity": "medium",
@@ -13,24 +13,21 @@
    "mmas_plain"
   ],
   "teams": 4,
-  "sites": 24,
-  "epochs": 6,
-  "uav": true,
+  "sites": 16,
+  "epochs": 3,
+  "uav": false,
   "hv": [
-   0.61239,
-   0.48426,
-   0.38627,
-   0.34,
-   0.26075,
-   0.18302
+   0.65132,
+   0.39969,
+   0.20576
   ],
-  "pareto_size": 9
+  "pareto_size": 4
  },
  {
-  "id": "trieu-phong-nang",
-  "title": "Đông Hà – Triệu Phong, ngập nặng",
+  "id": "thanh-pho-nang",
+  "title": "Đà Nẵng, ngập nặng",
   "note": "",
-  "graph": "quangtri-large",
+  "graph": "danang-large",
   "scenario_seed": 3,
   "algo_seed": 1,
   "iterations": 60,
@@ -44,19 +41,19 @@
   "epochs": 5,
   "uav": false,
   "hv": [
-   0.48072,
-   0.34658,
-   0.28552,
-   0.23192,
-   0.13501
+   0.50126,
+   0.36139,
+   0.19125,
+   0.17821,
+   0.1007
   ],
-  "pareto_size": 5
+  "pareto_size": 3
  },
  {
-  "id": "trung-tam-mo-lai",
-  "title": "Trung tâm Đông Hà, đường mở lại dần",
+  "id": "truc-chinh-mo-lai",
+  "title": "Các trục chính, đường mở lại dần",
   "note": "",
-  "graph": "quangtri-small",
+  "graph": "danang-small",
   "scenario_seed": 2,
   "algo_seed": 1,
   "iterations": 60,
@@ -67,15 +64,41 @@
   ],
   "teams": 4,
   "sites": 14,
-  "epochs": 5,
+  "epochs": 4,
   "uav": false,
   "hv": [
-   0.72657,
-   0.4445,
-   0.26069,
-   0.15992,
-   0.10438
+   0.72599,
+   0.46376,
+   0.3311,
+   0.13009
   ],
   "pareto_size": 2
+ },
+ {
+  "id": "trung-tam-uav",
+  "title": "Trung tâm Đà Nẵng, có ảnh UAV",
+  "note": "Mốc phút 30 lấy từ nhận diện YOLO trên ảnh RescueNet, vị trí chụp mô phỏng",
+  "graph": "danang-medium",
+  "scenario_seed": 4,
+  "algo_seed": 1,
+  "iterations": 60,
+  "intensity": "medium",
+  "algorithms": [
+   "mmas_warm",
+   "mmas_plain"
+  ],
+  "teams": 4,
+  "sites": 24,
+  "epochs": 6,
+  "uav": true,
+  "hv": [
+   0.61987,
+   0.45657,
+   0.3577,
+   0.31114,
+   0.28548,
+   0.13537
+  ],
+  "pareto_size": 5
  }
 ]

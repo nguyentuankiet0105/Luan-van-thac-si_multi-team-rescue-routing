@@ -34,7 +34,7 @@ export default function ReportPage() {
     <div className="stack narrow">
       <div>
         <h1>Khi đường đổi, nên kế thừa kế hoạch cũ hay tính lại từ đầu?</h1>
-        <p className="lead">Trung bình {main.config.scenarios} kịch bản giả lập trên mạng đường thật quanh Đông Hà. Kế thừa kế hoạch cũ cho phương án tốt gần như ngay lập tức.</p>
+        <p className="lead">Trung bình {main.config.scenarios} kịch bản giả lập trên mạng đường thật ở trung tâm Đà Nẵng. Kế thừa kế hoạch cũ cho phương án tốt gần như ngay lập tức.</p>
       </div>
       <div className="withside">
       {r.curves && (

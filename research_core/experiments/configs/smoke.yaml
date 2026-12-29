@@ -2,6 +2,6 @@
 defaults:
   scenarios: 6
   iterations: 20
-  scenario: {graph_id: quangtri-small, n_sites: 14, n_events: 2, time_budget_min: 60}
+  scenario: {graph_id: danang-small, n_sites: 14, n_events: 2, time_budget_min: 60}
 suites:
   - {name: smoke}

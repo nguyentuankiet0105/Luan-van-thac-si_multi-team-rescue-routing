@@ -151,8 +151,8 @@ def test_recording_does_not_change_results():
     from research_core.experiments.runner import SuiteConfig, build_instances, get_graph, run_algorithm
     from research_core.hazard.generator import ScenarioSpec, generate
 
-    spec = ScenarioSpec("quangtri-small", 8, n_events=2)
-    graph = get_graph("quangtri-small")
+    spec = ScenarioSpec("danang-small", 8, n_events=2)
+    graph = get_graph("danang-small")
     sc = generate(graph, spec, 0)
     cfg = SuiteConfig("t", spec, iterations=6)
     instances, _, _ = build_instances(graph, sc)

@@ -1,4 +1,5 @@
-"""Tải mạng đường Quảng Trị (khu vực Đông Hà) và dựng ba đồ thị nhỏ / vừa / lớn.
+"""Tải mạng đường trung tâm Đà Nẵng quanh đường Hàm Nghi và dựng bốn đồ thị: nhỏ, vừa, lớn cho thực nghiệm,
+và khu Hàm Nghi khớp với cảnh 3D.
 
 Chạy: python scripts/build_graphs.py   (cần mạng, extra [data])
 """
@@ -9,13 +10,14 @@ MAIN = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 LOCAL = MAIN | {"unclassified", "residential", "living_street", "track"}
 SPECS = {
     # id: (tây, nam, đông, bắc), lớp đường, ngưỡng bỏ ngõ cụt (m)
-    "quangtri-small": ((107.085, 16.80, 107.115, 16.83), MAIN - {"motorway"}, 500),
-    "quangtri-medium": ((107.075, 16.795, 107.115, 16.832), LOCAL, 200),
-    "quangtri-large": ((107.05, 16.72, 107.20, 16.86), LOCAL, 200),
+    "danang-hamnghi": ((108.2036, 16.0573, 108.2174, 16.0697), LOCAL, 60),
+    "danang-small": ((108.1985, 16.0535, 108.2225, 16.0735), MAIN, 300),
+    "danang-medium": ((108.1920, 16.0465, 108.2290, 16.0800), LOCAL, 150),
+    "danang-large": ((108.1700, 16.0250, 108.2520, 16.0980), LOCAL, 150),
 }
 
 if __name__ == "__main__":
-    rows = fetch_segments((107.03, 16.68, 107.25, 16.87), RELEASE)
+    rows = fetch_segments((108.15, 16.00, 108.27, 16.12), RELEASE)
     dem = TerrainTiles()
     for gid, (bbox, classes, prune) in SPECS.items():
         g = overture_graph(gid, bbox, RELEASE, classes, prune, rows, dem)

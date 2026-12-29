@@ -56,7 +56,7 @@ def test_recovery_and_wilcoxon():
 
 def test_config_loads():
     suites = {s.name: s for s in load_suites("thesis.yaml")}
-    assert suites["main"].scenarios >= 30 and suites["main"].scenario.graph_id == "quangtri-medium"
+    assert suites["main"].scenarios >= 30 and suites["main"].scenario.graph_id == "danang-medium"
     assert suites["beta-3.0"].mmas["beta"] == 3.0
 
 
