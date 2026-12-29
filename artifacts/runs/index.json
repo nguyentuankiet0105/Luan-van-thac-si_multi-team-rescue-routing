@@ -2,7 +2,7 @@
  {
   "id": "ham-nghi",
   "title": "Khu Hàm Nghi, ngập và nhiều sự cố",
-  "note": "Cùng dữ liệu với Nhiệm vụ 3D. Có thêm cây đổ, sập công trình, cháy và rò điện",
+  "note": "Cùng dữ liệu với Nhiệm vụ 3D. Đoạn đường có đất đá do YOLO đọc từ ảnh UAV thật, vị trí chụp mô phỏng. Có thêm cây đổ, sập công trình, cháy và rò điện",
   "graph": "danang-hamnghi",
   "scenario_seed": 11,
   "algo_seed": 1,
@@ -15,13 +15,13 @@
   "teams": 4,
   "sites": 16,
   "epochs": 3,
-  "uav": false,
+  "uav": true,
   "hv": [
-   0.64412,
-   0.48991,
-   0.33815
+   0.64272,
+   0.4727,
+   0.22323
   ],
-  "pareto_size": 21
+  "pareto_size": 9
  },
  {
   "id": "thanh-pho-nang",
@@ -74,32 +74,5 @@
    0.10692
   ],
   "pareto_size": 2
- },
- {
-  "id": "trung-tam-uav",
-  "title": "Trung tâm Đà Nẵng, có ảnh UAV",
-  "note": "Mốc phút 30 lấy từ nhận diện YOLO trên ảnh RescueNet, vị trí chụp mô phỏng",
-  "graph": "danang-medium",
-  "scenario_seed": 4,
-  "algo_seed": 1,
-  "iterations": 60,
-  "intensity": "medium",
-  "algorithms": [
-   "mmas_warm",
-   "mmas_plain"
-  ],
-  "teams": 4,
-  "sites": 24,
-  "epochs": 6,
-  "uav": true,
-  "hv": [
-   0.53179,
-   0.35288,
-   0.24988,
-   0.19678,
-   0.17169,
-   0.1495
-  ],
-  "pareto_size": 6
  }
 ]

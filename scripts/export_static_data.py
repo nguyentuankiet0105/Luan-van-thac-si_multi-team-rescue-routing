@@ -18,9 +18,10 @@ def main() -> None:
     shutil.copy(ROOT / "artifacts" / "runs" / "index.json", OUT / "runs")
     shutil.copy(ROOT / "artifacts" / "report" / "report.json", OUT)
     shutil.copy(ROOT / "artifacts" / "uav" / "observations.json", OUT / "uav.json")
+    (OUT / "uav").mkdir()
+    shutil.copy(ROOT / "artifacts" / "uav" / "evaluation.json", OUT / "uav")
     images = ROOT / "artifacts" / "uav" / "images"
-    if images.is_dir():  # giữ nguyên bản gốc, không sửa ảnh
-        shutil.copytree(images, OUT / "uav" / "images")
+    shutil.copytree(images, OUT / "uav" / "images")
     print(f"{sum(p.stat().st_size for p in OUT.rglob('*') if p.is_file()) / 1e6:.0f} MB → {OUT}")
 
 

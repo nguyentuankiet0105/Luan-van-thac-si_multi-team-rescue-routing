@@ -1,7 +1,7 @@
-"""Từ phát hiện trên ảnh UAV tới dữ kiện cho hệ chuyên gia và điểm nghi có nạn nhân.
+"""Từ ảnh UAV tới dữ kiện cho hệ chuyên gia.
 
-Phương tiện nằm trên đường → mức vật cản của cạnh (hệ chuyên gia mới kết luận khả thông hay không).
-Người → điểm nghi có nạn nhân, không phải nguy cơ.
+YOLO tách mặt đường thông và mặt đường bị chặn. Phần mặt đường bị chặn trở thành mức `debris` của đoạn đường được
+chụp; hệ chuyên gia mới kết luận từng loại xe có qua được hay không. Ảnh không thấy đủ mặt đường thì không kết luận.
 """
 from __future__ import annotations
 
@@ -10,15 +10,13 @@ import random
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from research_core.domain.models import NO_HAZARD, Event, Hazard, Scenario, VictimSite
+from research_core.domain.models import NO_HAZARD, Event, Hazard, Scenario
 from research_core.roadgraph.graph import RoadGraph, haversine_m
 
-from .detector import PERSON, VEHICLE_CLASSES, Detection, Detector
+from .detector import Detection, Detector
 from .georef import CameraPose, footprint, pixel_to_latlon
 
-SNAP_ROAD_M = 12.0  # phương tiện cách tim đường quá mức này coi như không chắn đường
-SNAP_PERSON_M = 250.0
-VEHICLE_WIDTH_M = {"car": 2.0, "truck": 2.6, "bus": 2.6, "motorcycle": 0.8, "boat": 2.0}
+SNAP_ROAD_M = 12.0  # tâm ảnh cách tim đường quá mức này thì ảnh không nói về đoạn đường nào
 
 
 def _xy(origin, p) -> tuple[float, float]:
@@ -42,84 +40,75 @@ def nearest_edge(graph: RoadGraph, p, max_m: float) -> int | None:
     return e if d <= max_m else None
 
 
-def nearest_node(graph: RoadGraph, p, max_m: float) -> int | None:
-    d, n = min((haversine_m(p, q[:2]), i) for i, q in enumerate(graph.nodes))
-    return n if d <= max_m else None
-
-
 def simulate_poses(graph: RoadGraph, scenario: Scenario, count: int, seed: int,
-                   altitude_m: float = 60.0) -> list[CameraPose]:
-    """Vị trí chụp MÔ PHỎNG: dataset công khai không công bố tọa độ, nên ảnh được đặt dọc các đường
-    gần điểm nạn nhân, đầu ảnh hướng theo trục đường."""
+                   altitude_m: float = 55.0, apart_m: float = 60.0) -> list[CameraPose]:
+    """Vị trí chụp MÔ PHỎNG: dataset công khai không công bố tọa độ, nên ảnh được đặt lên các đoạn đường mà kịch bản
+    để trống (không ngập, không sự cố), đầu ảnh hướng theo trục đường. Seed quyết định ảnh nào ở đâu."""
     rng = random.Random(f"uav-{seed}")
-    near = sorted({e for s in scenario.sites for _, e in graph.adj[s.node]})
-    out = []
-    for e in rng.sample(near, min(count, len(near))):
+    busy = {e for ev in scenario.events for e, h in ev.changes.items() if not h.is_clear()}
+    free = [i for i, e in enumerate(graph.edges) if i not in busy and e.length_m >= 40]
+    rng.shuffle(free)
+    out: list[CameraPose] = []
+    for e in free:
         g = graph.edges[e].geometry
         i = max(0, len(g) // 2 - 1)
         a, b = g[i], g[i + 1]
-        dx, dy = _xy(a, b)
-        out.append(CameraPose((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, altitude_m,
-                              math.degrees(math.atan2(dx, dy)) % 360))
+        mid = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        if len(out) < count and all(haversine_m(mid, (p.lat, p.lon)) >= apart_m for p in out):
+            dx, dy = _xy(a, b)
+            out.append(CameraPose(*mid, altitude_m, math.degrees(math.atan2(dx, dy)) % 360))
     return out
 
 
 def observe(graph: RoadGraph, images: list[Path], poses: list[CameraPose], detector: Detector,
             t_sim: float) -> dict:
-    """Chạy nhận diện và gắn từng phát hiện vào mạng đường. Kết quả là JSON thuần."""
-    out_images, lateral, persons = [], {}, {}
+    """Chạy nhận diện và gắn từng ảnh vào đoạn đường ở tâm ảnh. Kết quả là JSON thuần."""
+    out_images, debris = [], {}
     for image, pose in zip(images, poses):
-        dets, (w, h) = detector.detect(image)
+        f = detector.detect(image)
         items = []
-        for d in dets:
-            p = pixel_to_latlon(pose, *d.center, w, h)
-            item = d.as_dict() | {"lat": round(p[0], 6), "lon": round(p[1], 6)}
-            if d.cls in VEHICLE_CLASSES:
-                item["edge"] = nearest_edge(graph, p, SNAP_ROAD_M)
-                if item["edge"] is not None:
-                    lateral[item["edge"]] = lateral.get(item["edge"], 0.0) + VEHICLE_WIDTH_M[d.cls]
-            elif d.cls == PERSON:
-                item["node"] = nearest_node(graph, p, SNAP_PERSON_M)
-                if item["node"] is not None:
-                    persons[item["node"]] = persons.get(item["node"], 0) + 1
-            items.append(item)
-        out_images.append({"file": image.name, "width": w, "height": h, "pose": asdict(pose),
-                           "footprint": [[round(a, 6), round(b, 6)] for a, b in footprint(pose, w, h)],
-                           "detections": items})
-    # Mức vật cản = phần bề rộng đường bị phương tiện chiếm.
-    obstruction = {str(e): round(min(1.0, m / graph.edges[e].width_m), 2) for e, m in sorted(lateral.items())}
-    return {"schema": 1, "graph": graph.id, "t_sim": t_sim, "images": out_images,
-            "obstruction": obstruction, "persons": {str(n): c for n, c in sorted(persons.items())}}
+        for d in f.detections:
+            lat, lon = pixel_to_latlon(pose, *d.center, f.width, f.height)
+            items.append(d.as_dict() | {"lat": round(lat, 6), "lon": round(lon, 6)})
+        edge = nearest_edge(graph, (pose.lat, pose.lon), SNAP_ROAD_M)
+        level = round(f.road.blocked, 2) if f.road.usable else None
+        if edge is not None and level:
+            debris[edge] = max(debris.get(edge, 0.0), level)
+        out_images.append({"file": image.name, "width": f.width, "height": f.height, "pose": asdict(pose),
+                           "footprint": [[round(a, 6), round(b, 6)] for a, b in footprint(pose, f.width, f.height)],
+                           "edge": edge, "road_seen": round(f.road.seen, 3), "blocked": level, "detections": items})
+    return {"schema": 2, "graph": graph.id, "t_sim": t_sim, "images": out_images,
+            "debris": {str(e): v for e, v in sorted(debris.items())}}
 
 
 def merge_observations(sc: Scenario, graph: RoadGraph, obs: dict) -> Scenario:
-    """Thêm một mốc biến động có nguồn UAV và các điểm nghi có nạn nhân mới vào kịch bản."""
+    """Đưa quan sát UAV vào kịch bản: nhập vào mốc cùng thời điểm, hoặc thêm một mốc mới nếu chưa có."""
     if obs["graph"] != graph.id:
         raise ValueError(f"Quan sát thuộc đồ thị {obs['graph']}, không phải {graph.id}")
-    t = float(obs["t_sim"])
+    t, seen = float(obs["t_sim"]), {int(e): v for e, v in obs["debris"].items()}
+
+    def raised(h: Hazard, e: int) -> Hazard:
+        return replace(h, debris=max(h.debris, seen[e]))
+
     now: dict[int, Hazard] = {}
     for ev in sc.events:
         if ev.t_sim <= t:
             now.update(ev.changes)
-    changes = {}
-    for key, level in obs["obstruction"].items():
-        e = int(key)
-        h = now.get(e, NO_HAZARD)
-        changes[e] = replace(h, obstruction=max(h.obstruction, level))
-    # Các mốc sau vẫn phải giữ vật cản mà UAV đã thấy.
-    later = []
+    changes = {e: raised(now.get(e, NO_HAZARD), e) for e in seen}
+    events, placed = [], False
     for ev in sc.events:
-        if ev.t_sim > t:
-            fixed = {e: (replace(h, obstruction=max(h.obstruction, changes[e].obstruction)) if e in changes else h)
-                     for e, h in ev.changes.items()}
-            ev = replace(ev, changes=fixed)
-            later.append(ev)
-    events = [ev for ev in sc.events if ev.t_sim <= t]
-    events.append(Event(t, "Quan sát từ ảnh UAV", dict(sorted(changes.items())), "uav"))
-    known = {s.node for s in sc.sites} | {x.depot_node for x in sc.teams}
-    extra = tuple(VictimSite(f"U{i + 1:02}", int(n), c, round(4 + c, 1), "uav")
-                  for i, (n, c) in enumerate((n, c) for n, c in obs["persons"].items() if int(n) not in known))
-    return replace(sc, id=sc.id + "-uav", events=tuple(events + later), sites=sc.sites + extra)
+        if ev.t_sim > t:  # các mốc sau vẫn phải giữ đất đá mà UAV đã thấy
+            if not placed:
+                events.append(Event(t, "Quan sát từ ảnh UAV", dict(sorted(changes.items())), "uav"))
+                placed = True
+            ev = replace(ev, changes={e: raised(h, e) if e in seen else h for e, h in ev.changes.items()})
+        elif ev.t_sim == t:
+            ev = replace(ev, changes=dict(sorted((ev.changes | changes).items())), source="uav")
+            placed = True
+        events.append(ev)
+    if not placed:
+        events.append(Event(t, "Quan sát từ ảnh UAV", dict(sorted(changes.items())), "uav"))
+    return replace(sc, id=sc.id + "-uav", events=tuple(events))
 
 
 __all__ = ["Detection", "merge_observations", "observe", "simulate_poses"]

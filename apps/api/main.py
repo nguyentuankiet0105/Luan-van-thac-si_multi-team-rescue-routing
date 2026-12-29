@@ -61,6 +61,11 @@ def get_uav() -> dict:
     return _read_json(ARTIFACTS / "uav" / "observations.json", {})
 
 
+@app.get("/api/uav/evaluation")
+def get_uav_evaluation() -> dict:
+    return _read_json(ARTIFACTS / "uav" / "evaluation.json", {})
+
+
 @app.get("/api/uav/images/{name}")
 def get_uav_image(name: str) -> FileResponse:
     path = ARTIFACTS / "uav" / "images" / name

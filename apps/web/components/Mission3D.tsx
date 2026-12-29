@@ -5,7 +5,9 @@ import { KINDS, type Kind } from "@/lib/scene3d/disasters";
 import { MissionEngine, TEAM_TONES } from "@/lib/scene3d/engine";
 import type { Report } from "@/lib/scene3d/report";
 import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
-import type { Graph, Run } from "@/lib/types";
+import type { Graph, Run, UavImage } from "@/lib/types";
+import { verdict } from "@/lib/yolo";
+import { UavShot } from "./UavShot";
 import { VehicleIcon } from "./ui";
 
 const STEPS = [["scan", "UAV quét khu phố"], ["search", "Đàn kiến tìm tuyến"], ["drive", "Các đội đi cứu"]] as const;
@@ -13,7 +15,7 @@ const STEPS = [["scan", "UAV quét khu phố"], ["search", "Đàn kiến tìm tu
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const saved = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* trình duyệt chặn lưu trữ */ } };
 
-export default function Mission3D({ scene, run, graph }: { scene: SceneData; run: Run; graph: Graph }) {
+export default function Mission3D({ scene, run, graph, photos }: { scene: SceneData; run: Run; graph: Graph; photos: UavImage[] }) {
   const stage = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), pip = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null);
   const engine = useRef<MissionEngine | null>(null), count = useRef(0);
   const [load, setLoad] = useState(0), [failed, setFailed] = useState(false), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
@@ -23,10 +25,10 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
   useEffect(() => {
     let off = false;
     const toast = (t: Omit<Toast, "id">) => { const id = ++count.current; setToasts((l) => [...l.slice(-2), { ...t, id }]); setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 4200); };
-    MissionEngine.create({ box: box.current!, pip: pip.current!, map: map.current! }, scene, run, graph, { onHud: setHud, onToast: toast }, setLoad, () => off)
+    MissionEngine.create({ box: box.current!, pip: pip.current!, map: map.current! }, scene, run, graph, photos, { onHud: setHud, onToast: toast }, setLoad, () => off)
       .then((e) => { if (off) e.dispose(); else { engine.current = e; if (location.hash === "#thu") Object.assign(window, { mission: e }); } }, () => { if (!off) setFailed(true); });
     return () => { off = true; engine.current?.dispose(); engine.current = null; };
-  }, [scene, run, graph]);
+  }, [scene, run, graph, photos]);
   const ready = !!hud;
   useEffect(() => engine.current?.setSpeed(speed), [speed, ready]);
   useEffect(() => engine.current?.setPlaying(playing), [playing, ready]);
@@ -76,18 +78,20 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
               <div className="meter good"><i style={{ width: `${(hud.saved / total) * 100}%` }} /></div>
               <div className="stats"><span><b>{hud.saved}/{total}</b> người đã đón</span><span><b>{hud.home}</b> đã về trạm</span><span>phút <b>{num(hud.minute, 0)}</b></span></div>
             </>}
-            <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}<li><i className="wet" />Nước ngập</li><li><i className="home" />Trạm</li></ul>
+            <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}{photos.length > 0 && <li data-none={!hud.shots}><i className="snapped" />Ảnh YOLO <b>{hud.shots}</b></li>}<li><i className="wet" />Nước ngập</li><li><i className="home" />Trạm</li></ul>
           </section>)}
 
-        {hud?.focus && <Brief f={hud.focus} onClose={act((e) => e.leave())} onTeam={(k) => engine.current?.setCam(`team:${k}`)} />}
+        {hud?.focus && <Brief f={hud.focus} photo={hud.focus.shot != null ? photos[hud.focus.shot] : undefined} onClose={act((e) => e.leave())} onTeam={(k) => engine.current?.setCam(`team:${k}`)} />}
         {hud?.cam === "overview" && phase !== "ready" && phase !== "end" && !tried && <p className="hint3d">Bấm vào nhãn, đoạn đường hoặc bản đồ nhỏ để xem gần</p>}
 
         <canvas className="hud radar" ref={map} width={420} height={390} hidden={!hud || phase === "ready"} aria-label="Bản đồ nhỏ" />
 
         <figure className="hud eye" hidden={!flying || !!hud?.focus}>
           <canvas ref={pip} aria-label="Hình từ camera UAV" />
-          <figcaption><span className="rec">Camera UAV</span><span>cao {num(hud?.alt ?? 0, 0)} m</span></figcaption>
+          <figcaption><span className="rec">Camera UAV mô phỏng</span><span>cao {num(hud?.alt ?? 0, 0)} m</span></figcaption>
         </figure>
+
+        {flying && !hud?.focus && hud?.shot != null && photos[hud.shot] && <div className="hud snap" key={hud.shot}><Photo img={photos[hud.shot]} /></div>}
 
         <ul className="toasts" aria-live="polite">{toasts.map((t) => <li key={t.id} className={t.tone}>{t.text}</li>)}</ul>
 
@@ -131,7 +135,8 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
         <ul>
           <li>Thật, theo dữ liệu bản đồ mở: vị trí nhà, đường, hồ và tên {scene.meta.signs} cửa hàng dọc Hàm Nghi.</li>
           <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
-          <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung nhận diện trên camera UAV.</li>
+          <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung trên hình camera UAV mô phỏng.</li>
+          {photos.length > 0 && <li>YOLO thật: {photos.length} ảnh chụp từ UAV ở Florida sau bão Michael (2018), được YOLO nhận diện. Đoạn nào YOLO báo bị chặn thì có đất đá trong cảnh và được tính khi tìm tuyến. Chỗ đặt ảnh ở Đà Nẵng là mô phỏng.</li>}
           <li>Mô phỏng: người gặp nạn, mực nước, cây đổ, nhà sập, đám cháy và rò điện do bộ sinh kịch bản tạo ra. Mặt đất coi như phẳng.</li>
           <li>Giả định: mỗi chuyến {run.teams.map((t) => `${run.vehicles[t.vehicle].toLowerCase()} chở ${t.seats} người`).join(", ")}, chưa tính thời gian cho người xuống xe ở trạm.</li>
           <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội, kể cả lúc nào xe đầy phải về trạm. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
@@ -141,14 +146,20 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
   );
 }
 
+/** Ảnh UAV thật và kết luận của YOLO về mặt đường. */
+function Photo({ img }: { img: UavImage }) {
+  const v = verdict(img.blocked);
+  return <div className="photo"><UavShot img={img} /><p><b data-state={v.state}>YOLO: {v.text.replace(/^Đ/, "đ").replace(/^K/, "k")}</b><small>Ảnh thật sau bão Michael, đặt vào phố mô phỏng</small></p></div>;
+}
 const PASS = { AVAILABLE: "Đi được", CONDITIONAL: "Đi chậm", BLOCKED: "Không qua được" } as const;
 /** Hiện trạng và cảnh báo của nơi vừa bấm vào. */
-function Brief({ f, onClose, onTeam }: { f: Report; onClose: () => void; onTeam: (k: number) => void }) {
+function Brief({ f, photo, onClose, onTeam }: { f: Report; photo?: UavImage; onClose: () => void; onTeam: (k: number) => void }) {
   return (
     <section className="hud brief" style={{ "--tone": f.tone } as React.CSSProperties} aria-label="Cảnh báo khu vực">
       <button className="shut" onClick={onClose} aria-label="Đóng, quay lại góc nhìn trước"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
       <h2>{f.title}</h2><p className="where">{f.place}</p>
       <p className="level" data-level={f.level}>{f.verdict}</p>
+      {photo && <Photo img={photo} />}
       {f.alerts.length > 0 && <ul>{f.alerts.map((a) => <li key={a}>{a}</li>)}</ul>}
       {f.status && <p className="aid">{f.status} {f.team != null && <button onClick={() => onTeam(f.team!)}>Đi theo đội này</button>}</p>}
       {f.roads.length > 0 && <><h3>{f.roadsOf}</h3><dl>{f.roads.map((r) => <div key={r.state + r.why}><dt>{r.vehicles.join(", ")}</dt><dd data-state={r.state}><b>{PASS[r.state]}</b>{r.why && <small>{r.why}</small>}</dd></div>)}</dl></>}

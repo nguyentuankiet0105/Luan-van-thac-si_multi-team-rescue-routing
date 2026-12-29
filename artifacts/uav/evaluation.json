@@ -1,0 +1,98 @@
+{
+ "dataset": "RescueNet",
+ "split": {
+  "train": 3236,
+  "val": 392,
+  "test": 539
+ },
+ "model": "rescuenet-yolov8n-seg",
+ "imgsz": 640,
+ "conf": 0.1,
+ "block": 0.3,
+ "box": {
+  "map50": 0.592,
+  "map": 0.394
+ },
+ "mask": {
+  "map50": 0.588,
+  "map": 0.34
+ },
+ "classes": {
+  "water": {
+   "box50": 0.74,
+   "mask50": 0.739,
+   "objects": 298
+  },
+  "building": {
+   "box50": 0.843,
+   "mask50": 0.839,
+   "objects": 906
+  },
+  "building_damaged": {
+   "box50": 0.368,
+   "mask50": 0.368,
+   "objects": 140
+  },
+  "building_destroyed": {
+   "box50": 0.574,
+   "mask50": 0.543,
+   "objects": 310
+  },
+  "vehicle": {
+   "box50": 0.802,
+   "mask50": 0.79,
+   "objects": 533
+  },
+  "road_clear": {
+   "box50": 0.695,
+   "mask50": 0.667,
+   "objects": 369
+  },
+  "road_blocked": {
+   "box50": 0.121,
+   "mask50": 0.172,
+   "objects": 102
+  }
+ },
+ "road_test": {
+  "images": 342,
+  "tp": 35,
+  "fp": 21,
+  "fn": 43,
+  "tn": 243,
+  "unseen": 24,
+  "precision": 0.625,
+  "recall": 0.449,
+  "f1": 0.522,
+  "accuracy": 0.813,
+  "iou_road_clear": 0.624,
+  "iou_road_blocked": 0.205
+ },
+ "road_val": {
+  "images": 216,
+  "tp": 14,
+  "fp": 5,
+  "fn": 34,
+  "tn": 163,
+  "unseen": 10,
+  "precision": 0.737,
+  "recall": 0.292,
+  "f1": 0.418,
+  "accuracy": 0.819,
+  "iou_road_clear": 0.625,
+  "iou_road_blocked": 0.268
+ },
+ "val_f1_by_conf": {
+  "0.1": 0.418,
+  "0.15": 0.406,
+  "0.2": 0.333,
+  "0.25": 0.246,
+  "0.3": 0.218,
+  "0.35": 0.218,
+  "0.4": 0.151,
+  "0.45": 0.078,
+  "0.5": 0.04,
+  "0.55": 0.0,
+  "0.6": 0.0
+ }
+}

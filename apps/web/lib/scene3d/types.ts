@@ -37,5 +37,6 @@ export interface Hud {
   minute: number; saved: number; teams: TeamHud[];
   home: number; // số người đã được đưa về trạm
   focus: Report | null; // nơi đang xem gần
+  shot: number | null; shots: number; // ảnh UAV thật đang hiện, và số ảnh đã chụp
 }
 export interface Toast { id: number; text: string; tone: "find" | "bad" | "good" | "warn" }

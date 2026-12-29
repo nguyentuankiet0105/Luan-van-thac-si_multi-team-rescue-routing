@@ -1,60 +1,108 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Status } from "@/components/ui";
+import { Legend, LiveShot, UavShot } from "@/components/UavShot";
 import { dataUrl, num, useJson } from "@/lib/data";
-import type { Graph, Observations } from "@/lib/types";
+import type { Evaluation, Graph, Observations } from "@/lib/types";
+import { CLASSES, detect, type Live, MIN_ROAD, verdict } from "@/lib/yolo";
 
 const UavMap = dynamic(() => import("@/components/UavMap"), { ssr: false, loading: () => <div className="mapwrap" /> });
-const NAME: Record<string, string> = { person: "Người", car: "Ô tô", truck: "Xe tải", bus: "Xe buýt", motorcycle: "Xe máy", boat: "Thuyền" };
 
 export default function Uav() {
-  const { data, error } = useJson<Observations>("/api/uav");
+  const { data, error } = useJson<Observations>("/api/uav"), test = useJson<Evaluation>("/api/uav/evaluation").data;
   const graph = useJson<Graph>(data?.graph ? `/api/graphs/${data.graph}` : null);
-  const [picked, setPicked] = useState<number>();
-  const [missing, setMissing] = useState(false);
+  const [picked, setPicked] = useState<number>(), [plain, setPlain] = useState(false);
   const pick = useCallback((k: number) => setPicked(k), []);
   if (!data) return <Status error={error} what="ảnh UAV" />;
   const images = data.images ?? [];
   if (!images.length) return <p className="status">Chưa có kết quả nhận diện. Chạy lệnh <b>uav</b> trong README để tạo.</p>;
-  const found = images.map((m, i) => ({ m, i })).filter(({ m }) => m.detections.length);
-  const i = picked ?? (found.find(({ m }) => m.detections.some((d) => d.edge != null)) ?? found[0])?.i ?? 0, img = images[i];
-  const blocked = Object.keys(data.obstruction ?? {}).length;
+  const i = picked ?? Math.max(0, images.findIndex((m) => verdict(m.blocked).state === "BLOCKED")), img = images[i], said = verdict(img.blocked);
+  const real = img.truth && verdict(img.truth.blocked).state, name = img.edge != null && graph.data?.edges[img.edge]?.name;
   return (
     <div className="stack">
       <div>
-        <h1>Từ ảnh UAV tới bản đồ</h1>
-        <p className="lead">YOLO tìm xe và người trên ảnh chụp từ trên cao. Xe nằm trên lòng đường được tính là vật cản, rồi hệ chuyên gia xét xem đường còn đi được không.</p>
+        <h1>Từ ảnh UAV thật tới bản đồ cứu hộ</h1>
+        <p className="lead">YOLOv8 đọc ảnh chụp từ UAV sau bão và tìm mặt đường bị chặn. Kết quả đi vào hệ chuyên gia, rồi vào tuyến của các đội ở khu Hàm Nghi.</p>
       </div>
       <ul className="facts">
-        <li><b>{images.length}</b> ảnh đã xét</li>
-        <li><b>{images.reduce((n, m) => n + m.detections.length, 0)}</b> phát hiện</li>
-        <li><b>{blocked}</b> đoạn đường có vật cản</li>
+        <li><b>{images.length}</b> ảnh thật trên bản đồ</li>
+        <li><b>{images.filter((m) => verdict(m.blocked).state === "BLOCKED").length}</b> đoạn đường YOLO báo bị chặn</li>
+        {test && <li><b>{test.road_test.tp}/{test.road_test.tp + test.road_test.fn}</b> ảnh có đường bị chặn được YOLO tìm ra khi kiểm tra</li>}
       </ul>
       <div className="sim">
         {graph.data ? <UavMap graph={graph.data} images={images} selected={i} onPick={pick} /> : <Status error={graph.error} what="bản đồ" />}
         <aside className="side"><section className="panel">
-          <h2>Ảnh {i + 1}</h2>
-            <div className={`uavimg${missing ? " noimg" : ""}`} style={{ aspectRatio: `${img.width} / ${img.height}` }}>
-              {!missing && <img src={dataUrl(`/api/uav/images/${img.file}`)} alt={`Ảnh UAV ${i + 1}`} onError={() => setMissing(true)} />}
-              <svg viewBox={`0 0 ${img.width} ${img.height}`} aria-hidden="true">
-                {img.detections.map((d, k) => (
-                  <rect key={k} x={d.bbox[0]} y={d.bbox[1]} width={d.bbox[2] - d.bbox[0]} height={d.bbox[3] - d.bbox[1]}
-                    fill="#ff3b3030" stroke="#d92d20" strokeWidth={img.width / 300} />))}
-              </svg>
-            </div>
+          <div className="shothead"><h2>Ảnh {i + 1}{name && `, ${name}`}</h2>
+            <span className="seg"><button aria-label="Ảnh trước" onClick={() => setPicked((i + images.length - 1) % images.length)}>‹</button><button aria-label="Ảnh sau" onClick={() => setPicked((i + 1) % images.length)}>›</button></span></div>
+          <UavShot img={img} plain={plain} />
           <ul className="verdicts">
-            {img.detections.length === 0 && <li>Không thấy xe hay người.</li>}
-            {img.detections.map((d, k) => (
-              <li key={k}><span>{NAME[d.cls] ?? d.cls}, chắc chắn {num(d.conf * 100, 0)}%</span>
-                <span className={d.edge != null ? "state BLOCKED" : "muted"}>{d.edge != null ? "Cản đường" : d.node != null ? "Nghi có nạn nhân" : "Ngoài lòng đường"}</span></li>))}
+            <li><span>YOLO</span><span className={`state ${said.state}`}>{said.text}</span></li>
+            {real && <li><span>Người gán nhãn</span><span className={`state ${real}`}>{verdict(img.truth!.blocked).text}</span></li>}
+            {real && real !== said.state && <li><b>YOLO nhận sai ảnh này.</b></li>}
           </ul>
-          <div className="seg" role="group" aria-label="Ảnh có phát hiện">
-            {found.map(({ i: k }) => <button key={k} aria-pressed={k === i} onClick={() => setPicked(k)}>Ảnh {k + 1}</button>)}
-          </div>
-          <p className="muted">{img.pose.simulated && "Vị trí chụp là mô phỏng. "}{missing && "Khung trên chỉ vẽ lại vị trí phát hiện, vì ảnh gốc chưa rõ giấy phép đăng lại. "}{data.source}</p>
+          <Legend only={[...new Set(img.detections.map((d) => d.cls))]} />
+          <label className="check"><input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} /> Chỉ xem ảnh gốc</label>
+          <p className="muted">Ảnh chụp ở Florida sau bão Michael (10/2018), không phải ở Đà Nẵng. Vị trí đặt trên bản đồ là mô phỏng. {data.source}</p>
         </section></aside>
       </div>
+      <Try images={images.map((m) => m.file)} conf={test?.conf ?? 0.1} />
+      {test && <Quality t={test} />}
     </div>
+  );
+}
+
+/** Chạy mô hình ngay trong trình duyệt, trên ảnh có sẵn hoặc ảnh của người xem. */
+function Try({ images, conf }: { images: string[]; conf: number }) {
+  const [shot, setShot] = useState<{ src: string; own: boolean }>(), [live, setLive] = useState<Live | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState("");
+  const file = useRef<HTMLInputElement>(null), turn = useRef(0), next = useRef(0), own = useRef("");
+  useEffect(() => () => URL.revokeObjectURL(own.current), []);
+  const run = async (src: string, get: () => Promise<Blob>, mine: boolean) => {
+    const me = ++turn.current; setShot({ src, own: mine }); setLive(null); setFailed(""); setBusy(true);
+    try { const r = await detect(await get(), conf); if (me === turn.current) setLive(r); }
+    catch { if (me === turn.current) setFailed("Không đọc được ảnh hoặc trình duyệt không chạy được mô hình. Hãy thử ảnh JPG hoặc PNG khác."); }
+    if (me === turn.current) setBusy(false);
+  };
+  const sample = () => { const src = dataUrl(`/api/uav/images/${images[next.current++ % images.length]}`); void run(src, () => fetch(src).then((r) => r.blob()), false); };
+  const open = (f?: File) => { if (!f) return; URL.revokeObjectURL(own.current); own.current = URL.createObjectURL(f); void run(own.current, async () => f, true); };
+  const count = new Map<string, number>(); for (const d of live?.detections ?? []) count.set(d.cls, (count.get(d.cls) ?? 0) + 1);
+  const said = live && verdict(live.road.seen >= MIN_ROAD ? live.road.blocked : null);
+  return (
+    <section className="panel" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); open(e.dataTransfer.files[0]); }}>
+      <h2>Tự chạy YOLO trên máy bạn</h2>
+      <p className="muted">Mô hình chạy ngay trong trình duyệt, ảnh của bạn không được gửi đi đâu. Lần đầu cần tải khoảng 30 MB. Hợp nhất với ảnh chụp thẳng từ trên xuống.</p>
+      <div className="tryrow">
+        <button className="btn primary" disabled={busy} onClick={() => file.current?.click()}>Chọn ảnh của bạn</button>
+        <button className="btn" disabled={busy} onClick={sample}>{shot && !shot.own ? "Ảnh mẫu khác" : "Thử ảnh mẫu"}</button>
+        <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { open(e.target.files?.[0]); e.target.value = ""; }} />
+      </div>
+      {shot && <div className="try">
+        <LiveShot src={shot.src} live={live} />
+        <div aria-live="polite">
+          {busy && <p>Đang nhận diện…</p>}
+          {failed && <p className="error">{failed}</p>}
+          {live && said && <>
+            <p><span className={`state ${said.state}`}>{said.text}</span></p>
+            <ul className="verdicts">{count.size ? [...count].sort((a, b) => b[1] - a[1]).map(([k, n]) => <li key={k}><span className="swatch"><i style={{ background: CLASSES[k].color }} />{CLASSES[k].name}</span><b>{n}</b></li>) : <li>Không nhận ra đối tượng nào.</li>}</ul>
+            <p className="muted">Xử lý trong {num(live.ms / 1000, 1)} giây.</p></>}
+        </div>
+      </div>}
+    </section>
+  );
+}
+
+function Quality({ t }: { t: Evaluation }) {
+  const r = t.road_test, bad = r.tp + r.fn;
+  return (
+    <section className="panel">
+      <h2>YOLO đúng tới đâu?</h2>
+      <p>Đo trên {t.split.test} ảnh chụp ở những khu vực mô hình chưa từng thấy. Trong {bad} ảnh có đường bị chặn, YOLO tìm ra {r.tp} và bỏ sót {r.fn}. Trong {r.images - bad} ảnh đường thông, YOLO báo nhầm {r.fp}. Vì còn bỏ sót, kết quả chỉ nên dùng để gợi ý cho người chỉ huy.</p>
+      <div className="scroll"><table>
+        <thead><tr><th>Đối tượng</th><th>Số lượng trong tập kiểm tra</th><th>AP50, khung</th><th>AP50, mặt nạ</th></tr></thead>
+        <tbody>{Object.keys(CLASSES).filter((k) => t.classes[k]).map((k) => <tr key={k}><td><span className="swatch"><i style={{ background: CLASSES[k].color }} />{CLASSES[k].name}</span></td><td>{t.classes[k].objects}</td><td>{num(t.classes[k].box50, 3)}</td><td>{num(t.classes[k].mask50, 3)}</td></tr>)}
+          <tr><td><b>Trung bình (mAP50)</b></td><td /><td><b>{num(t.box.map50, 3)}</b></td><td><b>{num(t.mask.map50, 3)}</b></td></tr></tbody>
+      </table></div>
+      <p className="muted">AP50 từ 0 đến 1, càng cao càng tốt. Dữ liệu: RescueNet, {num(t.split.train, 0)} ảnh để học, {t.split.val} ảnh để chọn mô hình. Ảnh kiểm tra không chụp chồng lên ảnh đã học.</p>
+    </section>
   );
 }

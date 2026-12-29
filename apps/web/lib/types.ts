@@ -45,15 +45,18 @@ export interface GraphEdge {
 export interface Graph {
   id: string; nodes: [number, number, number][]; edges: GraphEdge[]; meta: Record<string, string>;
 }
-export interface UavDetection {
-  cls: string; conf: number; bbox: [number, number, number, number]; lat: number; lon: number;
-  edge?: number | null; node?: number | null;
-}
+/** `outline`: các vòng của mặt nạ, mỗi vòng là x0, y0, x1, y1, …; tô theo luật chẵn lẻ. */
+export interface UavDetection { cls: string; conf: number; bbox: [number, number, number, number]; outline: number[][]; lat: number; lon: number }
+/** `blocked` là phần mặt đường bị chặn (null: không thấy đủ mặt đường); `truth` là nhãn người gán, chỉ để đối chiếu. */
 export interface UavImage {
   file: string; width: number; height: number; footprint: [number, number][]; detections: UavDetection[];
+  edge: number | null; road_seen: number; blocked: number | null; truth?: { blocked: number };
   pose: { lat: number; lon: number; altitude_m: number; heading_deg: number; simulated: boolean };
 }
-export interface Observations {
-  graph?: string; t_sim?: number; images?: UavImage[]; obstruction?: Record<string, number>;
-  persons?: Record<string, number>; source?: string; model?: string;
+export interface Observations { graph?: string; t_sim?: number; images?: UavImage[]; debris?: Record<string, number>; source?: string; model?: string }
+export interface Evaluation {
+  split: { train: number; val: number; test: number }; model: string; conf: number; block: number;
+  box: { map50: number; map: number }; mask: { map50: number; map: number };
+  classes: Record<string, { box50: number; mask50: number; objects: number }>;
+  road_test: { images: number; tp: number; fp: number; fn: number; tn: number; unseen: number; precision: number; recall: number; f1: number; accuracy: number; iou_road_clear: number; iou_road_blocked: number };
 }

@@ -109,16 +109,21 @@ def cmd_uav(a) -> None:
     images = sorted(p for p in Path(a.images).iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
     if not images:
         raise SystemExit(f"Không có ảnh trong {a.images}")
-    sc = generate(graph, ScenarioSpec(a.graph, time_budget_min=70), a.seed)
+    sc = generate(graph, ScenarioSpec(a.graph, a.sites, n_events=a.events, incidents=a.incidents), a.seed)
     poses = simulate_poses(graph, sc, len(images), a.seed, a.altitude)
-    obs = observe(graph, images[: len(poses)], poses, YoloDetector(a.weights, a.conf, a.imgsz), a.t_sim)
+    obs = observe(graph, images[: len(poses)], poses, YoloDetector(a.weights, a.road_conf), a.t_sim)
+    truth = Path(a.images) / "truth.json"  # nhãn người gán, chỉ để đối chiếu, không đi vào kế hoạch
+    if truth.is_file():
+        for name, x in json.loads(truth.read_text(encoding="utf-8")).items():
+            for i in obs["images"]:
+                if i["file"] == name:
+                    i["truth"] = x
     obs |= {"model": Path(a.weights).stem, "source": a.source}
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(obs, ensure_ascii=False, indent=1), encoding="utf-8")
+    out.write_text(json.dumps(obs, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     n = sum(len(i["detections"]) for i in obs["images"])
-    print(f"{len(obs['images'])} ảnh, {n} phát hiện, {len(obs['obstruction'])} cạnh có vật cản, "
-          f"{len(obs['persons'])} điểm nghi có người → {out}")
+    print(f"{len(obs['images'])} ảnh, {n} phát hiện, {len(obs['debris'])} đoạn đường có đất đá → {out}")
 
 
 def cmd_report(a) -> None:
@@ -184,16 +189,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", default=str(ROOT / "artifacts" / "runs"))
     p.set_defaults(fn=cmd_plan)
 
-    p = sub.add_parser("uav", help="nhận diện YOLOv8 trên ảnh UAV, xuất observations.json (extra [uav])")
-    p.add_argument("--images", required=True)
-    p.add_argument("--graph", default="danang-medium")
-    p.add_argument("--seed", type=int, default=0, help="seed của kịch bản mà ảnh được đặt vào")
-    p.add_argument("--weights", default="yolov8n-obb.pt")
-    p.add_argument("--conf", type=float, default=0.4)
-    p.add_argument("--imgsz", type=int, default=1024)
-    p.add_argument("--source", default="Ảnh: bộ dữ liệu RescueNet (Rahnemoonfar và cộng sự, 2023).")
-    p.add_argument("--altitude", type=float, default=60)
-    p.add_argument("--t-sim", type=float, default=30)
+    p = sub.add_parser("uav", help="nhận diện YOLO trên ảnh UAV, xuất observations.json (extra [uav])")
+    p.add_argument("--images", default=str(ROOT / "artifacts" / "uav" / "images"))
+    p.add_argument("--graph", default="danang-hamnghi")
+    p.add_argument("--seed", type=int, default=11, help="seed của kịch bản mà ảnh được đặt vào")
+    p.add_argument("--sites", type=int, default=16, help="số điểm nạn nhân của kịch bản đó")
+    p.add_argument("--events", type=int, default=2)
+    p.add_argument("--incidents", type=int, default=3)
+    p.add_argument("--weights", default=str(ROOT / "models" / "rescuenet-yolov8n-seg.pt"))
+    p.add_argument("--road-conf", type=float, default=0.1, help="ngưỡng tin cậy của hai lớp mặt đường")
+    p.add_argument("--source", default="Ảnh và nhãn: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023), CC0.")
+    p.add_argument("--altitude", type=float, default=55,
+                   help="độ cao bay; RescueNet không công bố, 55 m là ước lượng từ chiều dài ô tô trong ảnh")
+    p.add_argument("--t-sim", type=float, default=0)
     p.add_argument("--out", default=str(ROOT / "artifacts" / "uav" / "observations.json"))
     p.set_defaults(fn=cmd_uav)
 

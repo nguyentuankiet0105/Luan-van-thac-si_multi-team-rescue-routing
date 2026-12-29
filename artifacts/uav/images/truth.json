@@ -1,0 +1,50 @@
+{
+ "rescuenet-13518.jpg": {
+  "blocked": 0.19
+ },
+ "rescuenet-11379.jpg": {
+  "blocked": 0.27
+ },
+ "rescuenet-13571.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-15348.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-13531.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-12046.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-12079.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-11391.jpg": {
+  "blocked": 0.47
+ },
+ "rescuenet-13513.jpg": {
+  "blocked": 0.07
+ },
+ "rescuenet-11951.jpg": {
+  "blocked": 1.0
+ },
+ "rescuenet-11991.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-13573.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-15353.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-11945.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-12108.jpg": {
+  "blocked": 0.0
+ },
+ "rescuenet-11378.jpg": {
+  "blocked": 1.0
+ }
+}

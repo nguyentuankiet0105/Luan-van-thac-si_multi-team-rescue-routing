@@ -9,8 +9,10 @@ node_modules/
 out/
 /runs/
 *.pt
+!/models/*.pt
 .env*
-/artifacts/uav/images/
 *.tsbuildinfo
 next-env.d.ts
 /apps/web/public/data/
+/apps/web/public/ort/
+/data/rescuenet/

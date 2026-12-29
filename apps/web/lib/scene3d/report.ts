@@ -10,6 +10,7 @@ export interface Access { vehicles: string[]; state: EdgeState; why: string }
 export interface Report {
   title: string; place: string; tone: string; level: "danger" | "warn" | "ok"; verdict: string;
   alerts: string[]; status?: string; team?: number; roads: Access[]; roadsOf: string;
+  shot?: number; // ảnh UAV thật chụp đoạn đường này
 }
 export interface Around { at: THREE.Vector3; waiting: number; spots: Spot[]; edges: { id: number; gap: number }[]; roof?: boolean; status?: string; team?: number }
 

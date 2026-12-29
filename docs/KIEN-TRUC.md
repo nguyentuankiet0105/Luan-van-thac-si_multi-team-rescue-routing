@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    I["Ảnh UAV"] --> Y["YOLOv8n-OBB<br/>phương tiện"]
+    I["Ảnh UAV thật<br/>RescueNet"] --> Y["YOLOv8n-seg<br/>đường thông, đường bị chặn"]
     Y --> H["Dữ kiện nguy cơ<br/>trên từng cạnh"]
     K["Kịch bản có seed<br/>ngập, sạt lở, vật cản, cầu"] --> H
     H --> E["Hệ chuyên gia<br/>26 luật YAML"]
@@ -28,7 +28,8 @@ flowchart LR
 | `objectives` | Bài toán trên `G_task`, tập Pareto, hypervolume |
 | `mmas` | `PheromoneStore`, mô hình ảnh hưởng γ, bộ giải MMAS |
 | `baselines` | NSGA-II, thuật toán chính xác K = 1, Dijkstra chi phí gộp |
-| `uav` | YOLO, quy đổi điểm ảnh sang tọa độ, gắn phát hiện vào mạng đường |
+| `uav` | YOLO, quy đổi điểm ảnh sang tọa độ, đổi mặt đường bị chặn thành dữ kiện cho hệ chuyên gia |
+| `scripts/rescuenet` | Tải RescueNet, huấn luyện, đo và xuất mô hình |
 | `experiments` | Runner, kiểm định, artifact, báo cáo, dòng lệnh |
 | `apps/api`, `apps/web` | Chỉ đọc artifact, không gọi thuật toán |
 
@@ -66,11 +67,13 @@ flowchart LR
 - **Mỗi chặng chỉ có một đường đi** (đường nhanh nhất). Thuật toán chính xác vì thế tối ưu trên `G_task`, không phải trên mọi đường đi của `G_road`.
 - **DEM có độ phân giải khoảng 30 m**, đủ để phân biệt vùng trũng nhưng không đủ để mô phỏng thủy lực.
 - **Chiếu lại quá trình tìm.** Artifact lưu từng vòng lặp của phương án đề xuất: hai nghiệm đang thử, nghiệm tốt nhất và các điểm mới vào tập Pareto. Web chỉ chiếu lại dữ liệu này, không chạy thuật toán. Việc ghi không dùng bộ sinh số ngẫu nhiên nên không đổi kết quả (có kiểm thử). Khi xe chạy, vị trí trong một chặng được nội suy theo quãng đường, coi tốc độ trong chặng là đều.
-- **Trọng số YOLO.** Kế hoạch ban đầu dùng trọng số COCO. Khi chạy thử trên 12 ảnh RescueNet chụp thẳng đứng, bản COCO bỏ sót hầu hết ô tô và báo nhầm "người" trên đống đổ nát. Vì vậy mặc định chuyển sang YOLOv8n-OBB, cũng là trọng số có sẵn và chỉ suy luận, nhưng huấn luyện trên ảnh từ trên cao (DOTA). Bản này báo đúng hơn nhưng vẫn sót nhiều xe, và không có lớp "người". Đây là quan sát bằng mắt, không phải phép đo mAP.
-- **YOLO không nhận diện ngập lụt hay sạt lở.** Vị trí ảnh UAV trong bản minh họa là mô phỏng vì bộ ảnh không công bố tọa độ.
+- **YOLO được tinh chỉnh, khác kế hoạch ban đầu.** Kế hoạch cũ chỉ dùng trọng số có sẵn, nhưng trọng số COCO và DOTA không có lớp nào về tình trạng đường. YOLOv8n-seg vì vậy được tinh chỉnh trên RescueNet, bộ ảnh UAV thật có nhãn mặt đường thông và bị chặn (theo tác giả: bị đất đá che hoặc bị ngập). Đây là phần áp dụng, không phải đóng góp khoa học; số đo ở [YOLO-UAV.md](YOLO-UAV.md).
+- **Cách YOLO tác động tới tuyến.** Phần mặt đường bị chặn trên ảnh trở thành mức `debris` của đoạn đường được chụp, rồi luật R10, R11 kết luận từng loại xe. Coi tỉ lệ diện tích là mức độ khó đi là một giả định. Ảnh thấy dưới 2% mặt đường thì không kết luận. Các lớp nhà, xe, nước chỉ để hiển thị, không làm đổi tuyến.
+- **Ảnh thật nhưng không phải ở Đà Nẵng.** Chưa tìm được bộ ảnh UAV sau thiên tai công khai của Đà Nẵng, nên ảnh Florida được đặt vào các đoạn đường khô của kịch bản theo seed. Đường phố, nhà cửa ở Florida khác Đà Nẵng, nên độ chính xác khi bay thật ở Đà Nẵng chưa biết và nhiều khả năng thấp hơn.
+- **Số liệu so sánh thuật toán không dùng YOLO.** 30 kịch bản của bộ thực nghiệm vẫn do bộ sinh có seed tạo ra; chỉ tình huống Hàm Nghi trên web dùng kết quả YOLO.
 - **D\* Lite quy về LPA\*** vì một lần tìm kiếm phục vụ mọi đích, nên heuristic bằng 0.
 - **Đường coi là hai chiều**, không áp dụng quy định một chiều.
-- **Nhiệm vụ 3D chiếu lại một artifact, không chạy thuật toán.** Tình trạng đường, quá trình tìm và lịch từng đội lấy từ `ham-nghi.json`, giống hệt bản 2D. Việc quét của UAV là phần trình diễn: người chơi quét nhanh hay chậm không làm đổi phương án, và khung nhận diện trên camera UAV vẽ từ dữ liệu kịch bản, không phải YOLO. Vị trí nhà, đường, hồ là dữ liệu thật; chiều cao nhà gần như đều là ước lượng, dấu nhà rộng được chia thành từng căn, mặt tiền và cây là hình minh họa. Mặt nước nội suy từ mức ngập trên từng đoạn đường, không phải mô phỏng thủy lực.
+- **Nhiệm vụ 3D chiếu lại một artifact, không chạy thuật toán.** Tình trạng đường, quá trình tìm và lịch từng đội lấy từ `ham-nghi.json`, giống hệt bản 2D. Việc quét của UAV là phần trình diễn: người chơi quét nhanh hay chậm không làm đổi phương án, và khung trên hình camera UAV mô phỏng vẽ từ dữ liệu kịch bản. Ảnh UAV thật hiện bên cạnh mới là kết quả YOLO; đoạn đường YOLO báo bị chặn có đất đá trong cảnh. Vị trí nhà, đường, hồ là dữ liệu thật; chiều cao nhà gần như đều là ước lượng, dấu nhà rộng được chia thành từng căn, mặt tiền và cây là hình minh họa. Mặt nước nội suy từ mức ngập trên từng đoạn đường, không phải mô phỏng thủy lực.
 - **Bảng cảnh báo khu vực (`lib/scene3d/report.ts`) chỉ đọc artifact.** Xe nào qua được và vì sao lấy từ trạng thái, luật đã kích hoạt của mốc hiện tại; mức "Nguy hiểm / Cần chú ý" và lời khuyên an toàn là quy ước trình bày, không phải kết quả của đề tài.
 - **Sự cố đô thị (cây đổ, sập công trình, cháy, rò điện) chỉ có trong tình huống minh họa.** Bộ sinh kịch bản thêm chúng khi `--incidents` lớn hơn 0; mặc định là 0 nên kịch bản và số liệu của bộ thực nghiệm không đổi. Luật R19 đến R26 quyết định xe nào qua được: ví dụ đường vừa ngập vừa có dây điện đứt thì mọi xe phải tránh. Vị trí chọn ngẫu nhiên có seed, mức độ và hệ số là giả định, không phải dữ liệu thật. UAV không tự nhận diện các sự cố này, trang 3D chỉ hiện chúng khi vùng đó đã được quét.
 - **Độ cao ở nội thành bị nhiễu.** Terrain Tiles khoảng 30 m có thể lẫn chiều cao nhà, nên độ dốc và vùng trũng ở trung tâm Đà Nẵng chỉ dùng để sinh kịch bản giả lập, không phản ánh nguy cơ ngập thật của từng đường.

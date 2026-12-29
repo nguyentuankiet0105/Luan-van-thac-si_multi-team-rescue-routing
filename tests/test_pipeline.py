@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pytest
 
 from research_core.domain.models import EdgeState, VehicleType
@@ -9,7 +10,7 @@ from research_core.experiments.config import load_suites
 from research_core.experiments.rolling import run_rolling
 from research_core.experiments.runner import PRESETS, SuiteConfig, build_instances, run_scenario, run_suite
 from research_core.roadgraph.passability import PassabilityLayer
-from research_core.uav.detector import Detection
+from research_core.uav.detector import Detection, Frame, RoadView, road_view
 from research_core.uav.georef import CameraPose, ground_width_m, pixel_to_latlon
 from research_core.uav.pipeline import distance_to_edge_m, merge_observations, observe, simulate_poses
 
@@ -134,33 +135,51 @@ def test_georeferencing():
 
 
 class FakeDetector:
-    """Ba ô tô ở giữa ảnh và một người; thay YOLO để kiểm tra phần sau nhận diện."""
+    """Nửa mặt đường bị chặn; thay YOLO để kiểm tra phần sau nhận diện."""
+
+    def __init__(self, seen=.2, blocked=.5):
+        self.road = RoadView(seen, blocked)
 
     def detect(self, image):
-        cars = [Detection("car", .9, (480 + d, 480, 520 + d, 520)) for d in (0, 1, 2)]
-        return [*cars, Detection("person", .8, (490, 490, 510, 510))], (1000, 1000)
+        ring = ((480, 480), (520, 480), (500, 520))
+        return Frame(1000, 1000, [Detection("road_blocked", .9, (480, 480, 520, 520), (ring,))], self.road)
 
 
-def test_uav_to_edges(tmp_path, graph, scenario):
+@pytest.mark.parametrize("t_sim", [0, 30, 500])
+def test_uav_to_edges(tmp_path, graph, scenario, t_sim):
     pose = simulate_poses(graph, scenario, 1, 0)
-    obs = observe(graph, [tmp_path / "a.jpg"], pose, FakeDetector(), t_sim=30)
-    (eid, level), = obs["obstruction"].items()
+    obs = observe(graph, [tmp_path / "a.jpg"], pose, FakeDetector(), t_sim=t_sim)
+    (eid, level), = obs["debris"].items()
     eid = int(eid)
-    assert distance_to_edge_m(graph, eid, (pose[0].lat, pose[0].lon)) < 1
-    assert level == min(1.0, round(6 / graph.edges[eid].width_m, 2))
+    assert distance_to_edge_m(graph, eid, (pose[0].lat, pose[0].lon)) < 1 and level == .5
     sc = merge_observations(scenario, graph, json.loads(json.dumps(obs)))
-    assert [e.t_sim for e in sc.events] == sorted(e.t_sim for e in sc.events)
+    times = [e.t_sim for e in sc.events]
+    assert times == sorted(set(times)) and t_sim in times  # không có hai mốc trùng thời điểm
     layer = PassabilityLayer(graph, [VehicleType.HEAVY])
     for e in sc.events:  # hệ chuyên gia kết luận, và kết luận còn hiệu lực ở các mốc sau
         layer.apply(e.changes)
-    assert layer.hazard[eid].obstruction >= level > .55
-    assert layer.state[VehicleType.HEAVY][eid] is EdgeState.BLOCKED
+        if e.t_sim >= t_sim:
+            assert layer.hazard[eid].debris >= level
+            assert layer.state[VehicleType.HEAVY][eid] is EdgeState.BLOCKED
     build_instances(graph, sc)
+
+
+def test_uav_says_nothing_without_road(tmp_path, graph, scenario):
+    obs = observe(graph, [tmp_path / "a.jpg"], simulate_poses(graph, scenario, 1, 0), FakeDetector(.01, 1), 0)
+    assert obs["debris"] == {} and obs["images"][0]["blocked"] is None
+
+
+def test_road_view_overlap():
+    m = np.zeros((3, 10, 10), bool)
+    m[0, :4], m[1, 2:6], m[2, 8:] = True, True, True  # đường thông, đường bị chặn (chắc hơn), xe
+    v = road_view(["road_clear", "road_blocked", "vehicle"], [.5, .8, .9], m)
+    assert (v.seen, v.blocked) == pytest.approx((.6, 4 / 6))
+    assert not road_view([], [], m[:0]).usable
 
 
 def test_uav_wrong_graph(graph, scenario):
     with pytest.raises(ValueError):
-        merge_observations(scenario, graph, {"graph": "khac", "t_sim": 0, "obstruction": {}, "persons": {}})
+        merge_observations(scenario, graph, {"graph": "khac", "t_sim": 0, "debris": {}})
 
 
 def test_incidents_keep_the_rest_of_the_scenario():

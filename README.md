@@ -35,8 +35,8 @@ Hoặc dùng Docker: `docker compose up --build`.
 | Màn hình | Nội dung |
 |---|---|
 | Mô phỏng | Trọn một chiến dịch: sự cố làm đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe đi tiếp từ chỗ đang đứng cho tới sự cố kế tiếp. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
-| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; bấm vào một điểm có người, sự cố, đoạn đường hoặc bản đồ nhỏ để camera bay lại gần và xem cảnh báo của nơi đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ từ trạm chỉ huy, đón người, hết chỗ thì đưa về trạm rồi đi tiếp, qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
-| Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
+| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; bấm vào một điểm có người, sự cố, đoạn đường hoặc bản đồ nhỏ để camera bay lại gần và xem cảnh báo của nơi đó; xem đàn kiến tìm tuyến; xem ảnh UAV thật mà YOLO vừa đọc ở từng đoạn đường; đi theo từng đội cứu hộ từ trạm chỉ huy, đón người, hết chỗ thì đưa về trạm rồi đi tiếp, qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
+| Ảnh UAV | Ảnh UAV thật sau bão, YOLO tìm mặt đường bị chặn và đối chiếu với nhãn người gán; tự chạy YOLO trên ảnh của bạn ngay trong trình duyệt; bảng độ chính xác |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
 
 ![UAV quét khu phố Hàm Nghi trong Nhiệm vụ 3D](docs/hinh/nhiem-vu-3d.jpg)
@@ -63,11 +63,27 @@ Cùng seed cho cùng kết quả, trừ các cột thời gian (ms). Kết quả
 
 ## Tầng ảnh UAV
 
+YOLOv8n-seg được tinh chỉnh trên [RescueNet](https://doi.org/10.1038/s41597-023-02799-4): 4.494 ảnh UAV chụp thật ở Florida sau bão Michael (10/2018), có nhãn đường thông và đường bị chặn. Trọng số đã huấn luyện nằm sẵn trong `models/`, 16 ảnh lấy ngẫu nhiên từ tập kiểm tra nằm trong `artifacts/uav/images`. Cách làm, số đo và giới hạn: [docs/YOLO-UAV.md](docs/YOLO-UAV.md).
+
 ```bash
 pip install -e ".[uav]"
-python scripts/fetch_uav_images.py                          # 12 ảnh RescueNet, khoảng 60 MB
-python -m research_core.experiments.cli uav --images artifacts/uav/images --seed 4
-python -m research_core.experiments.cli plan --seed 4 --uav artifacts/uav/observations.json --id co-uav
+python -m research_core.experiments.cli uav                 # nhận diện, ghi artifacts/uav/observations.json
+python -m research_core.experiments.cli plan --graph danang-hamnghi --seed 11 --sites 16 --events 2 --event-gap 15 \
+  --time-budget 65 --incidents 3 --uav artifacts/uav/observations.json --id ham-nghi --title "Khu Hàm Nghi, ngập và nhiều sự cố"
+```
+
+Dùng ảnh khác: chép ảnh chụp thẳng từ trên xuống vào một thư mục rồi thêm `--images thu-muc`. Trang Ảnh UAV cũng nhận ảnh của bạn và chạy YOLO ngay trong trình duyệt.
+
+Huấn luyện và đo lại từ đầu (tải khoảng 22 GB, giữ lại 2 GB; không có GPU thì mất khoảng 2 giờ trên 4 nhân):
+
+```bash
+pip install -e ".[train]"
+python scripts/rescuenet/prepare.py                         # tải ảnh, đổi nhãn sang dạng YOLO
+python scripts/rescuenet/split.py                           # chia lại theo khu vực, bỏ ảnh chụp chồng lên nhau
+python scripts/rescuenet/train.py                           # tập train, chọn trọng số theo tập val
+python scripts/rescuenet/export.py --weights runs/uav/rescuenet/weights/best.pt
+python scripts/rescuenet/evaluate.py                        # đo trên những khu vực mô hình chưa thấy
+python scripts/rescuenet/samples.py                         # rút ảnh test cho web
 ```
 
 ## Kiểm thử
@@ -82,6 +98,7 @@ lint-imports
 
 - [docs/KIEN-TRUC.md](docs/KIEN-TRUC.md): kiến trúc, phát biểu bài toán, quyết định thiết kế, giới hạn.
 - [docs/THUC-NGHIEM.md](docs/THUC-NGHIEM.md): kết quả và kết luận rút ra được.
+- [docs/YOLO-UAV.md](docs/YOLO-UAV.md): dữ liệu, huấn luyện và độ chính xác của YOLO trên ảnh UAV.
 - [artifacts/report/TABLES.md](artifacts/report/TABLES.md): toàn bộ bảng số liệu.
 
 ## Nguồn dữ liệu và giấy phép
@@ -89,7 +106,8 @@ lint-imports
 - Mạng đường: © OpenStreetMap contributors, qua Overture Maps bản 2026-12-16.0, giấy phép ODbL 1.0. Dựng lại bằng `pip install -e ".[data]"` rồi `python scripts/build_graphs.py`.
 - Độ cao: AWS Terrain Tiles.
 - Nhiệm vụ 3D: dấu nhà của OpenStreetMap, Microsoft, Google và tên cửa hàng của Meta, Microsoft, Foursquare, AllThePlaces qua Overture Maps cùng bản trên. Dựng lại bằng `python scripts/build_scene3d.py`. Kịch bản và lịch chạy lấy từ `artifacts/runs/ham-nghi.json.gz`.
-- Ảnh UAV: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Các nơi phát hành ghi giấy phép khác nhau nên repo và bản web trực tuyến không chứa ảnh.
-- Ultralytics YOLOv8: AGPL-3.0, chỉ cần khi cài phần `[uav]`.
+- Ảnh UAV và nhãn: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Bản phát hành gốc của tác giả trên [figshare](https://doi.org/10.6084/m9.figshare.c.6647354) ghi CC0; bản đóng gói lại dùng để tải ghi CC BY 4.0. Ảnh trong repo đã được thu về 1280 × 960.
+- Ultralytics YOLOv8: AGPL-3.0. Trọng số trong `models/` và `apps/web/public/yolo/` được tinh chỉnh từ trọng số của Ultralytics nên cũng theo AGPL-3.0.
+- ONNX Runtime Web: MIT.
 
 Hệ số của luật và năng lực phương tiện là giả định mô phỏng. Không dùng cho cứu hộ thật khi chưa hiệu chỉnh.
