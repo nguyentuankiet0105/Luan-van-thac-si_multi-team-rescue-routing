@@ -18,7 +18,7 @@ export default function Uav() {
   const images = data.images ?? [];
   if (!images.length) return <p className="status">Chưa có kết quả nhận diện. Chạy lệnh <b>uav</b> trong README để tạo.</p>;
   const found = images.map((m, i) => ({ m, i })).filter(({ m }) => m.detections.length);
-  const i = picked ?? found[0]?.i ?? 0, img = images[i];
+  const i = picked ?? (found.find(({ m }) => m.detections.some((d) => d.edge != null)) ?? found[0])?.i ?? 0, img = images[i];
   const blocked = Object.keys(data.obstruction ?? {}).length;
   return (
     <div className="stack">
@@ -35,15 +35,14 @@ export default function Uav() {
         {graph.data ? <UavMap graph={graph.data} images={images} selected={i} onPick={pick} /> : <Status error={graph.error} what="bản đồ" />}
         <aside className="side"><section className="panel">
           <h2>Ảnh {i + 1}</h2>
-          {!missing && (
-            <div className="uavimg">
-              <img src={dataUrl(`/api/uav/images/${img.file}`)} alt={`Ảnh UAV ${i + 1}`} onError={() => setMissing(true)} />
+            <div className={`uavimg${missing ? " noimg" : ""}`} style={{ aspectRatio: `${img.width} / ${img.height}` }}>
+              {!missing && <img src={dataUrl(`/api/uav/images/${img.file}`)} alt={`Ảnh UAV ${i + 1}`} onError={() => setMissing(true)} />}
               <svg viewBox={`0 0 ${img.width} ${img.height}`} aria-hidden="true">
                 {img.detections.map((d, k) => (
                   <rect key={k} x={d.bbox[0]} y={d.bbox[1]} width={d.bbox[2] - d.bbox[0]} height={d.bbox[3] - d.bbox[1]}
-                    fill="none" stroke="#ff3b30" strokeWidth={img.width / 300} />))}
+                    fill="#ff3b3030" stroke="#d92d20" strokeWidth={img.width / 300} />))}
               </svg>
-            </div>)}
+            </div>
           <ul className="verdicts">
             {img.detections.length === 0 && <li>Không thấy xe hay người.</li>}
             {img.detections.map((d, k) => (
@@ -53,7 +52,7 @@ export default function Uav() {
           <div className="seg" role="group" aria-label="Ảnh có phát hiện">
             {found.map(({ i: k }) => <button key={k} aria-pressed={k === i} onClick={() => setPicked(k)}>Ảnh {k + 1}</button>)}
           </div>
-          <p className="muted">{img.pose.simulated && "Vị trí chụp là mô phỏng. "}{missing && "Ảnh gốc không đăng kèm vì giấy phép chưa rõ. "}{data.source}</p>
+          <p className="muted">{img.pose.simulated && "Vị trí chụp là mô phỏng. "}{missing && "Khung trên chỉ vẽ lại vị trí phát hiện, vì ảnh gốc chưa rõ giấy phép đăng lại. "}{data.source}</p>
         </section></aside>
       </div>
     </div>

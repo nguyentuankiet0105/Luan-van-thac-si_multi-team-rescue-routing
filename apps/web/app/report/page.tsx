@@ -36,6 +36,7 @@ export default function ReportPage() {
         <h1>Khi đường đổi, nên kế thừa kế hoạch cũ hay tính lại từ đầu?</h1>
         <p className="lead">Trung bình {main.config.scenarios} kịch bản giả lập trên mạng đường thật quanh Đông Hà. Kế thừa kế hoạch cũ cho phương án tốt gần như ngay lập tức.</p>
       </div>
+      <div className="withside">
       {r.curves && (
         <section className="panel">
           <h2>Chất lượng phương án sau sự cố</h2>
@@ -49,6 +50,7 @@ export default function ReportPage() {
         {nsga && <li><b>{nsga.wins}/{nsga.wins + nsga.ties + nsga.losses} kịch bản</b>Phương pháp đề xuất cho tập phương án tốt hơn NSGA-II với cùng số vòng lặp.</li>}
         <li><b>Nhờ giữ nghiệm cũ</b>Phần lớn lợi thế đến từ việc giữ lại các nghiệm cũ. Công thức reset pheromone theo mức ảnh hưởng chưa tốt hơn cách giữ nguyên pheromone.</li>
       </ul>
+      </div>
       <details className="panel">
         <summary>Số liệu đầy đủ và kiểm định thống kê</summary>
         <p><label>Bộ thí nghiệm <select value={name} onChange={(e) => setName(e.target.value)}>

@@ -8,7 +8,7 @@ type Pt = [number, number];
 export interface StreetData {
   meta: { street: string; length_m: number; buildings: number; known: number; width_m: number; attribution: string };
   street: Pt[];
-  road: Rings[]; walk: Rings[]; green: Rings[]; land: Rings[]; water: Rings[];
+  road: Rings[]; walk: Rings[]; green: Rings[]; land: Rings[]; ground: Rings[]; water: Rings[];
   names: string[];
   buildings: [height: number, estimated: 0 | 1, name: number, ring: Ring][];
   trees: Pt[]; lamps: Pt[]; tanks: [number, number, number][];

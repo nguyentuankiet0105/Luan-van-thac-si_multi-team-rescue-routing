@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Epoch, Leg, Plan, Run } from "./types";
+import type { Epoch, Graph, Leg, Plan, Run } from "./types";
 
 const STATIC = process.env.NEXT_PUBLIC_STATIC === "1";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -48,6 +48,12 @@ export const HAZARD: Record<string, string> = {
 export const STATE: Record<string, string> = {
   AVAILABLE: "Đi được", CONDITIONAL: "Đi được nhưng chậm hoặc rủi ro hơn", BLOCKED: "Bị chặn",
 };
+/** Tên đường ở từng điểm, để người xem không phải tra mã điểm. */
+export function placeNames(run: Run, graph: Graph): string[] {
+  const at = new Map<number, string>();
+  for (const e of graph.edges) if (e.name) for (const n of [e.u, e.v]) if (!at.has(n)) at.set(n, e.name);
+  return run.sites.map((s) => at.get(s.node) ?? "đường chưa có tên");
+}
 export const TEAM_COLORS = ["#257de0", "#6a4ce2", "#00917a", "#c2468a", "#8a5a00", "#0a6e8a"];
 
 export const num = (x: number, d = 1) =>
@@ -62,15 +68,22 @@ export interface TeamPlan { stops: Stop[]; time: number; fuel: number; risk: num
 export function schedule(run: Run, epoch: Epoch, plan: Plan): TeamPlan[] {
   const K = run.teams.length;
   return plan.routes.map((route, k) => {
-    let prev = k, t = 0, fuel = 0, risk = 0, people = 0;
-    const stops = route.map((s) => {
+    const start = epoch.teams[k];
+    let prev = k, t = start.ready, fuel = 0, risk = 0, people = 0;
+    const stops: Stop[] = [];
+    if (start.serving != null) {
+      const s = run.sites[start.serving];
+      people += s.people;
+      stops.push({ site: start.serving, leg: { p: [], t: 0, r: 0, f: 0 }, arrive: t - s.service, leave: t });
+    }
+    for (const s of route) {
       const leg = epoch.legs[`${run.teams[k].vehicle}:${prev}:${K + s}`];
       const arrive = t + leg.t;
       t = arrive + run.sites[s].service;
       fuel += leg.f; risk += leg.r; people += run.sites[s].people;
       prev = K + s;
-      return { site: s, leg, arrive, leave: t };
-    });
+      stops.push({ site: s, leg, arrive, leave: t });
+    }
     return { stops, time: t, fuel, risk, people };
   });
 }

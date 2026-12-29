@@ -100,7 +100,7 @@ function buildings(data: StreetData, group: THREE.Group) {
       }
       b.plain.quad(p, q, h, h + (floors === 1 ? 0.15 : 0.8), 0, 1, 0, 1, col, id); // lan can mái
     });
-    const roof = new THREE.Color(church ? "#b5533f" : tall ? "#9ba0a3" : ROOF[Math.floor(R() * ROOF.length)]);
+    const roof = new THREE.Color(church ? "#b5533f" : tall || area > 700 ? "#a9aaa6" : ROOF[Math.floor(R() * ROOF.length)]);
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts, [])) {
       for (const v of [i, j, k]) { b.plain.p.push(pts[v].x, h, -pts[v].y); b.plain.n.push(0, 1, 0); b.plain.t.push(0, 0); b.plain.c.push(roof.r, roof.g, roof.b); }
       b.plain.owner.push(id);
@@ -232,6 +232,7 @@ function deck(line: THREE.Vector3[], width: number, thick: number, mat: THREE.Ma
 export function buildCity(data: StreetData, street: Polyline) {
   const group = new THREE.Group();
   const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...o });
+  group.add(flat(data.ground, -0.12, std("#8f8b82")));
   group.add(flat(data.land, KERB, std("#bdb6a6")), flat(data.green, KERB, std("#83a35f")),
     flat(data.walk, KERB, std("#ffffff", { map: paving() }), 3.2), flat(data.road, 0, std("#ffffff", { map: asphalt() }), 12));
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), std("#4c5a55")); bed.position.y = -5; group.add(bed);

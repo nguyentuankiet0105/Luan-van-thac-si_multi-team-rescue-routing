@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TEAM_COLORS, hazardText, num, useJson } from "@/lib/data";
+import { TEAM_COLORS, hazardText, num, placeNames, useJson } from "@/lib/data";
 import { type Track, buildTracks, impactOf, planOptions, poseAt } from "@/lib/sim";
 import type { Epoch, Graph, Plan, Run, RunSummary, TraceStep } from "@/lib/types";
 import { LineChart, PlanCloud } from "./charts";
@@ -10,7 +10,7 @@ import { RoadCard, Status, VehicleBadge } from "./ui";
 
 const SimMap = dynamic(() => import("./SimMap"), { ssr: false, loading: () => <div className="mapwrap" /> });
 
-const EVENT_S = 5, SEARCH_S = 9, S_PER_MIN = 0.6; // giây trên màn hình ở tốc độ 1×
+const EVENT_S = 5, S_PER_MIN = 0.9; // giây trên màn hình ở tốc độ 1×
 type Obj = [number, number, number];
 type Phase = "event" | "search" | "drive";
 
@@ -40,14 +40,18 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
 
   const epoch = run.epochs[ei], prev = ei ? run.epochs[ei - 1] : undefined;
   const result = epoch.algorithms[run.algorithms[0]], trace = result.trace;
-  const options = useMemo(() => planOptions(result.plans, run.sites.length), [result, run]);
+  const remaining = run.sites.length - Object.keys(epoch.done).length, next = run.epochs[ei + 1] as Epoch | undefined;
+  const places = useMemo(() => placeNames(run, graph), [run, graph]);
+  const options = useMemo(() => planOptions(result.plans, remaining), [result, remaining]);
   const plan = typeof pick === "number" ? options[pick].plan : pick;
   const tracks = useMemo(() => buildTracks(run, graph, epoch, plan), [run, graph, epoch, plan]);
   const oldTracks = useMemo(
     () => (prev ? buildTracks(run, graph, prev, prev.algorithms[run.algorithms[0]].plans[0]) : null), [run, graph, prev]);
 
-  const a = prev ? EVENT_S : 0, b = a + (trace ? SEARCH_S : 0);
-  const longest = Math.max(...tracks.map((t) => t.time)), end = b + longest * S_PER_MIN;
+  // Các mốc sau được tính theo phương án Cứu nhiều nhất, nên chỉ phương án đó mới chạy nối sang sự cố kế tiếp.
+  const chained = !!next && pick === 0, searchS = ei ? 6 : 9;
+  const a = prev ? EVENT_S : 0, b = a + (trace ? searchS : 0);
+  const longest = chained ? next.t - epoch.t : Math.max(...tracks.map((t) => t.time)), end = b + longest * S_PER_MIN;
   const phase: Phase = pos < a ? "event" : pos < b ? "search" : "drive";
   const t = Math.max(0, (pos - b) / S_PER_MIN), over = pos >= end;
 
@@ -62,6 +66,9 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
     posRef.current = 0; minute.current = 0; setPos(0); setPlaying(true);
   };
 
+  const finish = useRef(() => {});
+  finish.current = () => { if (chained) goEpoch(ei + 1); else setPlaying(false); };
+
   useEffect(() => { if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(true); }, []);
   useEffect(() => {
     if (!playing) return;
@@ -73,17 +80,17 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
       last = now; posRef.current = s; minute.current = Math.max(0, (s - b) / S_PER_MIN);
       frame.current?.();
       if (crossed || s >= end || now - shown > 100) { shown = now; setPos(s); }
-      if (s >= end) setPlaying(false); else id = requestAnimationFrame(loop);
+      if (s >= end) finish.current(); else id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
-  }, [playing, speed, a, b, end]);
+  }, [playing, speed, a, b, end, ei]); // ei: hai mốc liền nhau có thể dài bằng nhau
 
   const choose = (p: number | Plan) => { setPick(p); seek(b); setPlaying(true); };
   const onEdge = useCallback((i: number) => setEdge(i), []);
   const onTeam = useCallback((k: number) => setTeam((c) => (c === k ? null : k)), []);
 
-  const iter = trace ? Math.min(trace.length - 1, Math.floor(((pos - a) / SEARCH_S) * trace.length)) : 0;
+  const iter = trace ? Math.min(trace.length - 1, Math.floor(((pos - a) / searchS) * trace.length)) : 0;
   const best = useMemo(() => {
     for (let i = Math.max(iter, 0); trace && i >= 0; i--) if (trace[i].best) return trace[i].best;
   }, [trace, iter]);
@@ -91,7 +98,7 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
   const stages: [Phase, string, number][] = [
     ...(prev ? [["event", "Sự cố", 0] as [Phase, string, number]] : []),
     ...(trace ? [["search", "Tìm phương án", a] as [Phase, string, number]] : []),
-    ["drive", "Các đội lên đường", b],
+    ["drive", ei ? "Các đội đi tiếp" : "Các đội lên đường", b],
   ];
   const info = edge != null ? epoch.edges[edge] : undefined;
 
@@ -111,13 +118,14 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
       <div className="sim">
         <div className="stage noprint">
           <SimMap graph={graph} run={run} epoch={epoch} phase={phase} tracks={phase === "event" && oldTracks ? oldTracks : tracks}
+            places={places} frozen={phase === "event" && prev ? epoch.t - prev.t : 0}
             best={searching ? best : undefined} tried={searching ? trace?.[iter].tried : undefined}
             team={team} minute={minute} frame={frame} onEdge={onEdge} onTeam={onTeam} />
           <div className="player">
-            <button className="play" onClick={() => { if (over) seek(b); setPlaying(over || !playing); }}
-              aria-label={playing ? "Tạm dừng" : over ? "Xem lại" : "Phát"}>
+            <button className="play" onClick={() => { if (over && chained) return goEpoch(ei + 1); if (over) seek(b); setPlaying(over || !playing); }}
+              aria-label={playing ? "Tạm dừng" : over && !chained ? "Xem lại" : "Phát"}>
               <svg viewBox="0 0 24 24" aria-hidden="true">{playing ? <path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" />
-                : over ? <path d="M12 5V1.500L6.500 6 12 10.500V7a5.500 5.500 0 11-5.500 5.500h-2A7.500 7.500 0 1012 5z" /> : <path d="M8 4.500v15l12-7.500z" />}</svg>
+                : over && !chained ? <path d="M12 5V1.500L6.500 6 12 10.500V7a5.500 5.500 0 11-5.500 5.500h-2A7.500 7.500 0 1012 5z" /> : <path d="M8 4.500v15l12-7.500z" />}</svg>
             </button>
             <div className="scrub">
               <div className="stages">{stages.map(([p, name, at]) => (
@@ -134,26 +142,27 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
         <aside className="side noprint">
           {info && <RoadCard run={run} edge={graph.edges[edge!]} info={info} onClose={() => setEdge(null)} />}
           {phase === "event" && prev && <EventPanel run={run} prev={prev} now={epoch} />}
-          {searching && trace && <SearchPanel run={run} epoch={epoch} trace={trace} iter={Math.max(iter, 0)} compare={ei > 0} />}
+          {searching && trace && <SearchPanel sites={remaining} epoch={epoch} trace={trace} iter={Math.max(iter, 0)} compare={ei > 0} />}
           {phase === "drive" && <>
-            <DrivePanel run={run} tracks={tracks} t={Math.min(t, longest)} team={team} onTeam={onTeam} />
-            {over && ei < run.epochs.length - 1 && (
-              <button className="next" onClick={() => goEpoch(ei + 1)}>Tiếp theo: {epochName(run.epochs[ei + 1], ei + 1).toLowerCase()}</button>)}
-            <section className="panel">
+            <DrivePanel run={run} epoch={epoch} places={places} tracks={tracks} t={Math.min(t, longest)} left={plan.obj[2]} most={pick === 0} team={team} onTeam={onTeam} />
+            {over && next && !chained && <button className="next" onClick={() => goEpoch(ei + 1)}>Quay về phương án cứu nhiều nhất, tới sự cố kế tiếp</button>}
+            {over && !next && run.epochs.length > 1 && <button className="next" onClick={() => goEpoch(0)}>Đã hết diễn biến. Xem lại từ đầu</button>}
+            {options.length > 1 && <section className="panel">
               <h2>Chọn cách phân công</h2>
               <div className="choices" role="group" aria-label="Cách phân công">
                 {options.map((o, i) => <button key={o.name} aria-pressed={pick === i} onClick={() => choose(i)}>{o.name}
-                  <small>{run.sites.length - o.plan.obj[2]} điểm, tổng {num(o.plan.obj[0], 0)} phút</small></button>)}
+                  <small>{remaining - o.plan.obj[2]} điểm, tổng {num(o.plan.obj[0], 0)} phút</small></button>)}
               </div>
+              {next && <p className="muted">Các sự cố sau được tính tiếp theo phương án cứu nhiều nhất.</p>}
               <details><summary>Xem cả {result.plans.length} phương án</summary>
-                <PlanCloud points={result.plans.map((p) => p.obj)} domain={result.plans.map((p) => p.obj)} sites={run.sites.length}
+                <PlanCloud points={result.plans.map((p) => p.obj)} domain={result.plans.map((p) => p.obj)} sites={remaining}
                   selected={result.plans.indexOf(plan)} onSelect={(i) => choose(result.plans[i])} />
               </details>
               <button className="btn" onClick={() => window.print()}>In lịch trình các đội</button>
-            </section>
+            </section>}
           </>}
         </aside>
-        <Itineraries run={run} graph={graph} epoch={epoch} tracks={tracks} />
+        <Itineraries run={run} graph={graph} places={places} epoch={epoch} tracks={tracks} />
       </div>
     </>
   );
@@ -169,8 +178,8 @@ function EventPanel({ run, prev, now }: { run: Run; prev: Epoch; now: Epoch }) {
         {x.opened > 0 && <li className="good"><b>{x.opened}</b> đoạn đường thông trở lại</li>}
         {x.closed + x.opened === 0 && <li>Không đoạn đường nào đổi khả năng đi lại</li>}
       </ul>
-      <p>{x.teams.length ? `Tuyến cũ của ${x.teams.map((k) => run.vehicles[run.teams[k].vehicle].toLowerCase()).join(", ")} không còn đi được.` : "Các tuyến cũ vẫn đi được."} Hệ thống lập lại kế hoạch cho mọi đội.</p>
-      <p className="muted">Mô phỏng giả định các đội xuất phát lại từ căn cứ.</p>
+      <p>{x.teams.length ? `Tuyến cũ của ${x.teams.map((k) => run.vehicles[run.teams[k].vehicle].toLowerCase()).join(", ")} bị chặn ở phía trước.` : "Phần tuyến còn lại của các đội vẫn đi được."} Hệ thống lập lại kế hoạch cho mọi đội.</p>
+      <p className="muted">Mỗi đội làm nốt việc đang dở rồi đi tiếp từ chỗ đang đứng.</p>
     </section>
   );
 }
@@ -178,7 +187,7 @@ function EventPanel({ run, prev, now }: { run: Run; prev: Epoch; now: Epoch }) {
 const dominated = (a: Obj, all: Obj[]) =>
   all.some((b) => b !== a && b[0] <= a[0] && b[1] <= a[1] && b[2] <= a[2] && (b[0] < a[0] || b[1] < a[1] || b[2] < a[2]));
 
-function SearchPanel({ run, epoch, trace, iter, compare }: { run: Run; epoch: Epoch; trace: TraceStep[]; iter: number; compare: boolean }) {
+function SearchPanel({ sites, epoch, trace, iter, compare }: { sites: number; epoch: Epoch; trace: TraceStep[]; iter: number; compare: boolean }) {
   const all = useMemo(() => trace.flatMap((s) => s.found), [trace]);
   const [front, old] = useMemo(() => {
     const seen = trace.slice(0, iter + 1).flatMap((s) => s.found);
@@ -192,7 +201,7 @@ function SearchPanel({ run, epoch, trace, iter, compare }: { run: Run; epoch: Ep
     <section className="panel">
       <h2>Đàn kiến đang tìm phương án</h2>
       <p><b>Vòng {iter}/{trace.length - 1}</b>, đang giữ {front.length} phương án tốt.</p>
-      <PlanCloud points={front} faded={old} domain={all} sites={run.sites.length} />
+      <PlanCloud points={front} faded={old} domain={all} sites={sites} />
       {compare && warm && plain && <>
         <h3>Kế thừa kế hoạch cũ hay tính lại từ đầu?</h3>
         <LineChart upto={iter} height={160} xLabel="Vòng lặp" unit="%" series={[
@@ -203,31 +212,34 @@ function SearchPanel({ run, epoch, trace, iter, compare }: { run: Run; epoch: Ep
   );
 }
 
-function DrivePanel({ run, tracks, t, team, onTeam }: { run: Run; tracks: Track[]; t: number; team: number | null; onTeam: (k: number) => void }) {
-  const poses = tracks.map((tr) => poseAt(tr, t));
-  const saved = tracks.reduce((n, tr, k) => n + tr.stops.slice(0, poses[k].served).reduce((m, s) => m + run.sites[s.site].people, 0), 0);
-  const total = run.sites.reduce((n, s) => n + s.people, 0), planned = tracks.reduce((n, tr) => n + tr.people, 0);
-  const left = run.sites.length - tracks.reduce((n, tr) => n + tr.stops.length, 0);
+function DrivePanel({ run, epoch, places, tracks, t, left, most, team, onTeam }: {
+  run: Run; epoch: Epoch; places: string[]; tracks: Track[]; t: number; left: number; most: boolean; team: number | null; onTeam: (k: number) => void;
+}) {
+  const poses = tracks.map((tr) => poseAt(tr, t)), people = (sites: number[]) => sites.reduce((n, s) => n + run.sites[s].people, 0);
+  // Điểm mỗi đội đã xong từ các mốc trước; điểm đang cứu dở nằm trong hành trình hiện tại.
+  const before = run.teams.map((_, k) => Object.entries(epoch.done).filter(([s, o]) => o === k && epoch.teams[k].serving !== +s).map(([s]) => +s));
+  const now = tracks.map((tr, k) => [...before[k], ...tr.stops.slice(0, poses[k].served).map((s) => s.site)]);
+  const saved = people(now.flat()), total = people(run.sites.map((_, i) => i));
   return (
     <section className="panel">
       <div className="counter">
         <div><b>{saved}</b><span>/{total} người đã được cứu</span></div>
-        <div><b>{num(t, 0)}</b><span> phút</span></div>
+        <div><span>phút </span><b>{num(epoch.t + t, 0)}</b></div>
       </div>
       <div className="bar"><i style={{ width: `${(saved / total) * 100}%` }} /></div>
-      {left > 0 && <p className="warn">{left} điểm ({total - planned} người) chưa có đội nào tới được trong phương án này.</p>}
+      {left > 0 && <p className="warn">{left} điểm {most ? "chưa xếp được đội nào, do đường bị chặn hoặc thiếu thời gian, nhiên liệu" : "bị bỏ lại trong phương án này"}.</p>}
       <ul className="teams">
         {tracks.map((tr, k) => {
-          const { seg, finished, served } = poses[k], n = tr.stops.length, site = seg && run.sites[seg.site];
+          const { seg, finished } = poses[k], got = now[k].length, n = before[k].length + tr.stops.length, at = seg?.site;
           return (
             <li key={k}>
               <button aria-pressed={team === k} onClick={() => onTeam(k)}>
                 <VehicleBadge vehicle={run.teams[k].vehicle} k={k} />
                 <span className="who"><b>{run.vehicles[run.teams[k].vehicle]}</b>
-                  <span>{!n ? "Ở lại căn cứ" : finished ? `Hoàn tất, cứu ${tr.people} người` : seg!.kind === "go"
-                    ? `Đang tới ${site!.id}` : `Đang cứu ${site!.people} người ở ${site!.id}`}</span>
-                  <span className="bar"><i style={{ width: `${n ? (served / n) * 100 : 0}%`, background: TEAM_COLORS[k] }} /></span></span>
-                <span className="count">{served}/{n}</span>
+                  <span>{finished ? (got ? `Xong việc, đã cứu ${people(now[k])} người` : "Không được giao điểm nào, đứng chờ")
+                    : at == null ? "Đang tìm chỗ dừng" : seg!.kind === "go" ? `Đang tới ${places[at]}` : `Đang cứu ${run.sites[at].people} người ở ${places[at]}`}</span>
+                  <span className="bar"><i style={{ width: `${n ? (got / n) * 100 : 0}%`, background: TEAM_COLORS[k] }} /></span></span>
+                <span className="count">{got}/{n} điểm</span>
               </button>
             </li>
           );
@@ -241,10 +253,10 @@ function DrivePanel({ run, tracks, t, team, onTeam }: { run: Run; tracks: Track[
 const clock = (min: number) => `${Math.floor(Math.round(min) / 60)}:${String(Math.round(min) % 60).padStart(2, "0")}`;
 
 /** Lịch trình chi tiết, chỉ hiện khi in. */
-function Itineraries({ run, graph, epoch, tracks }: { run: Run; graph: Graph; epoch: Epoch; tracks: Track[] }) {
+function Itineraries({ run, graph, places, epoch, tracks }: { run: Run; graph: Graph; places: string[]; epoch: Epoch; tracks: Track[] }) {
   return (
     <div className="printonly">
-      <h1>{run.title}</h1><p>Lịch trình tính từ lúc xuất phát. Gợi ý từ mô hình mô phỏng; người chỉ huy quyết định cuối cùng.</p>
+      <h1>{run.title}</h1><p>Giờ tính từ lúc bắt đầu chiến dịch, theo tình hình ở phút {epoch.t}. Gợi ý từ mô hình mô phỏng; người chỉ huy quyết định cuối cùng.</p>
       {tracks.map((tr, k) => {
         const v = run.teams[k].vehicle;
         return (
@@ -254,7 +266,7 @@ function Itineraries({ run, graph, epoch, tracks }: { run: Run; graph: Graph; ep
                 const id = Math.abs(c) - 1, x = epoch.edges[id];
                 return x?.s[v] === "CONDITIONAL" && Object.keys(x.h).length ? [`${graph.edges[id].name || "đường không tên"} (${hazardText(x.h).toLowerCase()})`] : [];
               }));
-              return <li key={s.site}>{clock(s.arrive)} tới {run.sites[s.site].id}, {run.sites[s.site].people} người{care.size > 0 && `. Chú ý ${[...care].slice(0, 2).join(", ")}`}</li>;
+              return <li key={s.site}>{s.leg.p.length ? `${clock(epoch.t + s.arrive)} tới` : "Đang cứu dở ở"} {places[s.site]} ({run.sites[s.site].id}), {run.sites[s.site].people} người{care.size > 0 && `. Chú ý ${[...care].slice(0, 2).join(", ")}`}</li>;
             })}</ol></section>
         );
       })}

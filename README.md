@@ -34,7 +34,7 @@ Hoặc dùng Docker: `docker compose up --build`.
 
 | Màn hình | Nội dung |
 |---|---|
-| Mô phỏng | Với mỗi sự cố: đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe chạy theo tuyến. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
+| Mô phỏng | Trọn một chiến dịch: sự cố làm đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe đi tiếp từ chỗ đang đứng cho tới sự cố kế tiếp. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
 | Phố 3D | Đường Bạch Đằng, Đà Nẵng dựng bằng Three.js: xem toàn cảnh, đi dọc phố, đi theo xe cứu hộ, đổi ngày đêm; kéo mực nước để xem xe nào còn đi được theo hệ chuyên gia |
 | Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |

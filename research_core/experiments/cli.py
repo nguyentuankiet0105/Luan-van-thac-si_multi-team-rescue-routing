@@ -88,8 +88,8 @@ def cmd_studies(a) -> None:
 def cmd_plan(a) -> None:
     """Lập kế hoạch cho một kịch bản và xuất artifact cho web."""
     graph = get_graph(a.graph)
-    spec = ScenarioSpec(a.graph, a.sites, tuple(a.vehicles), a.intensity, a.events, time_budget_min=a.time_budget,
-                        reopen=a.reopen)
+    spec = ScenarioSpec(a.graph, a.sites, tuple(a.vehicles), a.intensity, a.events, a.event_gap,
+                        a.time_budget, a.reopen)
     sc = generate(graph, spec, a.seed)
     if a.uav:
         from research_core.uav.pipeline import merge_observations
@@ -169,11 +169,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--vehicles", nargs="+", default=["heavy", "pickup", "motorbike", "boat"])
     p.add_argument("--intensity", choices=["low", "medium", "high"], default="medium")
     p.add_argument("--events", type=int, default=4)
+    p.add_argument("--event-gap", type=float, default=12, help="số phút giữa hai sự cố")
     p.add_argument("--time-budget", type=float, default=70)
     p.add_argument("--iterations", type=int, default=60)
     p.add_argument("--reopen", action="store_true")
     p.add_argument("--uav", help="file observations.json do tầng UAV sinh ra")
-    p.add_argument("--algorithms", nargs="+", choices=list(PRESETS)[:-1], default=["mmas_warm", "mmas_plain"])
+    p.add_argument("--algorithms", nargs="+", choices=[x for x in PRESETS if x.startswith("mmas")],
+                   default=["mmas_warm", "mmas_plain"])
     p.add_argument("--id")
     p.add_argument("--title")
     p.add_argument("--note", default="")

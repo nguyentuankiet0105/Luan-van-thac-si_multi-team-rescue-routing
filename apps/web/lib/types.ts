@@ -21,10 +21,13 @@ export interface EdgeInfo {
   s: Record<string, EdgeState>;
   why: Record<string, FiredRule[]>;
 }
+/** Đội ở đầu một mốc: làm nốt việc dở trong `ready` phút rồi mới đi theo kế hoạch mới từ `node`. */
+export interface TeamStart { node: number; ready: number; serving?: number; move?: [code: number, at: number] }
 export interface Epoch {
   t: number; label: string; source: string; changed: number; changed_edges: number[];
   edges: Record<string, EdgeInfo>; legs: Record<string, Leg>; algorithms: Record<string, AlgoResult>;
-  oracle_ms: number; dirty_pairs: number; total_pairs: number;
+  done: Record<string, number>; // điểm đã xong hoặc đang cứu dở lúc sự cố xảy ra -> đội
+  teams: TeamStart[];
 }
 export interface Team { id: string; vehicle: string; node: number; time_budget: number; fuel_budget: number }
 export interface Site { id: string; node: number; people: number; service: number; source: string }

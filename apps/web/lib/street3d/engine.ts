@@ -9,6 +9,7 @@ import type { Picked, StreetData, View } from "./types";
 interface Events { onPick(p: Picked | null): void; onWalk(fraction: number): void; onView(v: View | null): void }
 const LANE: Record<string, number> = { heavy: -4, pickup: -1.2, boat: 1.7, motorbike: 4.5 };
 const START: Record<string, number> = { heavy: 0.16, pickup: 0.12, motorbike: 0.2, boat: 0.14 };
+const REFUGE: Record<string, number> = { heavy: 92, pickup: 105, motorbike: 114 }; // chỗ chờ trên Cầu Rồng, mét từ đầu cầu
 const WALK_MPS = 9, UP = new THREE.Vector3(0, 1, 0);
 const DAY = { top: "#4f93d2", low: "#cfe0ea", fog: "#cfe0ea", sun: "#ffedc9", hemi: 0.95, light: 3.6, env: 0.3, water: "#3f7274" };
 const NIGHT = { top: "#050b1c", low: "#18233d", fog: "#18233d", sun: "#8fa8d8", hemi: 0.5, light: 0.45, env: 0.3, water: "#16293c" };
@@ -26,7 +27,7 @@ export class StreetEngine {
   private water: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   private street;
   private city;
-  private cars: { kind: string; g: THREE.Group; s: number; v: number; side: number }[] = [];
+  private cars: { kind: string; g: THREE.Group; s: number; v: number; side: number; refuge: boolean }[] = [];
   private traffic: { body: THREE.InstancedMesh; top: THREE.InstancedMesh; s: number[] };
   private labels: { el: HTMLButtonElement; at: THREE.Vector3 }[] = [];
   private view: View | null = "overview";
@@ -80,7 +81,7 @@ export class StreetEngine {
     for (const kind of Object.keys(data.flood.vehicles)) {
       const g = rescueVehicle(kind);
       this.scene.add(g);
-      this.cars.push({ kind, g, s: START[kind] * this.street.length, v: 0, side: kind === "boat" ? 45 : LANE[kind] });
+      this.cars.push({ kind, g, s: START[kind] * this.street.length, v: 0, side: kind === "boat" ? 45 : LANE[kind], refuge: false });
     }
     const n = 44, paint = ["#e9ebec", "#c9ced1", "#3b4248", "#8d1f1c", "#27507c", "#d8d3c6"], c = new THREE.Color();
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(4.4, 0.8, 1.8).translate(0, 0.75, 0), new THREE.MeshStandardMaterial({ roughness: 0.4 }), n);
@@ -120,7 +121,12 @@ export class StreetEngine {
   // ---------- Điều khiển từ giao diện ----------
   setDepth(m: number) { this.depth = m; }
   setPlaying(on: boolean) { this.playing = on; }
-  setWalk(f: number) { this.walk = f * this.street.length; }
+  setWalk(f: number) {
+    this.walk = f * this.street.length;
+    if (this.view !== "walk" || this.fly) return;
+    const [pos, target] = this.framing("walk"); // nhảy tới chỗ mới thì nhìn thẳng theo phố
+    this.camera.position.copy(pos); this.controls.target.copy(target);
+  }
 
   setNight(on: boolean) {
     this.night = on;
@@ -139,6 +145,10 @@ export class StreetEngine {
 
   setView(v: View) {
     this.view = v;
+    // Khi đi bộ, kéo chuột là quay đầu nhìn quanh tại chỗ; các góc khác là xoay quanh vật.
+    const c = this.controls, look = v === "walk";
+    c.enableZoom = c.enablePan = !look; c.rotateSpeed = look ? -0.45 : 1;
+    c.minDistance = look ? 0.1 : 5; c.maxPolarAngle = look ? 2.4 : 1.54;
     const [toPos, toTarget] = this.framing(v);
     this.fly = { t: 0, pos: this.camera.position.clone(), target: this.controls.target.clone(), toPos, toTarget };
   }
@@ -165,14 +175,19 @@ export class StreetEngine {
 
   private goto(at: THREE.Vector3) {
     this.view = null; this.ev.onView(null);
+    Object.assign(this.controls, { enableZoom: true, enablePan: true, rotateSpeed: 1, minDistance: 5, maxPolarAngle: 1.54 });
     const toTarget = new THREE.Vector3(at.x, at.y * 0.55, at.z), far = Math.max(95, at.y * 2);
     const toPos = toTarget.clone().add(new THREE.Vector3(far * 0.95, far * 0.42 + 10, far * 0.5));
     this.fly = { t: 0, pos: this.camera.position.clone(), target: this.controls.target.clone(), toPos, toTarget };
   }
 
+  private park(c: { kind: string; g: THREE.Group; s: number; side: number; refuge: boolean }) {
+    c.g.rotation.y = c.refuge ? this.city.bridgeLine.pose(REFUGE[c.kind], 16.4, c.g.position) : this.street.pose(c.s, c.side, c.g.position);
+  }
+
   /** Điểm bám của góc nhìn đang chạy, kèm hướng. Trả về null nếu góc nhìn đứng yên. */
   private track(v: View | null, out: THREE.Vector3): number | null {
-    if (v === "walk") { const y = this.street.pose(Math.min(this.walk + 16, this.street.length), 2.4, out); out.y = 3.4 + Math.max(0, this.level); return y; }
+    if (v === "walk") { const y = this.street.pose(this.walk, 1.5, out); out.y = 2.6 + Math.max(0, this.level); return y; }
     const car = v?.startsWith("car:") && this.cars.find((c) => `car:${c.kind}` === v);
     if (!car) return null;
     out.copy(car.g.position); out.y += 1.6;
@@ -183,7 +198,7 @@ export class StreetEngine {
     const yaw = this.track(v, this.anchor);
     if (yaw === null) return [new THREE.Vector3(330, 125, 800), new THREE.Vector3(70, 0, 350)];
     this.yaw = yaw;
-    const back = v === "walk" ? new THREE.Vector3(-16, 0.4, 0) : new THREE.Vector3(-14, 5, 0);
+    const back = v === "walk" ? new THREE.Vector3(-0.5, 0, 0) : new THREE.Vector3(-14, 5, 0);
     return [this.anchor.clone().add(back.applyAxisAngle(UP, yaw)), this.anchor.clone()];
   }
 
@@ -227,18 +242,26 @@ export class StreetEngine {
 
     const L = this.street.length, shown = Math.max(0, this.level);
     for (const c of this.cars) {
+      const stop = c.kind !== "boat" && this.data.flood.vehicles[c.kind].states[this.index(this.depth)] === "BLOCKED";
+      if (stop !== c.refuge) { // xe không qua được thì rút lên cầu, nước rút lại xuống phố
+        c.refuge = stop; c.v = 0;
+        if (!stop) c.s = START[c.kind] * L;
+        this.park(c);
+        if (this.view === `car:${c.kind}`) this.setView(this.view);
+      }
+      (c.g.userData.beacon as THREE.MeshStandardMaterial).emissiveIntensity = Math.sin(time * 9) > 0 ? 3 : 0.2;
+      if (c.refuge) continue;
       const info = this.data.flood.vehicles[c.kind], i = this.index(shown), afloat = c.kind === "boat" && info.states[i] === "AVAILABLE";
-      const halt = c.kind === "boat" ? false : info.states[i] === "BLOCKED";
-      const top = c.kind === "boat" ? info.kmh / 3.6 : halt ? 0 : (info.kmh / 3.6) * info.speed[i];
+      const top = c.kind === "boat" ? info.kmh / 3.6 : (info.kmh / 3.6) * info.speed[i];
       c.v += (top - c.v) * (1 - Math.exp(-dt * 1.5));
       c.s += c.v * go;
       if (c.s > L) c.s = 0;
       if (c.kind === "boat") c.side += THREE.MathUtils.clamp((afloat ? LANE.boat : 45) - c.side, -6 * go, 6 * go);
       c.g.rotation.y = this.street.pose(c.s, c.side, c.g.position);
       c.g.position.y = c.kind === "boat" ? this.level + Math.sin(time * 1.7) * 0.05 : 0;
-      if (c.kind === "boat") { c.g.rotation.z = Math.sin(time * 1.3) * 0.025; }
-      (c.g.userData.beacon as THREE.MeshStandardMaterial).emissiveIntensity = Math.sin(time * 9) > 0 ? 3 : 0.2;
+      if (c.kind === "boat") c.g.rotation.z = Math.sin(time * 1.3) * 0.025;
     }
+    this.traffic.body.visible = this.traffic.top.visible = shown < 0.3; // hai đầu cầu ngập thì cấm xe
     const B = this.city.bridgeLine, o = new THREE.Object3D(), t = this.traffic;
     t.s.forEach((s, i) => {
       t.s[i] = (s + go * (10 + (i % 5))) % B.length;
@@ -278,7 +301,7 @@ export class StreetEngine {
     cam.y = Math.max(cam.y, Math.max(0, this.level) + 1);
     this.sky.position.copy(cam);
 
-    const r = THREE.MathUtils.clamp(cam.distanceTo(target) * 0.9, 90, 620), s = this.sun.shadow.camera, grid = r / 40;
+    const r = THREE.MathUtils.clamp(cam.distanceTo(target) * 0.9, 110, 620), s = this.sun.shadow.camera, grid = r / 40;
     const cx = Math.round(target.x / grid) * grid, cz = Math.round(target.z / grid) * grid;
     this.sun.target.position.set(cx, 0, cz);
     this.sun.position.set(cx + 420, 620, cz + 330); // nắng buổi sáng từ phía biển

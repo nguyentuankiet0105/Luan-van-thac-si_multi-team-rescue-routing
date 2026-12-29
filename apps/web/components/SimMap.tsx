@@ -15,6 +15,8 @@ interface Props {
   tracks: Track[]; // hành trình của phương án đang chọn (hoặc kế hoạch cũ khi đang báo sự cố)
   best?: number[][]; // nghiệm tốt nhất tại vòng đang chiếu
   tried?: number[][][]; // các nghiệm đàn kiến vừa thử
+  places: string[]; // tên đường tại từng điểm
+  frozen: number; // khi không ở pha xe chạy: phút mà các xe đứng yên
   team: number | null;
   minute: RefObject<number>;
   frame: RefObject<(() => void) | null>; // vòng lặp hoạt ảnh gọi hàm này mỗi khung hình
@@ -25,7 +27,7 @@ interface Props {
 const ROAD = { closed: { color: "#d13438", weight: 3.5, opacity: 0.9 }, limited: { color: "#e8a13a", weight: 2, opacity: 0.5 } } as const;
 
 export default function SimMap(p: Props) {
-  const { graph, run, epoch, phase, tracks, best, tried, team, minute, frame, onEdge, onTeam } = p;
+  const { graph, run, epoch, phase, tracks, best, tried, places, frozen, team, minute, frame, onEdge, onTeam } = p;
   const bounds = useMemo(() => {
     const pts = [...run.sites, ...run.teams].map((s) => graph.nodes[s.node]);
     const lat = pts.map((n) => n[0]), lon = pts.map((n) => n[1]);
@@ -73,6 +75,8 @@ export default function SimMap(p: Props) {
     const drive = phase === "drive";
     const dim = (k: number) => team != null && team !== k;
     const owner = new Map<number, [number, number]>();
+    const busy = new Set(epoch.teams.map((t) => t.serving)); // đang cứu dở thì chưa đánh dấu xong
+    for (const [s, k] of Object.entries(epoch.done)) if (!busy.has(+s)) owner.set(+s, [k, -1]);
     if (drive) tracks.forEach((tr, k) => tr.stops.forEach((s) => owner.set(s.site, [k, s.leave])));
 
     const done: Polyline[] = [];
@@ -87,7 +91,7 @@ export default function SimMap(p: Props) {
       const o = owner.get(i), n = graph.nodes[s.node];
       const mk = L.marker([n[0], n[1]], {
         icon: L.divIcon({ className: `site${drive && !o ? " site-left" : ""}`, html: String(s.people), iconSize: [22, 22] }), keyboard: false,
-      }).bindTooltip(`${s.id}: ${s.people} người${o ? `, ${run.vehicles[run.teams[o[0]].vehicle].toLowerCase()} phụ trách` : drive ? ", chưa có đội nào tới được" : ""}`).addTo(group);
+      }).bindTooltip(`${places[i]}: ${s.people} người${o ? `, ${run.vehicles[run.teams[o[0]].vehicle].toLowerCase()} ${o[1] < 0 ? "đã cứu" : "phụ trách"}` : drive ? ", chưa có đội nào tới được" : ""}`).addTo(group);
       const el = mk.getElement()!;
       if (o) {
         el.style.setProperty("--team", TEAM_COLORS[o[0]]);
@@ -102,7 +106,7 @@ export default function SimMap(p: Props) {
         .bindTooltip("Căn cứ").addTo(group);
 
     const cars: { mk: Marker; body: HTMLElement; art: HTMLElement; ring: HTMLElement; side: number }[] = run.teams.map((t, k) => {
-      const mates = run.teams.flatMap((x, i) => (x.node === t.node ? [i] : []));
+      const mates = run.teams.flatMap((x, i) => (epoch.teams[i].node === epoch.teams[k].node && !epoch.teams[i].move ? [i] : []));
       const n = graph.nodes[t.node];
       const mk = L.marker([n[0], n[1]], {
         icon: L.divIcon({
@@ -115,14 +119,14 @@ export default function SimMap(p: Props) {
       el.style.opacity = dim(k) ? "0.35" : "1";
       return {
         mk, body: el.querySelector(".carbody")!, art: el.querySelector(".art")!, ring: el.querySelector(".ring")!,
-        side: mates.indexOf(k) - (mates.length - 1) / 2,
+        side: Math.max(mates.indexOf(k), 0) - (mates.length - 1) / 2,
       };
     });
 
     let zooming = false;
     const draw = () => {
       if (zooming) return;
-      const t = drive ? minute.current : 0;
+      const t = drive ? minute.current : frozen;
       cars.forEach((c, k) => {
         const pose = poseAt(tracks[k], t);
         c.mk.setLatLng(pose.at);
@@ -147,7 +151,7 @@ export default function SimMap(p: Props) {
     frame.current = draw;
     draw();
     return () => { frame.current = null; map.off("zoomstart", zs).off("zoomend", ze); group.remove(); };
-  }, [ctx, graph, run, phase, tracks, team, minute, frame, onTeam]);
+  }, [ctx, graph, run, epoch, phase, tracks, places, frozen, team, minute, frame, onTeam]);
 
   return (
     <div className="mapwrap">

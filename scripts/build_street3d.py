@@ -206,6 +206,7 @@ def build(rows: dict[str, list[dict]]) -> dict:
                  "attribution": "© OpenStreetMap contributors, Microsoft, Google, Overture Maps Foundation"},
         "street": [[round(x * 10), round(y * 10)] for x, y in line.simplify(0.2).coords],
         "road": pack(road), "walk": pack(walk), "green": pack(green, 0.4), "land": pack(land),
+        "ground": pack(world.difference(water)),  # lót dưới cùng, che khe hở giữa các mảng
         "water": pack(water, 0.5),
         "names": names, "buildings": buildings, "trees": trees, "lamps": lamps, "tanks": tanks,
         "bridges": {"rong": bridge("Cầu Rồng"), "han": bridge("Cầu Sông Hàn")},

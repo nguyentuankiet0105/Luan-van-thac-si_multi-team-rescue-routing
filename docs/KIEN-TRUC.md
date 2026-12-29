@@ -53,7 +53,8 @@ flowchart LR
 
 ## Giới hạn cần nêu trong luận văn
 
-- **Đội chưa di chuyển khi tái tối ưu.** Mỗi mốc biến động lập lại kế hoạch từ căn cứ. Nhờ vậy mọi thuật toán gặp đúng cùng một chuỗi bài toán và so sánh ghép cặp có nghĩa, nhưng hệ thống chưa mô phỏng việc đang đi thì đổi tuyến.
+- **Thực nghiệm và web dùng hai kiểu tái tối ưu khác nhau.** Trong bộ thực nghiệm, mỗi mốc lập lại kế hoạch từ căn cứ để mọi thuật toán gặp đúng cùng một chuỗi bài toán và so sánh ghép cặp có nghĩa. Trên web (`experiments/rolling.py`), các đội đi tiếp từ chỗ đang đứng: làm nốt việc dở, điểm đã xong không tính lại, thời gian và nhiên liệu trừ dần. Số liệu của luận văn lấy từ bộ thực nghiệm, không lấy từ web.
+- **Phương án được thi hành trên web** là phương án cứu nhiều điểm nhất, rồi mới xét hàm vô hướng. Dùng hàm vô hướng một mình sẽ bỏ lại điểm vẫn tới được khi quỹ thời gian gần cạn.
 - **Hệ số là giả định.** Năng lực phương tiện, hệ số luật và bề rộng đường theo cấp đường chưa được đơn vị cứu hộ hiệu chỉnh.
 - **Mỗi chặng chỉ có một đường đi** (đường nhanh nhất). Thuật toán chính xác vì thế tối ưu trên `G_task`, không phải trên mọi đường đi của `G_road`.
 - **DEM có độ phân giải khoảng 30 m**, đủ để phân biệt vùng trũng nhưng không đủ để mô phỏng thủy lực.

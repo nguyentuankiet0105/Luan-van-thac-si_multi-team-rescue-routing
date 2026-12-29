@@ -69,6 +69,14 @@ class MMASSolver:
         self.prev = inst
         return EpochResult(list(self.archive.plans), hist, info, trace)
 
+    def drop_sites(self, done: set[int]) -> None:
+        """Bỏ các điểm đã phục vụ khỏi nghiệm đang giữ, để khởi động ấm khi các đội đang đi dở tuyến."""
+        def cut(p: Plan) -> Plan:
+            return Plan(tuple(tuple(s for s in r if s not in done) for r in p.routes), p.objectives)
+
+        self.archive.plans = [cut(p) for p in self.archive.plans]
+        self.best = cut(self.best) if self.best else None
+
     # ------------------------------------------------------------- khởi động
     def _start(self, inst: TaskInstance) -> dict:
         cfg = self.cfg

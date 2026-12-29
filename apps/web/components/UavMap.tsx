@@ -14,9 +14,11 @@ export default function UavMap({ graph, images, selected, onPick }: {
     const { L, map } = ctx;
     const group = L.layerGroup().addTo(map);
     images.forEach((img, i) => {
+      // Ảnh chụp gần nhau thì xếp nhãn cạnh nhau thay vì đè lên nhau.
+      const near = images.slice(0, i).filter((o) => Math.hypot(o.pose.lat - img.pose.lat, o.pose.lon - img.pose.lon) < 0.0015).length;
       L.polygon(img.footprint, { color: "#1b64be", weight: 2, fillOpacity: 0.15 }).on("click", () => onPick(i)).addTo(group);
       L.marker([img.pose.lat, img.pose.lon], {
-        icon: L.divIcon({ className: `shot${i === selected ? " shot-on" : ""}`, html: String(i + 1), iconSize: [28, 28] }),
+        icon: L.divIcon({ className: `shot${i === selected ? " shot-on" : ""}`, html: String(i + 1), iconSize: [28, 28], iconAnchor: [14 - near * 31, 14] }),
         zIndexOffset: i === selected ? 500 : 0,
       }).on("click", () => onPick(i)).addTo(group);
     });

@@ -10,8 +10,7 @@
   "intensity": "medium",
   "algorithms": [
    "mmas_warm",
-   "mmas_plain",
-   "mmas_cold"
+   "mmas_plain"
   ],
   "teams": 4,
   "sites": 24,
@@ -19,13 +18,13 @@
   "uav": true,
   "hv": [
    0.61239,
-   0.61234,
-   0.61214,
-   0.61087,
-   0.61234,
-   0.60647
+   0.48426,
+   0.38627,
+   0.34,
+   0.26075,
+   0.18302
   ],
-  "pareto_size": 93
+  "pareto_size": 9
  },
  {
   "id": "trieu-phong-nang",
@@ -38,21 +37,20 @@
   "intensity": "high",
   "algorithms": [
    "mmas_warm",
-   "mmas_plain",
-   "mmas_cold"
+   "mmas_plain"
   ],
   "teams": 4,
   "sites": 24,
   "epochs": 5,
   "uav": false,
   "hv": [
-   0.61447,
-   0.62593,
-   0.62238,
-   0.61123,
-   0.61198
+   0.48072,
+   0.34658,
+   0.28552,
+   0.23192,
+   0.13501
   ],
-  "pareto_size": 58
+  "pareto_size": 5
  },
  {
   "id": "trung-tam-mo-lai",
@@ -65,20 +63,19 @@
   "intensity": "medium",
   "algorithms": [
    "mmas_warm",
-   "mmas_plain",
-   "mmas_cold"
+   "mmas_plain"
   ],
   "teams": 4,
   "sites": 14,
   "epochs": 5,
   "uav": false,
   "hv": [
-   0.69332,
-   0.63378,
-   0.63631,
-   0.67235,
-   0.67243
+   0.72657,
+   0.4445,
+   0.26069,
+   0.15992,
+   0.10438
   ],
-  "pareto_size": 29
+  "pareto_size": 2
  }
 ]

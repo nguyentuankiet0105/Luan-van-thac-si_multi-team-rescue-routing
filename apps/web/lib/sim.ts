@@ -2,7 +2,7 @@ import { schedule, type Stop } from "./data";
 import type { EdgeInfo, EdgeState, Epoch, Graph, Plan, Run } from "./types";
 
 export type Pt = [number, number];
-interface Seg { kind: "go" | "serve"; site: number; index: number; t0: number; t1: number; d0: number; d1: number }
+interface Seg { kind: "go" | "serve"; site?: number; index: number; t0: number; t1: number; d0: number; d1: number }
 /** Hành trình của một đội: đường đi, quãng đường cộng dồn và các đoạn thời gian chạy / cứu hộ. */
 export interface Track { path: Pt[]; cum: number[]; segs: Seg[]; stops: Stop[]; time: number; people: number }
 
@@ -16,18 +16,31 @@ export function legPath(graph: Graph, codes: number[]): Pt[] {
   });
 }
 
+/** Phần còn lại của một cạnh khi xe đã đi được tỉ lệ `at` chiều dài. */
+function restOfEdge(pts: Pt[], at: number): Pt[] {
+  const len = pts.slice(1).map((p, i) => metres(pts[i], p));
+  let d = at * len.reduce((a, b) => a + b, 0), i = 0;
+  while (i < len.length - 1 && d > len[i]) d -= len[i++];
+  const f = len[i] ? Math.min(d / len[i], 1) : 1, a = pts[i], b = pts[i + 1];
+  return [[a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], ...pts.slice(i + 1)];
+}
+
 export function buildTracks(run: Run, graph: Graph, epoch: Epoch, plan: Plan): Track[] {
   return schedule(run, epoch, plan).map((tp, k) => {
-    const n = graph.nodes[run.teams[k].node];
-    const path: Pt[] = [[n[0], n[1]]], cum = [0], segs: Seg[] = [];
-    tp.stops.forEach((s, index) => {
-      const d0 = cum[cum.length - 1];
-      for (const p of legPath(graph, s.leg.p)) {
+    const start = epoch.teams[k], n = graph.nodes[start.node];
+    const rest = start.move ? restOfEdge(legPath(graph, [start.move[0]]), start.move[1]) : [[n[0], n[1]] as Pt];
+    const path: Pt[] = [rest[0]], cum = [0], segs: Seg[] = [];
+    const walk = (pts: Pt[]) => {
+      for (const p of pts) {
         const step = metres(path[path.length - 1], p);
         if (step > 0) { path.push(p); cum.push(cum[cum.length - 1] + step); }
       }
-      const d1 = cum[cum.length - 1];
-      segs.push({ kind: "go", site: s.site, index, t0: s.arrive - s.leg.t, t1: s.arrive, d0, d1 });
+      return cum[cum.length - 1];
+    };
+    if (start.move) segs.push({ kind: "go", site: tp.stops[0]?.site, index: 0, t0: 0, t1: start.ready, d0: 0, d1: walk(rest) });
+    tp.stops.forEach((s, index) => {
+      const d0 = cum[cum.length - 1], d1 = walk(legPath(graph, s.leg.p));
+      if (s.leg.p.length) segs.push({ kind: "go", site: s.site, index, t0: s.arrive - s.leg.t, t1: s.arrive, d0, d1 });
       segs.push({ kind: "serve", site: s.site, index, t0: s.arrive, t1: s.leave, d0: d1, d1 });
     });
     return { path, cum, segs, stops: tp.stops, time: tp.time, people: tp.people };
@@ -72,7 +85,7 @@ export function roadStatus(info: EdgeInfo, vehicle?: string): "closed" | "limite
   return s.some((x) => x === "BLOCKED") ? "limited" : null;
 }
 
-/** Bốn lựa chọn dễ hiểu rút ra từ tập Pareto. */
+/** Các lựa chọn dễ hiểu rút ra từ tập Pareto; `sites` là số điểm còn phải cứu. */
 export function planOptions(plans: Plan[], sites: number): { name: string; plan: Plan }[] {
   const min = (f: (p: Plan) => number[], from = plans) =>
     from.reduce((a, b) => { const x = f(a), y = f(b); const i = x.findIndex((v, j) => v !== y[j]); return i >= 0 && y[i] < x[i] ? b : a; });
@@ -80,8 +93,7 @@ export function planOptions(plans: Plan[], sites: number): { name: string; plan:
   // "Nhanh" và "an toàn" chỉ có nghĩa khi vẫn phục vụ ít nhất 80% số điểm mà phương án đầy đủ làm được.
   const enough = plans.filter((p) => sites - p.obj[2] >= 0.8 * (sites - most));
   const all = [
-    { name: "Cân bằng", plan: plans[0] },
-    { name: "Cứu nhiều nhất", plan: min((p) => [p.obj[2], p.obj[0]]) },
+    { name: "Cứu nhiều nhất", plan: plans[0] },
     { name: "Nhanh nhất", plan: min((p) => [p.obj[0]], enough) },
     { name: "An toàn nhất", plan: min((p) => [p.obj[1]], enough) },
   ];
@@ -91,7 +103,7 @@ export function planOptions(plans: Plan[], sites: number): { name: string; plan:
 
 export interface Impact { closed: number; opened: number; teams: number[] }
 
-/** Sự cố làm gì với đường và với kế hoạch đang có. */
+/** Sự cố làm gì với đường và với phần tuyến các đội chưa đi. */
 export function impactOf(run: Run, prev: Epoch, now: Epoch): Impact {
   let closed = 0, opened = 0;
   for (const id of now.changed_edges) {
@@ -99,7 +111,8 @@ export function impactOf(run: Run, prev: Epoch, now: Epoch): Impact {
     const a = blocked(prev), b = blocked(now);
     if (b > a) closed++; else if (b < a) opened++;
   }
+  const passed = now.t - prev.t;
   const teams = schedule(run, prev, prev.algorithms[run.algorithms[0]].plans[0]).flatMap((tp, k) =>
-    tp.stops.some((s) => s.leg.p.some((c) => now.edges[Math.abs(c) - 1]?.s[run.teams[k].vehicle] === "BLOCKED")) ? [k] : []);
+    tp.stops.some((s) => s.arrive > passed && s.leg.p.some((c) => now.edges[Math.abs(c) - 1]?.s[run.teams[k].vehicle] === "BLOCKED")) ? [k] : []);
   return { closed, opened, teams };
 }

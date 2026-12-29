@@ -6,6 +6,7 @@ from research_core.domain.models import EdgeState, VehicleType
 from research_core.experiments import stats
 from research_core.experiments.artifact import build_artifact, save_artifact
 from research_core.experiments.config import load_suites
+from research_core.experiments.rolling import priority, run_rolling
 from research_core.experiments.runner import PRESETS, SuiteConfig, build_instances, run_scenario, run_suite
 from research_core.roadgraph.passability import PassabilityLayer
 from research_core.uav.detector import Detection
@@ -67,8 +68,8 @@ def test_artifact_is_self_contained(tmp_path, graph, scenario, spec):
     assert len(json.loads((tmp_path / "index.json").read_text())) == 1
     veh = [t["vehicle"] for t in art["teams"]]
     K = len(veh)
-    node = [t["node"] for t in art["teams"]] + [s["node"] for s in art["sites"]]
     for ep in art["epochs"]:
+        node = [t["node"] for t in ep["teams"]] + [s["node"] for s in art["sites"]]
         for p in (p for a in ep["algorithms"].values() for p in a["plans"]):
             total = 0.0
             for k, route in enumerate(p["routes"]):
@@ -87,6 +88,28 @@ def test_artifact_is_self_contained(tmp_path, graph, scenario, spec):
                     assert cur == node[j]
                     prev = j
             assert total == pytest.approx(p["obj"][0], abs=.3)
+
+
+def test_teams_continue_from_where_they_are(graph, scenario, spec):
+    """Sau sự cố không đội nào nhảy về căn cứ, không điểm nào được cứu hai lần, tài nguyên không tăng lại."""
+    steps = list(run_rolling(SuiteConfig("t", spec, iterations=5), scenario, graph, ("mmas_warm", "mmas_plain")))
+    assert len(steps) > 1
+    for a, b in zip(steps, steps[1:]):
+        plan = min(a.results["mmas_warm"].archive, key=priority(a.inst))
+        assert a.done.items() <= b.done.items() and len(b.done) > len(a.done)
+        for k, (x, y) in enumerate(zip(a.teams, b.teams)):
+            new = [s for s in plan.routes[k] if b.done.get(s) == k]
+            assert new == list(plan.routes[k][: len(new)])  # đi đúng thứ tự
+            assert y.time_left <= x.time_left and y.fuel_left <= x.fuel_left + 1e-9
+            if y.move:
+                edge = graph.edges[abs(y.move[0]) - 1]
+                assert y.node == (edge.v if y.move[0] > 0 else edge.u) and 0 <= y.move[1] <= 1
+            elif new:
+                assert y.node == scenario.sites[new[-1]].node
+        for res in b.results.values():
+            for p in res.archive:
+                assert not b.inst.violations(p.routes)
+                assert not {s for r in p.routes for s in r} & set(b.done)
 
 
 def test_georeferencing():
