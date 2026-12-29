@@ -119,18 +119,27 @@ export function rubble(epoch: Epoch, lines: Polyline[], field: ScanField): THREE
   return group;
 }
 
+/** Một người, cao chừng 1,85 m, gốc ở bàn chân. `call`: đang giơ tay gọi. */
+export function person(R: () => number, call: boolean): THREE.BufferGeometry {
+  const tones = ["#e4572e", "#f3a712", "#2e86ab", "#a23b72", "#f5f5f0", "#3bb273"], shirt = tones[Math.floor(R() * 6)];
+  const part = (g: THREE.BufferGeometry, color: string) => { const c = new THREE.Color(color), n = g.attributes.position.count; g.setAttribute("color", new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3)); return g; };
+  const bits = [part(new THREE.CapsuleGeometry(0.17, 0.5, 4, 8).translate(0, 1.12, 0), shirt), part(new THREE.SphereGeometry(0.15, 12, 10).translate(0, 1.68, 0), "#d9a27a"), part(new THREE.SphereGeometry(0.16, 10, 6, 0, 6.3, 0, 1.5).translate(0, 1.71, 0), "#241c18")];
+  for (const s of [1, -1]) {
+    const arm = new THREE.CapsuleGeometry(0.05, 0.5, 3, 6);
+    bits.push(part(new THREE.CapsuleGeometry(0.075, 0.6, 3, 6).translate(0, 0.42, s * 0.1), "#2c3440"), part(call ? arm.translate(0, 0.3, 0).rotateX(s * (0.3 + R() * 0.7)).translate(0, 1.35, s * 0.2) : arm.rotateX(s * -0.12).translate(0, 1.08, s * 0.25), "#d9a27a"));
+  }
+  return mergeGeometries(bits)!;
+}
+
 /** Nhóm người chờ cứu, kèm cột sáng để thấy từ xa. */
 export class Victims {
   readonly g = new THREE.Group();
   private people = new THREE.Group(); private pole: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private pad: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   found = false; saved = false;
   constructor(readonly at: THREE.Vector3, count: number, seed: number) {
-    const R = rng(seed * 31 + 7), tones = ["#e4572e", "#f3a712", "#2e86ab", "#a23b72", "#f5f5f0", "#3bb273"], cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const part = (g: THREE.BufferGeometry, color: string) => { const c = new THREE.Color(color), n = g.attributes.position.count; g.setAttribute("color", new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3)); return g; };
+    const R = rng(seed * 31 + 7), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     for (let i = 0; i < count; i++) {
-      const shirt = tones[Math.floor(R() * 6)], bits = [part(new THREE.CapsuleGeometry(0.17, 0.5, 4, 8).translate(0, 1.12, 0), shirt), part(new THREE.SphereGeometry(0.15, 12, 10).translate(0, 1.68, 0), "#d9a27a"), part(new THREE.SphereGeometry(0.16, 10, 6, 0, 6.3, 0, 1.5).translate(0, 1.71, 0), "#241c18")];
-      for (const s of [1, -1]) bits.push(part(new THREE.CapsuleGeometry(0.075, 0.6, 3, 6).translate(0, 0.42, s * 0.1), "#2c3440"), part(new THREE.CapsuleGeometry(0.05, 0.5, 3, 6).translate(0, 0.3, 0).rotateX(s * (0.3 + R() * 0.7)).translate(0, 1.35, s * 0.2), "#d9a27a")); // giơ tay gọi
-      const o = new THREE.Mesh(mergeGeometries(bits)!, cloth), a = (i / count) * 6.28, r = count > 1 ? 0.75 + R() * 0.35 : 0;
+      const o = new THREE.Mesh(person(R, true), cloth), a = (i / count) * 6.28, r = count > 1 ? 0.75 + R() * 0.35 : 0;
       o.castShadow = true; o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); o.rotation.y = R() * 6; o.scale.setScalar(1.5 + R() * 0.15); this.people.add(o);
     }
     this.pole = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 60, 16, 1, true).translate(0, 30, 0), new THREE.MeshBasicMaterial({ color: "#ff7a1a", transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));

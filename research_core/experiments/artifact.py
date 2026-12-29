@@ -44,6 +44,24 @@ def _compact(trace: list[dict], served: int) -> list[dict]:
     return out
 
 
+def _homeward(graph: RoadGraph, sc: Scenario, now, plan) -> list[dict | None]:
+    """Chặng đưa người về căn cứ gần nhất sau điểm cuối, chỉ để trình diễn trên web.
+
+    Bài toán tối ưu không tính chặng này: không nằm trong mục tiêu, quỹ thời gian hay nhiên liệu.
+    """
+    bases, out = {t.depot_node for t in sc.teams}, []
+    for k, route in enumerate(plan.routes):
+        v, start = sc.teams[k].vehicle, now.cache.terminals[now.inst.K + route[-1] if route else k]
+        ways = [p for p in now.cache.routers[v].paths(start, bases).values() if p is not None]
+        costs = [(now.cache.layer.path_metrics(v, p)[0], p) for p in ways]
+        if not costs:
+            out.append(None)  # mọi lối về đều bị chặn
+            continue
+        t, path = min(costs)
+        out.append({"p": _path_nodes(graph, start, path), "t": round(t, 2)})
+    return out
+
+
 def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, graph: RoadGraph,
                    algorithms: tuple[str, ...], note: str = "") -> dict:
     """Diễn tập trọn một kịch bản và gom mọi thứ web cần để phát lại."""
@@ -94,6 +112,8 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
                        "changed_edges": sorted(ev.changes), "edges": edges, "legs": legs, "algorithms": algos,
                        "done": {str(s): k for s, k in sorted(now.done.items())},
                        "teams": [t.as_dict() for t in now.teams]})
+    # Chỉ mốc cuối mới có chặng về; ở các mốc trước, đội xong việc đứng chờ kế hoạch mới.
+    epochs[-1]["home"] = _homeward(graph, sc, now, min(now.results[algorithms[0]].archive, key=priority(now.inst)))
     return {
         "schema": SCHEMA, "id": run_id, "title": title, "note": note, "graph": graph.id, "scenario": sc.id,
         "scenario_seed": sc.scenario_seed, "algo_seed": cfg.algo_seed, "iterations": cfg.iterations,

@@ -2,9 +2,9 @@ import { schedule, type Stop } from "./data";
 import type { EdgeInfo, EdgeState, Epoch, Graph, Plan, Run } from "./types";
 
 export type Pt = [number, number];
-interface Seg { kind: "go" | "serve"; site?: number; index: number; t0: number; t1: number; d0: number; d1: number }
-/** Hành trình của một đội: đường đi, quãng đường cộng dồn và các đoạn thời gian chạy / cứu hộ. */
-export interface Track { path: Pt[]; cum: number[]; segs: Seg[]; stops: Stop[]; time: number; people: number }
+interface Seg { kind: "go" | "serve" | "home"; site?: number; index: number; t0: number; t1: number; d0: number; d1: number }
+/** `home` là phút về tới căn cứ, hoặc vô hạn nếu không về. Hành trình của một đội: đường đi, quãng đường cộng dồn và các đoạn thời gian chạy / cứu hộ. */
+export interface Track { path: Pt[]; cum: number[]; segs: Seg[]; stops: Stop[]; time: number; people: number; home: number }
 
 const metres = (a: Pt, b: Pt) =>
   Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * Math.cos((a[0] * Math.PI) / 180));
@@ -26,6 +26,7 @@ function restOfEdge(pts: Pt[], at: number): Pt[] {
 }
 
 export function buildTracks(run: Run, graph: Graph, epoch: Epoch, plan: Plan): Track[] {
+  const back = plan === epoch.algorithms[run.algorithms[0]].plans[0] ? epoch.home : undefined;
   return schedule(run, epoch, plan).map((tp, k) => {
     const start = epoch.teams[k], n = graph.nodes[start.node];
     const rest = start.move ? restOfEdge(legPath(graph, [start.move[0]]), start.move[1]) : [[n[0], n[1]] as Pt];
@@ -43,7 +44,9 @@ export function buildTracks(run: Run, graph: Graph, epoch: Epoch, plan: Plan): T
       if (s.leg.p.length) segs.push({ kind: "go", site: s.site, index, t0: s.arrive - s.leg.t, t1: s.arrive, d0, d1 });
       segs.push({ kind: "serve", site: s.site, index, t0: s.arrive, t1: s.leave, d0: d1, d1 });
     });
-    return { path, cum, segs, stops: tp.stops, time: tp.time, people: tp.people };
+    const leg = back?.[k], out = tp.stops.length ? tp.time : start.ready, time = leg ? out + leg.t : tp.time;
+    if (leg) { const d0 = cum[cum.length - 1]; if (leg.p.length) segs.push({ kind: "home", index: tp.stops.length, t0: out, t1: time, d0, d1: walk(legPath(graph, leg.p)) }); }
+    return { path, cum, segs, stops: tp.stops, time, people: tp.people, home: leg ? time : Infinity };
   });
 }
 

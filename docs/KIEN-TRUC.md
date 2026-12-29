@@ -39,7 +39,8 @@ flowchart LR
 - Mỗi đội k có căn cứ, loại phương tiện, giới hạn thời gian `T_k` và nhiên liệu `B_k`.
 - Mỗi điểm được phục vụ nhiều nhất một lần; được phép bỏ lại điểm.
 - Tối thiểu vector `(tổng phút của các đội, rủi ro tích lũy, số điểm bỏ lại)`. Phút gồm cả thời gian cứu hộ tại điểm.
-- Đội kết thúc tại điểm cuối cùng, không tính đường về căn cứ.
+- Đội kết thúc tại điểm cuối cùng, không tính đường về căn cứ. Chưa giới hạn số người mỗi xe chở được.
+- Riêng web chiếu thêm chặng về: trường `home` ở mốc cuối của artifact là đường nhanh nhất từ điểm cuối tới căn cứ gần nhất. Chặng này không nằm trong mục tiêu, quỹ thời gian hay số liệu thực nghiệm.
 - Rủi ro trên một cạnh bằng mức rủi ro (0 đến 1) nhân chiều dài theo km, cộng dồn dọc tuyến.
 
 ## Quyết định đang dùng, cần giảng viên xác nhận

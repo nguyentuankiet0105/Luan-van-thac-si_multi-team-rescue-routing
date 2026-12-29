@@ -90,6 +90,26 @@ def test_artifact_is_self_contained(tmp_path, graph, scenario, spec):
             assert total == pytest.approx(p["obj"][0], abs=.3)
 
 
+def test_teams_bring_people_home(graph, scenario, spec):
+    """Chặng về nối từ điểm cuối tới một căn cứ, không qua đường bị chặn, và chỉ có ở mốc cuối."""
+    art = build_artifact("r", "Thử", SuiteConfig("t", spec, iterations=5), scenario, graph, ("mmas_warm",))
+    *before, last = art["epochs"]
+    assert all("home" not in e for e in before) and len(last["home"]) == len(art["teams"])
+    routes = last["algorithms"]["mmas_warm"]["plans"][0]["routes"]
+    for team, state, route, home in zip(art["teams"], last["teams"], routes, last["home"]):
+        if home is None:
+            continue
+        cur = art["sites"][route[-1]]["node"] if route else state["node"]
+        for c in home["p"]:
+            e = graph.edges[abs(c) - 1]
+            a, cur_next = (e.u, e.v) if c > 0 else (e.v, e.u)
+            assert a == cur
+            cur = cur_next
+            info = last["edges"].get(abs(c) - 1)
+            assert not info or info["s"][team["vehicle"]] != "BLOCKED"
+        assert cur in {t["node"] for t in art["teams"]}
+
+
 def test_teams_continue_from_where_they_are(graph, scenario, spec):
     """Sau sự cố không đội nào nhảy về căn cứ, không điểm nào được cứu hai lần, tài nguyên không tăng lại."""
     steps = list(run_rolling(SuiteConfig("t", spec, iterations=5), scenario, graph, ("mmas_warm", "mmas_plain")))

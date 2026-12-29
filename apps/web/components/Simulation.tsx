@@ -236,8 +236,8 @@ function DrivePanel({ run, epoch, places, tracks, t, left, most, team, onTeam }:
               <button aria-pressed={team === k} onClick={() => onTeam(k)}>
                 <VehicleBadge vehicle={run.teams[k].vehicle} k={k} />
                 <span className="who"><b>{run.vehicles[run.teams[k].vehicle]}</b>
-                  <span>{finished ? (got ? `Xong việc, đã cứu ${people(now[k])} người` : "Không được giao điểm nào, đứng chờ")
-                    : at == null ? "Đang tìm chỗ dừng" : seg!.kind === "go" ? `Đang tới ${places[at]}` : `Đang cứu ${run.sites[at].people} người ở ${places[at]}`}</span>
+                  <span>{finished ? (got ? `${tr.home < Infinity ? "Đã về căn cứ cùng" : "Xong việc, đã cứu"} ${people(now[k])} người` : "Không được giao điểm nào, đứng chờ")
+                    : seg!.kind === "home" ? `Đang đưa ${people(now[k])} người về căn cứ` : at == null ? "Đang tìm chỗ dừng" : seg!.kind === "go" ? `Đang tới ${places[at]}` : `Đang cứu ${run.sites[at].people} người ở ${places[at]}`}</span>
                   <span className="bar"><i style={{ width: `${n ? (got / n) * 100 : 0}%`, background: TEAM_COLORS[k] }} /></span></span>
                 <span className="count">{got}/{n} điểm</span>
               </button>

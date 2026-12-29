@@ -28,6 +28,7 @@ export interface Epoch {
   edges: Record<string, EdgeInfo>; legs: Record<string, Leg>; algorithms: Record<string, AlgoResult>;
   done: Record<string, number>; // điểm đã xong hoặc đang cứu dở lúc sự cố xảy ra -> đội
   teams: TeamStart[];
+  home?: ({ p: number[]; t: number } | null)[]; // chặng về căn cứ của phương án đầu, chỉ có ở mốc cuối
 }
 export interface Team { id: string; vehicle: string; node: number; time_budget: number; fuel_budget: number }
 export interface Site { id: string; node: number; people: number; service: number; source: string }

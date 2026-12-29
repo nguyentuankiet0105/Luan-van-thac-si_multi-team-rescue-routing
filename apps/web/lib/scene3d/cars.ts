@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { person } from "./actors";
+import { rng } from "./textures";
 
 /** Mô hình phương tiện cứu hộ dựng từ khối cơ bản. Mũi xe hướng +X, gốc nằm trên mặt đường. */
 export function rescueVehicle(kind: string): THREE.Group {
@@ -31,6 +33,9 @@ export function rescueVehicle(kind: string): THREE.Group {
     box(3, 0.08, 1.35, mat("#3a3f43"), -0.5, 0.54); box(0.42, 0.75, 0.42, black, -2.35, 0.75); box(0.14, 0.14, 0.14, beacon, 1.5, 0.85);
     for (const [x, z] of [[-1.5, 0.35], [0.2, -0.3]]) { box(0.36, 0.6, 0.44, red, x, 0.9, z); add(new THREE.SphereGeometry(0.17, 14, 10), white, x, 1.4, z); }
   }
+  // Người vừa được đón, chỉ hiện khi trên xe có người. Thùng xe hạng nặng kín nên không thấy.
+  const seats = kind === "pickup" ? [[-1.1, 1.1, 0.45], [-1.1, 1.1, -0.45], [-2, 1.1, 0.45], [-2, 1.1, -0.45]] : kind === "boat" ? [[-0.7, 0.5, -0.4], [-0.6, 0.5, 0.4], [0.6, 0.5, 0.35], [1.1, 0.5, -0.2]] : kind === "motorbike" ? [[-0.62, 0.62, 0]] : [], R = rng(9);
+  g.userData.riders = seats.map(([x, y, z]) => { const o = new THREE.Mesh(person(R, false), new THREE.MeshLambertMaterial({ vertexColors: true })); o.position.set(x, y - 0.55, z); o.visible = false; g.add(o); return o; });
   g.userData.beacon = beacon;
   return g;
 }

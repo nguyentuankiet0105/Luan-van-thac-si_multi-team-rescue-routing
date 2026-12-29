@@ -35,7 +35,7 @@ Hoặc dùng Docker: `docker compose up --build`.
 | Màn hình | Nội dung |
 |---|---|
 | Mô phỏng | Trọn một chiến dịch: sự cố làm đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe đi tiếp từ chỗ đang đứng cho tới sự cố kế tiếp. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
-| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; bấm vào một điểm có người, sự cố, đoạn đường hoặc bản đồ nhỏ để camera bay lại gần và xem cảnh báo của nơi đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
+| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; bấm vào một điểm có người, sự cố, đoạn đường hoặc bản đồ nhỏ để camera bay lại gần và xem cảnh báo của nơi đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ từ trạm chỉ huy, đón người rồi đưa về trạm, qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
 | Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
 

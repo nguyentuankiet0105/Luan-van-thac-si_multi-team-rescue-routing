@@ -5,7 +5,7 @@ import type { EdgeInfo, EdgeState, Epoch, Graph, Run } from "../types";
 import { KINDS, type Kind, type Spot } from "./disasters";
 
 /** Nơi người xem bấm vào: điểm có người, sự cố, đoạn đường, hoặc một địa danh. */
-export type Target = { kind: "site"; i: number } | { kind: "spot"; s: Spot } | { kind: "road"; id: number } | { kind: "place"; name: string };
+export type Target = { kind: "site"; i: number } | { kind: "spot"; s: Spot } | { kind: "road"; id: number } | { kind: "base"; i: number; name: string; node: number } | { kind: "place"; name: string };
 export interface Access { vehicles: string[]; state: EdgeState; why: string }
 export interface Report {
   title: string; place: string; tone: string; level: "danger" | "warn" | "ok"; verdict: string;
@@ -62,6 +62,7 @@ export function report(run: Run, graph: Graph, epoch: Epoch, t: Target, a: Aroun
     // Chỉ cần một lối vào được là đội tới được, nên lấy lối dễ nhất của từng loại xe.
     roads = group(run, (v) => by.map((id) => pass(epoch.edges[id], v)).reduce((x, y) => (RANK.indexOf(y.state) < RANK.indexOf(x.state) ? y : x)));
     if (a.roof) alerts.push("Người kẹt đang ở trên mái nhà.");
+  } else if (t.kind === "base") { title = t.name; tone = "#5fe3ff"; place = street(graph, graph.edges.findIndex((e) => e.name && (e.u === t.node || e.v === t.node)));
   } else { title = t.name; place = "Địa danh trong khu vực"; }
 
   if (a.waiting && t.kind !== "site") alerts.push(`${a.waiting} người đang chờ cứu trong vòng 100 m.`);

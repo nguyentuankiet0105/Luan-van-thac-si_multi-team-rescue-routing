@@ -53,7 +53,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
           <div className="cover"><div className="card">
             <p className="eyebrow">Đường Hàm Nghi, Đà Nẵng</p>
             <h1>Nhiệm vụ cứu hộ</h1>
-            <p>Khu phố vừa ngập nặng, có cây đổ, nhà sập, cháy và rò điện. Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường.</p>
+            <p>Khu phố vừa ngập nặng, có cây đổ, nhà sập, cháy và rò điện. Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường đón người và đưa về trạm.</p>
             <div className="row"><button className="go" onClick={act((e) => e.begin(false))}>Tự lái UAV</button><button className="go ghost" onClick={act((e) => e.begin(true))}>Để UAV tự bay</button></div>
             <p className="keys"><span><kbd>W</kbd><kbd>S</kbd> tiến, lùi</span><span><kbd>A</kbd><kbd>D</kbd> xoay</span><span><kbd>E</kbd><kbd>Q</kbd> lên, xuống</span><span><kbd>Shift</kbd> tăng tốc</span></p>
           </div></div>)}
@@ -74,9 +74,9 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             </>}
             {phase === "drive" && <>
               <div className="meter good"><i style={{ width: `${(hud.saved / total) * 100}%` }} /></div>
-              <div className="stats"><span><b>{hud.saved}/{total}</b> người đã được cứu</span><span>phút <b>{num(hud.minute, 0)}</b></span></div>
+              <div className="stats"><span><b>{hud.saved}/{total}</b> người đã đón</span><span><b>{hud.home}</b> đã về trạm</span><span>phút <b>{num(hud.minute, 0)}</b></span></div>
             </>}
-            <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}<li><i className="wet" />Nước ngập</li></ul>
+            <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}<li><i className="wet" />Nước ngập</li><li><i className="home" />Trạm</li></ul>
           </section>)}
 
         {hud?.focus && <Brief f={hud.focus} onClose={act((e) => e.leave())} onTeam={(k) => engine.current?.setCam(`team:${k}`)} />}
@@ -101,8 +101,8 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
         {phase === "end" && hud && !hud.focus && (
           <div className="cover low"><div className="card">
             <p className="eyebrow">Hoàn thành nhiệm vụ</p>
-            <h1>{hud.saved}/{total} người đã được cứu</h1>
-            <p>Sau {num(hud.minute, 0)} phút mô phỏng và {run.epochs.length - 1} lần nước lên. {hud.saved < total ? "Số còn lại nằm sau các đoạn đường bị chặn, hoặc đội không còn đủ thời gian và nhiên liệu." : "Không ai bị bỏ lại."}</p>
+            <h1>{hud.home === hud.saved ? `${hud.saved}/${total} người đã về trạm an toàn` : `${hud.saved}/${total} người đã được đón`}</h1>
+            <p>Sau {num(hud.minute, 0)} phút mô phỏng và {run.epochs.length - 1} lần nước lên. {hud.saved < total ? "Số còn lại nằm sau các đoạn đường bị chặn, hoặc đội không còn đủ thời gian và nhiên liệu." : "Không ai bị bỏ lại."}{hud.home < hud.saved && ` ${hud.saved - hud.home} người còn ở cùng đội vì mọi lối về trạm đều bị chặn.`}</p>
             <ul className="score">{hud.teams.map((t, k) => <li key={k}><i style={{ background: TEAM_TONES[k] }} />{run.vehicles[run.teams[k].vehicle]}<b>{t.people} người</b></li>)}</ul>
             {hud.byHand && <p>Bạn tự lái quét xong khu phố trong <b>{clock(hud.time)}</b>. {best && best < hud.time ? `Kỷ lục trên máy này là ${clock(best)}.` : "Đây là kỷ lục mới trên máy này."}</p>}
             <div className="row"><button className="go" onClick={again}>Chơi lại</button></div>
@@ -133,6 +133,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
           <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
           <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung nhận diện trên camera UAV.</li>
           <li>Mô phỏng: người gặp nạn, mực nước, cây đổ, nhà sập, đám cháy và rò điện do bộ sinh kịch bản tạo ra. Mặt đất coi như phẳng.</li>
+          <li>Minh họa thêm: chặng đưa người về trạm sau điểm cuối. Bài toán tối ưu kết thúc ở điểm cuối cùng, chưa tính chặng về và chưa giới hạn số người mỗi xe chở được.</li>
           <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
         </ul>
       </details>
@@ -157,8 +158,9 @@ function Brief({ f, onClose, onTeam }: { f: Report; onClose: () => void; onTeam:
 
 function status(t: TeamHud, places: string[]) {
   if (t.doing === "wait") return "Chưa được giao điểm nào";
-  if (t.doing === "done") return `Xong việc, đã cứu ${t.people} người`;
-  return t.site == null ? "Đang tìm chỗ dừng" : `${t.doing === "go" ? "Đang tới" : "Đang cứu người ở"} ${places[t.site].replace(/^Đường /, "")}`;
+  if (t.doing === "done") return t.back ? `Đã đưa ${t.people} người về trạm` : `Xong việc, đã đón ${t.people} người`;
+  if (t.doing === "home") return `Đang đưa ${t.people} người về trạm`;
+  return t.site == null ? "Đang tìm chỗ dừng" : `${t.doing === "go" ? "Đang tới" : "Đang đón người ở"} ${places[t.site].replace(/^Đường /, "")}`;
 }
 
 /** Cần lái cho màn hình cảm ứng. */
