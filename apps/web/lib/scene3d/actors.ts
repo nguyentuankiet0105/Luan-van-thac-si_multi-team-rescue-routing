@@ -61,8 +61,9 @@ export class Flood {
     this.now = new Float32Array(this.nx * this.nz).fill(-0.5); this.want = this.now.slice();
     this.pond = Array.from(this.now, (_, k) => { const x = field.x0 + (k % this.nx) * cell, z = field.z0 + Math.floor(k / this.nx) * cell; return [[0, 0], [cell, 0], [-cell, 0], [0, cell], [0, -cell]].some(([a, b]) => field.wet(x + a, z + b)); }); // hồ giữ mặt nước riêng khi chưa ngập
     const g = new THREE.PlaneGeometry(field.w, field.d, this.nx - 1, this.nz - 1).rotateX(-Math.PI / 2).translate(field.x0 + field.w / 2, 0, field.z0 + field.d / 2);
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
     const uv = g.attributes.uv, normal = ripples(); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 34, uv.getY(i) * 32);
-    this.mesh = new THREE.Mesh(g, field.wrap(new THREE.MeshStandardMaterial({ color: "#7d6844", roughness: 0.1, metalness: 0.15, normalMap: normal, normalScale: new THREE.Vector2(0.28, 0.28), transparent: true, opacity: 0.9 }), { rise: false, hide: true }));
+    this.mesh = new THREE.Mesh(g, field.wrap(new THREE.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, emissive: "#0a4f9e", emissiveIntensity: 0.35, roughness: 0.22, metalness: 0, envMapIntensity: 0.5, normalMap: normal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.93 }), { rise: false, hide: true }));
     this.mesh.receiveShadow = true;
     graph.edges.forEach((ed, e) => { const line = new Polyline(ed.geom.map(([a, b]) => { const [x, z] = xz(a, b); return new THREE.Vector3(x, 0, z); })), p = new THREE.Vector3(), n = Math.max(1, Math.round(line.length / 24)); for (let k = 0; k <= n; k++) { line.pose((line.length * k) / n, 0, p); this.pts.push({ x: p.x, z: p.z, e }); } });
     this.apply();
@@ -88,14 +89,19 @@ export class Flood {
     if (gap < 0.01) this.busy = false;
     this.apply();
   }
-  private apply() { const a = this.mesh.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < this.now.length; i++) a.setY(i, this.now[i]); a.needsUpdate = true; }
+  /** Xanh lam để không lẫn với mặt đường và hồ; càng sâu càng đậm. */
+  private apply() {
+    const a = this.mesh.geometry.attributes.position as THREE.BufferAttribute, c = this.mesh.geometry.attributes.color as THREE.BufferAttribute;
+    for (let i = 0; i < this.now.length; i++) { a.setY(i, this.now[i]); const k = THREE.MathUtils.clamp(this.now[i] / 1.1, 0, 1); c.setXYZ(i, 0.02, 0.24 - 0.17 * k, 0.72 - 0.34 * k); }
+    a.needsUpdate = c.needsUpdate = true;
+  }
   at(x: number, z: number) {
     const fx = THREE.MathUtils.clamp((x - this.field.x0) / this.cell, 0, this.nx - 1.001), fz = THREE.MathUtils.clamp((z - this.field.z0) / this.cell, 0, this.nz - 1.001), i = Math.floor(fx), j = Math.floor(fz), a = fx - i, b = fz - j, v = (p: number, q: number) => this.now[q * this.nx + p];
     return Math.max(0, (v(i, j) * (1 - a) + v(i + 1, j) * a) * (1 - b) + (v(i, j + 1) * (1 - a) + v(i + 1, j + 1) * a) * b);
   }
 }
 
-/** Đống đổ nát và vật cản (cây ngã, xe hỏng) trên các đoạn đường có nguy cơ. */
+/** Đất đá và vật cản lặt vặt trên các đoạn đường có nguy cơ. */
 export function rubble(epoch: Epoch, lines: Polyline[], field: ScanField): THREE.Group {
   const group = new THREE.Group(), R = rng(99), p = new THREE.Vector3(), rocks: { x: number; z: number; s: number }[] = [], logs: { x: number; z: number; a: number; s: number }[] = [];
   for (const [id, info] of Object.entries(epoch.edges)) {

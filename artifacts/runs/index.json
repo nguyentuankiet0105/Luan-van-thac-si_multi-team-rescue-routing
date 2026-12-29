@@ -1,10 +1,10 @@
 [
  {
   "id": "ham-nghi",
-  "title": "Khu Hàm Nghi, ngập mức vừa",
-  "note": "Cùng dữ liệu với Nhiệm vụ 3D",
+  "title": "Khu Hàm Nghi, ngập và nhiều sự cố",
+  "note": "Cùng dữ liệu với Nhiệm vụ 3D. Có thêm cây đổ, sập công trình, cháy và rò điện",
   "graph": "danang-hamnghi",
-  "scenario_seed": 18,
+  "scenario_seed": 11,
   "algo_seed": 1,
   "iterations": 60,
   "intensity": "medium",
@@ -17,9 +17,9 @@
   "epochs": 3,
   "uav": false,
   "hv": [
-   0.65132,
-   0.39969,
-   0.20576
+   0.64904,
+   0.41573,
+   0.20405
   ],
   "pareto_size": 4
  },

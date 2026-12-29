@@ -1,7 +1,7 @@
 "use client";
 import type { Marker, Polyline } from "leaflet";
 import { useEffect, useMemo, type RefObject } from "react";
-import { TEAM_COLORS, hazardText } from "@/lib/data";
+import { HAZARD, TEAM_COLORS, hazardText } from "@/lib/data";
 import { type Pt, type Track, poseAt, roadStatus, routePaths } from "@/lib/sim";
 import type { Epoch, Graph, Run } from "@/lib/types";
 import { homeSvg, vehicleSvg } from "@/lib/vehicles";
@@ -50,6 +50,11 @@ export default function SimMap(p: Props) {
       L.polyline(edge.geom, { renderer: canvas, ...ROAD[s] })
         .bindTooltip(`${edge.name || "Đường không tên"}: ${hazardText(info.h).toLowerCase() || "không phù hợp với xe"}`, { sticky: true })
         .on("click", () => onEdge(+id)).addTo(roads);
+    }
+    // Sự cố đô thị: một dấu ở giữa đoạn đường.
+    for (const [id, info] of Object.entries(epoch.edges)) for (const k of ["tree", "collapse", "fire", "electric"]) if ((info.h[k] ?? 0) >= 0.5) {
+      const g = graph.edges[+id].geom;
+      L.marker(g[g.length >> 1], { icon: L.divIcon({ className: `hazard h-${k}`, html: HAZARD[k], iconSize: undefined }), keyboard: false }).on("click", () => onEdge(+id)).addTo(roads);
     }
     if (fresh.length) L.polyline(fresh, { renderer: svg, color: "#d13438", weight: 10, className: "pulse", interactive: false }).addTo(roads);
   }, [ctx, graph, run, epoch, phase, team, onEdge]);

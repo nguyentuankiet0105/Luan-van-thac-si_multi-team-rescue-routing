@@ -79,6 +79,7 @@ Trên 547 cặp (căn cứ, điểm nạn nhân) mà xe hạng nặng, bán tả
 
 ## Điều chưa làm
 
+- Bộ thực nghiệm không gồm cây đổ, sập công trình, cháy và rò điện; các sự cố này chỉ có trong tình huống minh họa `ham-nghi`.
 - Mỗi kịch bản mới chạy với một seed thuật toán.
 - Thời gian (ms) của bộ `main` và một số bộ được đo khi máy còn chạy việc khác, nên chỉ so sánh tương đối trong cùng một bảng.
 - Các tham số ρ, số kiến, ngưỡng bão hòa của γ chưa được quét.

@@ -2,6 +2,12 @@ import * as THREE from "three";
 import type { Rings, SceneData } from "./types";
 
 const CELL = 5, PIX = 2; // mét trên một ô bản đồ quét và một điểm bản đồ độ cao
+/** Vật liệu nhám thì không cần tính phản xạ môi trường; bản Lambert nhẹ hơn nhiều cho máy dùng card tích hợp. */
+function lighter(m: THREE.Material): THREE.Material {
+  if (!(m instanceof THREE.MeshStandardMaterial) || m.roughness < 0.8 || m.metalness > 0) return m;
+  const { color, map, vertexColors, side, emissive, emissiveMap, emissiveIntensity, alphaTest, flatShading, polygonOffset, polygonOffsetFactor, polygonOffsetUnits, transparent, opacity } = m;
+  return new THREE.MeshLambertMaterial({ color, map, vertexColors, side, emissive, emissiveMap, emissiveIntensity, alphaTest, flatShading, polygonOffset, polygonOffsetFactor, polygonOffsetUnits, transparent, opacity });
+}
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 const HEAD = /* glsl */ `
@@ -118,7 +124,8 @@ export class ScanField {
   }
 
   /** Gắn bản đồ quét vào một vật liệu. rise: nhà, cây mọc lên từ mặt đất. shade: nhận bóng tiếp xúc. hide: chưa quét thì ẩn hẳn. */
-  wrap<T extends THREE.Material>(m: T, { rise = true, shade = false, hide = false } = {}): T {
+  wrap<T extends THREE.Material>(from: T, { rise = true, shade = false, hide = false } = {}): T {
+    const m = lighter(from) as T; // cùng các thuộc tính mà cảnh dùng tới
     m.onBeforeCompile = (s: Shader) => {
       Object.assign(s.uniforms, this.uniforms);
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vAt; varying float vScan;${HEAD}`)
@@ -129,7 +136,7 @@ export class ScanField {
           #endif
           at4 = modelMatrix * at4;
           vScan = scanAt(at4.xz);
-          ${rise ? "at4.y *= mix(.015, 1., smoothstep(.12, .8, vScan));" : ""}
+          ${rise ? `at4.y *= mix(.015, 1., smoothstep(.12, .8, vScan));` : ""}
           vAt = at4.xyz;
           vec4 mvPosition = viewMatrix * at4;
           gl_Position = projectionMatrix * mvPosition;`)
@@ -166,7 +173,7 @@ export class ScanField {
 export class Lidar {
   readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private pos: THREE.BufferAttribute; private born: THREE.BufferAttribute; private next = 0;
-  constructor(private field: ScanField, private max = 40000) {
+  constructor(private field: ScanField, private max = 15000) {
     const g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(max * 3), 3); this.born = new THREE.BufferAttribute(new Float32Array(max).fill(-99), 1);
     this.pos.setUsage(THREE.DynamicDrawUsage); this.born.setUsage(THREE.DynamicDrawUsage);

@@ -26,6 +26,14 @@ def ev(h, v, width=6.0, slope=0.0):
     (Hazard(bridge_damage=.3), V.MOTORBIKE, COND),
     (Hazard(obstruction=.6), V.PICKUP, BLOCK),
     (Hazard(obstruction=.6), V.MOTORBIKE, COND),
+    (Hazard(tree=.6), V.PICKUP, BLOCK),
+    (Hazard(tree=.6), V.MOTORBIKE, COND),
+    (Hazard(collapse=.6), V.HEAVY, BLOCK),
+    (Hazard(fire=.3), V.PICKUP, COND),
+    (Hazard(fire=.8), V.BOAT, BLOCK),
+    (Hazard(electric=.8), V.PICKUP, COND),
+    (Hazard(electric=.8, flood_m=.4), V.HEAVY, BLOCK),  # ngập và có điện thì mọi xe phải tránh
+    (Hazard(electric=.8, flood_m=.4), V.BOAT, BLOCK),
 ])
 def test_capability_table(hazard, vehicle, state):
     assert ev(hazard, vehicle).state is state

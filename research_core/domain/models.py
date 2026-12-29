@@ -54,9 +54,13 @@ class Hazard:
     debris: float = 0.0
     obstruction: float = 0.0
     bridge_damage: float = 0.0
+    tree: float = 0.0  # cây đổ
+    collapse: float = 0.0  # công trình sập lấp đường
+    fire: float = 0.0  # cháy, dưới 0.5 là khói và nhiệt lan tới
+    electric: float = 0.0  # dây điện đứt, nguy hiểm nhất khi đường có nước
 
     def is_clear(self) -> bool:
-        return not (self.flood_m or self.debris or self.obstruction or self.bridge_damage)
+        return not any(vars(self).values())
 
     def as_dict(self) -> dict[str, float]:
         return {
@@ -64,6 +68,10 @@ class Hazard:
             "debris": round(self.debris, 2),
             "obstruction": round(self.obstruction, 2),
             "bridge_damage": round(self.bridge_damage, 2),
+            "tree": round(self.tree, 2),
+            "collapse": round(self.collapse, 2),
+            "fire": round(self.fire, 2),
+            "electric": round(self.electric, 2),
         }
 
 

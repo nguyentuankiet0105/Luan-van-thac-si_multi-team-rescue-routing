@@ -45,6 +45,7 @@ class ScenarioSpec:
     event_gap_min: float = 20.0
     time_budget_min: float = 150.0
     reopen: bool = False  # có đường thông trở lại ở nửa sau kịch bản hay không
+    incidents: int = 0  # số sự cố mỗi loại: cây đổ, sập công trình, cháy, rò điện (0 = không sinh)
 
 
 def _weighted(rng: random.Random, items: list[int], weights: list[float]) -> int:
@@ -59,6 +60,9 @@ def generate(graph: RoadGraph, spec: ScenarioSpec, scenario_seed: int) -> Scenar
     lons = [n[1] for n in graph.nodes]
     extent = haversine_m((min(lats), min(lons)), (max(lats), max(lons)))
     hazards, basins = _hazard_field(graph, cfg, spec, mids, extent, rng)
+
+    if spec.incidents:
+        _incidents(graph, spec, mids, hazards, random.Random(f"incidents-{scenario_seed}"))
 
     # Mỗi event chỉ ghi các cạnh có tình trạng khác mốc trước.
     events: list[Event] = []
@@ -133,6 +137,33 @@ def _hazard_field(graph, cfg, spec, mids, extent, rng):
                 now[e] = replace(now.get(e, NO_HAZARD), bridge_damage=round(sev, 2))
         steps.append(now)
     return steps, basins
+
+
+def _incidents(graph, spec, mids, steps, rng) -> None:
+    """Thêm sự cố đô thị vào các mốc. Dùng bộ sinh số riêng nên không đổi phần còn lại của kịch bản."""
+    main = {"primary", "secondary", "tertiary"}
+    long = [i for i, e in enumerate(graph.edges) if e.length_m >= 25 and not e.bridge]
+    wet = [i for i in long if steps[0].get(i, NO_HAZARD).flood_m >= 0.1]
+    pools = {"tree": [i for i in long if graph.edges[i].road_class in main],
+             "collapse": [i for i in long if graph.edges[i].road_class not in main],
+             "fire": [i for i in long if graph.edges[i].road_class not in main], "electric": wet}
+    used: list[int] = []
+    for kind, pool in pools.items():
+        for k in range(spec.incidents):
+            free = [i for i in pool or long if all(haversine_m(mids[i], mids[j]) > 110 for j in used)]
+            if not free:
+                continue
+            e = rng.choice(free)
+            used.append(e)
+            sev = round(rng.uniform(.6, 1.0), 2)
+            for step in range(k % len(steps), len(steps)):  # mốc đầu có đủ bốn loại, các mốc sau thêm dần
+                now = steps[step]
+                now[e] = replace(now.get(e, NO_HAZARD), **{kind: sev})
+                if kind == "fire":  # khói và nhiệt lan sang các đoạn sát bên
+                    for i, m in enumerate(mids):
+                        if i != e and haversine_m(m, mids[e]) < 45:
+                            h = now.get(i, NO_HAZARD)
+                            now[i] = replace(h, fire=max(h.fire, 0.3))
 
 
 def _teams(graph: RoadGraph, spec: ScenarioSpec, rng: random.Random) -> tuple[Team, ...]:

@@ -1,6 +1,6 @@
 # Luật suy diễn tiến cho trạng thái khả thông của (cạnh đường, phương tiện).
 #
-# Dữ kiện đầu vào : flood_m, debris, obstruction, bridge_damage, slope, width_m, bridge,
+# Dữ kiện đầu vào : flood_m, debris, obstruction, bridge_damage, tree, collapse, fire, electric, slope, width_m, bridge,
 #                   depth_ratio = flood_m / max_wade_m, floats, draft_m, và các ngưỡng năng lực của phương tiện.
 # when            : danh sách [dữ kiện, phép so, giá trị hoặc tên dữ kiện khác], nối bằng AND.
 # assert          : sinh dữ kiện trung gian cho luật khác dùng tiếp (suy diễn tiến).
@@ -85,3 +85,36 @@ rules:
     name: Nước xiết trên đoạn dốc
     when: [[water, "==", deep], [slope, ">", 0.05]]
     conclude: {state: CONDITIONAL, speed: 0.80, risk: 0.25}
+  # Sự cố đô thị. Bộ thực nghiệm của luận văn không sinh các sự cố này; chỉ tình huống có --incidents mới có.
+  - id: R19
+    name: Cây đổ chắn đường
+    when: [[tree, ">", obstruction_tolerance]]
+    conclude: {state: BLOCKED}
+  - id: R20
+    name: Lách qua cây đổ
+    when: [[tree, ">", 0.1], [tree, "<=", obstruction_tolerance]]
+    conclude: {state: CONDITIONAL, speed: 0.50, risk: 0.12}
+  - id: R21
+    name: Công trình sập lấp đường
+    when: [[collapse, ">", debris_tolerance]]
+    conclude: {state: BLOCKED}
+  - id: R22
+    name: Đống đổ nát lấn ra đường
+    when: [[collapse, ">", 0.1], [collapse, "<=", debris_tolerance]]
+    conclude: {state: CONDITIONAL, speed: 0.40, risk: 0.30}
+  - id: R23
+    name: Đám cháy chặn đường
+    when: [[fire, ">=", 0.5]]
+    conclude: {state: BLOCKED}
+  - id: R24
+    name: Khói và nhiệt từ đám cháy
+    when: [[fire, ">", 0.1], [fire, "<", 0.5]]
+    conclude: {state: CONDITIONAL, speed: 0.60, risk: 0.30}
+  - id: R25
+    name: Nước nhiễm điện, cấm qua
+    when: [[electric, ">", 0.0], [flood_m, ">", 0.0]]
+    conclude: {state: BLOCKED}
+  - id: R26
+    name: Tránh dây điện đứt trên đường khô
+    when: [[electric, ">", 0.0], [flood_m, "==", 0.0]]
+    conclude: {state: CONDITIONAL, speed: 0.60, risk: 0.25}

@@ -89,7 +89,7 @@ def cmd_plan(a) -> None:
     """Lập kế hoạch cho một kịch bản và xuất artifact cho web."""
     graph = get_graph(a.graph)
     spec = ScenarioSpec(a.graph, a.sites, tuple(a.vehicles), a.intensity, a.events, a.event_gap,
-                        a.time_budget, a.reopen)
+                        a.time_budget, a.reopen, a.incidents)
     sc = generate(graph, spec, a.seed)
     if a.uav:
         from research_core.uav.pipeline import merge_observations
@@ -173,6 +173,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--time-budget", type=float, default=70)
     p.add_argument("--iterations", type=int, default=60)
     p.add_argument("--reopen", action="store_true")
+    p.add_argument("--incidents", type=int, default=0,
+                   help="số sự cố mỗi loại: cây đổ, sập công trình, cháy, rò điện")
     p.add_argument("--uav", help="file observations.json do tầng UAV sinh ra")
     p.add_argument("--algorithms", nargs="+", choices=[x for x in PRESETS if x.startswith("mmas")],
                    default=["mmas_warm", "mmas_plain"])

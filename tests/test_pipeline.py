@@ -149,3 +149,21 @@ def test_uav_to_edges(tmp_path, graph, scenario):
 def test_uav_wrong_graph(graph, scenario):
     with pytest.raises(ValueError):
         merge_observations(scenario, graph, {"graph": "khac", "t_sim": 0, "obstruction": {}, "persons": {}})
+
+
+def test_incidents_keep_the_rest_of_the_scenario():
+    from dataclasses import replace as swap
+
+    from research_core.hazard.generator import ScenarioSpec, generate
+    from research_core.roadgraph.graph import load_graph
+
+    graph = load_graph("danang-hamnghi")
+    spec = ScenarioSpec("danang-hamnghi", 12, n_events=2)
+    plain, city = generate(graph, spec, 3), generate(graph, swap(spec, incidents=1), 3)
+    assert (plain.teams, plain.sites) == (city.teams, city.sites)
+
+    def seen(sc, kind):
+        return any(getattr(h, kind) for ev in sc.events for h in ev.changes.values())
+
+    for kind in ("tree", "collapse", "fire", "electric"):
+        assert seen(city, kind) and not seen(plain, kind)

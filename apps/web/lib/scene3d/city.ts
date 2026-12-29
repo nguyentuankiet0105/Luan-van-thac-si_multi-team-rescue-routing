@@ -219,18 +219,26 @@ function crown() {
   return g;
 }
 
-function greenery(data: SceneData, group: THREE.Group, wrap: <T extends THREE.Material>(m: T) => T, fine: Fine[]) {
-  const R = rng(77), T = data.trees.map(([x, y]) => ({ x: x / 10, z: -y / 10, h: 4.6 + R() * 3, r: 1.7 + R() * 1.3, a: R() * 6.28 }));
-  const leaf = wrap(new THREE.MeshStandardMaterial({ map: foliage(), roughness: 1, vertexColors: true })), blob = crown();
-  // Ba chùm lá gộp thành một hình; phần dưới tối hơn như có bóng.
-  const tree = mergeGeometries([[1, 0, 0, 0], [0.74, 0.62, 0.42, 1], [0.66, -0.66, 0.3, 2]].map(([k, side, up, turn]) => blob.clone().rotateY(turn).scale(k, k * 0.82, k).translate(side, up, 0)))!.toNonIndexed(), p = tree.attributes.position, uv = new Float32Array(p.count * 2), shade = new Float32Array(p.count * 3);
-  // Mỗi mặt lấy hoa văn lá theo hướng nó quay ra, để không bị kéo vệt.
-  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), face = new THREE.Vector3();
+/** Mỗi mặt lấy hoa văn lá theo hướng nó quay ra, để không bị kéo vệt. */
+function leafUV(g: THREE.BufferGeometry, uv: Float32Array) {
+  const p = g.attributes.position, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), face = new THREE.Vector3();
   for (let i = 0; i < p.count; i += 3) {
     A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1); C.fromBufferAttribute(p, i + 2); face.subVectors(B, A).cross(C.clone().sub(A));
     const [ax, ay, az] = [Math.abs(face.x), Math.abs(face.y), Math.abs(face.z)];
     [A, B, C].forEach((v, k) => { uv[2 * (i + k)] = (ax > ay && ax > az ? v.z : v.x) * 1.3; uv[2 * (i + k) + 1] = (ay >= ax && ay >= az ? v.z : v.y) * 1.3; });
   }
+}
+/** Một chùm lá rời, dùng cho cây đổ. */
+export function leafBall(turn: number) {
+  const g = crown().rotateY(turn).toNonIndexed(), uv = new Float32Array(g.attributes.position.count * 2); leafUV(g, uv); return g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+
+function greenery(data: SceneData, group: THREE.Group, wrap: <T extends THREE.Material>(m: T) => T, fine: Fine[]) {
+  const R = rng(77), T = data.trees.map(([x, y]) => ({ x: x / 10, z: -y / 10, h: 4.6 + R() * 3, r: 1.7 + R() * 1.3, a: R() * 6.28 }));
+  const leaf = wrap(new THREE.MeshStandardMaterial({ map: foliage(), roughness: 1, vertexColors: true })), blob = crown();
+  // Ba chùm lá gộp thành một hình; phần dưới tối hơn như có bóng.
+  const tree = mergeGeometries([[1, 0, 0, 0], [0.74, 0.62, 0.42, 1], [0.66, -0.66, 0.3, 2]].map(([k, side, up, turn]) => blob.clone().rotateY(turn).scale(k, k * 0.82, k).translate(side, up, 0)))!.toNonIndexed(), p = tree.attributes.position, uv = new Float32Array(p.count * 2), shade = new Float32Array(p.count * 3);
+  leafUV(tree, uv);
   for (let i = 0; i < p.count; i++) { shade.fill(THREE.MathUtils.clamp(0.72 + p.getY(i) * 0.42, 0.42, 1.15), 3 * i, 3 * i + 3); }
   tree.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); tree.setAttribute("color", new THREE.BufferAttribute(shade, 3));
   group.add(...near(tiled(new THREE.CylinderGeometry(0.12, 0.22, 1, 6).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ color: "#6d5a47", roughness: 1 })), T, (i, o) => { o.position.set(T[i].x, KERB, T[i].z); o.scale.y = T[i].h - 0.6; }, { shadow: false }), 700, fine),
@@ -285,7 +293,8 @@ function furniture(data: SceneData, field: ScanField, group: THREE.Group, wrap: 
   return (on: boolean) => { bulb.emissiveIntensity = on ? 3 : 0; pools.visible = halos.visible = on; };
 }
 
-export interface City { group: THREE.Group; setNight(on: boolean): void; cull(cam: THREE.Vector3): void }
+interface Part { m: THREE.Mesh; from: number; to: number; y?: Float32Array }
+export interface City { group: THREE.Group; /** Cho một tòa nhà sập xuống: k từ 0 (nguyên vẹn) tới 1 (đã sập). */ sink(id: number, k: number): void; setNight(on: boolean): void; cull(cam: THREE.Vector3): void }
 
 export async function buildCity(data: SceneData, field: ScanField, junctions: Junction[], progress: (f: number) => Promise<void>): Promise<City> {
   const group = new THREE.Group(), wrap: ScanField["wrap"] = (m, o) => field.wrap(m, o);
@@ -306,22 +315,33 @@ export async function buildCity(data: SceneData, field: ScanField, junctions: Ju
   // Nhà, chia thành từng mảng để khuất tầm nhìn thì khỏi vẽ
   const maker = buildingMaker(data, field), chunks = new Map<string, number[]>(), tanks: V3[] = [], fine: Fine[] = [];
   data.buildings.forEach((b, i) => { const k = `${Math.floor(b[5][0] / 10 / CHUNK)},${Math.floor(b[5][1] / 10 / CHUNK)}`; chunks.set(k, [...(chunks.get(k) ?? []), i]); });
-  let done = 0;
+  let done = 0; const parts = new Map<number, Part[]>(), tankOf = new Map<number, [number, number]>();
   for (const [key, ids] of chunks) {
     const b = Object.fromEntries(LAYERS.map((k) => [k, new Builder()])) as Record<Layer, Builder>, [cx, cy] = key.split(",").map((v) => (Number(v) + 0.5) * CHUNK);
-    for (const id of ids) maker.make(id, b, tanks);
-    for (const k of LAYERS) if (b[k].i.length) { const m = b[k].mesh(maker.mats[k], !["rail", "sign"].includes(k)); group.add(m); if (k === "detail" || k === "rail") fine.push({ m, x: cx, z: -cy, far: 480 }); }
+    const spans: { id: number; k: Layer; from: number; to: number }[] = [];
+    for (const id of ids) { const was = LAYERS.map((k) => b[k].p.length / 3), t = tanks.length; maker.make(id, b, tanks); LAYERS.forEach((k, i) => { const to = b[k].p.length / 3; if (to > was[i]) spans.push({ id, k, from: was[i], to }); }); if (tanks.length > t) tankOf.set(id, [t, tanks.length]); }
+    for (const k of LAYERS) if (b[k].i.length) { const m = b[k].mesh(maker.mats[k], !["rail", "sign"].includes(k)); group.add(m); for (const q of spans) if (q.k === k) parts.set(q.id, [...(parts.get(q.id) ?? []), { m, from: q.from, to: q.to }]); if (k === "detail" || k === "rail") fine.push({ m, x: cx, z: -cy, far: 480 }); }
     await progress(++done / (chunks.size + 1));
   }
   group.add(instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ roughness: 0.95 })), data.ring.length, (i, o) => { const [x, y, w, d, a, h] = data.ring[i]; o.position.set(x, 0, -y); o.rotation.y = (a * Math.PI) / 180; o.scale.set(w, h, d); }, false));
   const far = group.children[group.children.length - 1] as THREE.InstancedMesh, tone = new THREE.Color(), R = rng(5);
   data.ring.forEach((_, i) => far.setColorAt(i, tone.set(PAINT[Math.floor(R() * PAINT.length)]).lerp(new THREE.Color("#b5b0a6"), 0.5)));
-  group.add(instanced(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 10).rotateZ(Math.PI / 2).translate(0, 1.05, 0), wrap(new THREE.MeshStandardMaterial({ color: "#dfe4e8", metalness: 0.75, roughness: 0.3 })), tanks.length, (i, o) => { o.position.set(...tanks[i]); o.rotation.y = i; }));
+  const water = instanced(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 10).rotateZ(Math.PI / 2).translate(0, 1.05, 0), wrap(new THREE.MeshStandardMaterial({ color: "#dfe4e8", metalness: 0.75, roughness: 0.3 })), tanks.length, (i, o) => { o.position.set(...tanks[i]); o.rotation.y = i; }); group.add(water);
 
   greenery(data, group, wrap, fine);
   const lamps = furniture(data, field, group, wrap, junctions, fine);
   field.dress(group);
   const setNight = (on: boolean) => { maker.setNight(on); lamps(on); };
   setNight(false);
-  return { group, setNight, cull: (cam) => fine.forEach((f) => { f.m.visible = Math.hypot(f.x - cam.x, f.z - cam.z, cam.y) < f.far; }) };
+  const M = new THREE.Matrix4();
+  const sink = (id: number, k: number) => {
+    for (const q of parts.get(id) ?? []) {
+      const a = q.m.geometry.attributes.position as THREE.BufferAttribute; q.y ??= Float32Array.from({ length: q.to - q.from }, (_, i) => a.getY(q.from + i));
+      // Mảng tường còn lại cao thấp khác nhau, giống nhà đổ dở
+      for (let i = q.from; i < q.to; i++) { const y = q.y[i - q.from], left = 0.1 + 0.14 * (1 + Math.sin(a.getX(i) * 0.9 + a.getZ(i) * 1.7)); a.setY(i, y * (1 - (1 - left) * k)); }
+      a.needsUpdate = true;
+    }
+    const t = tankOf.get(id); if (t) { for (let i = t[0]; i < t[1]; i++) water.setMatrixAt(i, k > 0 ? M.makeScale(0, 0, 0) : M.makeRotationY(i).setPosition(...tanks[i])); water.instanceMatrix.needsUpdate = true; }
+  };
+  return { group, sink, setNight, cull: (cam) => fine.forEach((f) => { f.m.visible = Math.hypot(f.x - cam.x, f.z - cam.z, cam.y) < f.far; }) };
 }

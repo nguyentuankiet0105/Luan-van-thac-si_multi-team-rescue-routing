@@ -16,9 +16,9 @@ export class Sound {
     const t = this.ctx.currentTime; this.motor!.gain.gain.setTargetAtTime(level * 0.05, t, 0.15);
     this.motor!.tones.forEach((o, i) => o.frequency.setTargetAtTime([92, 95.5, 184][i] * (1 + pace / 260), t, 0.2));
   }
-  play(kind: "find" | "good" | "bad" | "end") {
+  play(kind: "warn" | "find" | "good" | "bad" | "end") {
     const c = this.ctx; if (!c) return;
-    const notes = { find: [[880, 0], [1320, 0.09]], good: [[523, 0], [659, 0.1], [784, 0.2]], bad: [[620, 0], [440, 0.22], [620, 0.44], [440, 0.66]], end: [[523, 0], [659, 0.15], [784, 0.3], [1047, 0.48]] }[kind];
+    const notes = { warn: [[494, 0], [370, 0.12]], find: [[880, 0], [1320, 0.09]], good: [[523, 0], [659, 0.1], [784, 0.2]], bad: [[620, 0], [440, 0.22], [620, 0.44], [440, 0.66]], end: [[523, 0], [659, 0.15], [784, 0.3], [1047, 0.48]] }[kind];
     for (const [f, at] of notes) {
       const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at, len = kind === "bad" ? 0.2 : 0.32; o.type = kind === "bad" ? "square" : "sine"; o.frequency.value = f;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(kind === "bad" ? 0.06 : 0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0008, t + len); o.connect(g).connect(this.out!); o.start(t); o.stop(t + len + 0.02);

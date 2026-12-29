@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { num, placeNames } from "@/lib/data";
+import { KINDS, type Kind } from "@/lib/scene3d/disasters";
 import { MissionEngine, TEAM_TONES } from "@/lib/scene3d/engine";
 import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
 import type { Graph, Run } from "@/lib/types";
@@ -50,7 +51,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
           <div className="cover"><div className="card">
             <p className="eyebrow">Đường Hàm Nghi, Đà Nẵng</p>
             <h1>Nhiệm vụ cứu hộ</h1>
-            <p>Khu phố vừa ngập nặng và mất liên lạc. Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường.</p>
+            <p>Khu phố vừa ngập nặng, có cây đổ, nhà sập, cháy và rò điện. Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường.</p>
             <div className="row"><button className="go" onClick={act((e) => e.begin(false))}>Tự lái UAV</button><button className="go ghost" onClick={act((e) => e.begin(true))}>Để UAV tự bay</button></div>
             <p className="keys"><span><kbd>W</kbd><kbd>S</kbd> tiến, lùi</span><span><kbd>A</kbd><kbd>D</kbd> xoay</span><span><kbd>E</kbd><kbd>Q</kbd> lên, xuống</span><span><kbd>Shift</kbd> tăng tốc</span></p>
           </div></div>)}
@@ -60,7 +61,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             <ol>{STEPS.map(([k, name], i) => <li key={k} data-state={phase === "incident" ? "off" : i < step ? "done" : i === step ? "on" : "off"}>{name}</li>)}</ol>
             {phase === "scan" && <>
               <div className="meter"><i style={{ width: `${hud.scanned * 100}%` }} /></div>
-              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> đã quét</span><span><b>{hud.people}/{total}</b> người</span><span><b>{hud.roads}</b> đường hỏng</span><span><b>{clock(hud.time)}</b></span></div>
+              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> đã quét</span><span><b>{hud.people}/{total}</b> người</span><span><b>{clock(hud.time)}</b></span></div>
               {!hud.auto && <p className="wide">{hud.people < total ? "Bay tới vòng cam nhấp nháy trên bản đồ nhỏ: đó là tín hiệu kêu cứu gần nhất." : "Đã tìm đủ người. Quét thêm vùng tối tới khi đạt 70%."}</p>}
             </>}
             {phase === "incident" && <p><b>Nước lên thêm.</b> {hud.auto ? "UAV quét lại vùng vừa thay đổi." : "Lái UAV tới vòng cam nhấp nháy trên bản đồ nhỏ để quét lại."}</p>}
@@ -73,6 +74,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
               <div className="meter good"><i style={{ width: `${(hud.saved / total) * 100}%` }} /></div>
               <div className="stats"><span><b>{hud.saved}/{total}</b> người đã được cứu</span><span>phút <b>{num(hud.minute, 0)}</b></span></div>
             </>}
+            <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}<li><i className="wet" />Nước ngập</li></ul>
           </section>)}
 
         <canvas className="hud radar" ref={map} width={420} height={390} hidden={!hud || phase === "ready"} aria-label="Bản đồ nhỏ" />
@@ -125,7 +127,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
           <li>Thật, theo dữ liệu bản đồ mở: vị trí nhà, đường, hồ và tên {scene.meta.signs} cửa hàng dọc Hàm Nghi.</li>
           <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
           <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung nhận diện trên camera UAV.</li>
-          <li>Mô phỏng: người gặp nạn, mực nước và sự cố do bộ sinh kịch bản tạo ra. Mặt đất coi như phẳng.</li>
+          <li>Mô phỏng: người gặp nạn, mực nước, cây đổ, nhà sập, đám cháy và rò điện do bộ sinh kịch bản tạo ra. Mặt đất coi như phẳng.</li>
           <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
         </ul>
       </details>

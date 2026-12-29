@@ -52,7 +52,8 @@ class ExpertSystem:
         ts = self.threshold_scale
         facts: dict = {
             "flood_m": hazard.flood_m, "debris": hazard.debris, "obstruction": hazard.obstruction,
-            "bridge_damage": hazard.bridge_damage, "width_m": width_m, "slope": slope,
+            "bridge_damage": hazard.bridge_damage, "tree": hazard.tree, "collapse": hazard.collapse,
+            "fire": hazard.fire, "electric": hazard.electric, "width_m": width_m, "slope": slope,
             "depth_ratio": hazard.flood_m / (cap.max_wade_m * ts), "floats": cap.floats, "draft_m": cap.draft_m,
             "min_width_m": cap.min_width_m, "max_slope": cap.max_slope,
             "debris_tolerance": cap.debris_tolerance * ts,

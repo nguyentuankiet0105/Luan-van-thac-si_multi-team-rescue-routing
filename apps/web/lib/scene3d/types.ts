@@ -1,3 +1,5 @@
+import type { Kind } from "./disasters";
+
 type Ring = number[]; // x0, y0, x1, y1, … (dm)
 export type Rings = Ring[]; // vòng ngoài, rồi các lỗ
 type Pt = [number, number];
@@ -27,9 +29,9 @@ export interface TeamHud { got: number; total: number; people: number; doing: "g
 export interface Hud {
   phase: Phase; epoch: number; cam: Cam; auto: boolean;
   playing: boolean; time: number; byHand: boolean; // thời gian quét (giây), và có phải người chơi tự lái từ đầu tới cuối không
-  scanned: number; sites: number; people: number; roads: number; // những gì UAV đã thấy
+  scanned: number; sites: number; people: number; hazards: Record<Kind, number>; // những gì UAV đã thấy
   alt: number;
   iter: number; iters: number; kept: number;
   minute: number; saved: number; teams: TeamHud[];
 }
-export interface Toast { id: number; text: string; tone: "find" | "bad" | "good" }
+export interface Toast { id: number; text: string; tone: "find" | "bad" | "good" | "warn" }

@@ -44,6 +44,7 @@ export function useJson<T>(url: string | null): { data?: T; error?: string } {
 
 export const HAZARD: Record<string, string> = {
   flood_m: "Ngập", debris: "Đất đá", obstruction: "Vật cản", bridge_damage: "Hư hại cầu",
+  tree: "Cây đổ", collapse: "Sập công trình", fire: "Cháy", electric: "Rò điện",
 };
 export const STATE: Record<string, string> = {
   AVAILABLE: "Đi được", CONDITIONAL: "Đi được nhưng chậm hoặc rủi ro hơn", BLOCKED: "Bị chặn",

@@ -35,7 +35,7 @@ Hoặc dùng Docker: `docker compose up --build`.
 | Màn hình | Nội dung |
 |---|---|
 | Mô phỏng | Trọn một chiến dịch: sự cố làm đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe đi tiếp từ chỗ đang đứng cho tới sự cố kế tiếp. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
-| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ qua các đợt nước lên |
+| Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; xem đàn kiến tìm tuyến; đi theo từng đội cứu hộ qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
 | Ảnh UAV | Kết quả YOLO và đoạn đường có vật cản |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
 
@@ -48,7 +48,7 @@ python -m research_core.experiments.cli plan --graph danang-medium --seed 7 \
   --intensity high --vehicles heavy pickup motorbike boat --id tinh-huong-7 --title "Tình huống 7"
 ```
 
-Tải lại trang web để thấy lần chạy mới. Xem mọi tham số bằng `plan --help`. Với Docker, thư mục `artifacts` được gắn vào container nên cũng thấy ngay.
+Thêm `--incidents 3` để có cây đổ, sập công trình, cháy và rò điện (mỗi loại 3 chỗ). Tải lại trang web để thấy lần chạy mới. Xem mọi tham số bằng `plan --help`. Với Docker, thư mục `artifacts` được gắn vào container nên cũng thấy ngay.
 
 ## Chạy lại thực nghiệm
 

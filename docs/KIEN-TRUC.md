@@ -7,7 +7,7 @@ flowchart LR
     I["Ảnh UAV"] --> Y["YOLOv8n-OBB<br/>phương tiện"]
     Y --> H["Dữ kiện nguy cơ<br/>trên từng cạnh"]
     K["Kịch bản có seed<br/>ngập, sạt lở, vật cản, cầu"] --> H
-    H --> E["Hệ chuyên gia<br/>18 luật YAML"]
+    H --> E["Hệ chuyên gia<br/>26 luật YAML"]
     E --> R["G_road<br/>vector khả thông"]
     R --> O["Oracle<br/>Dijkstra / D* Lite"]
     O --> T["G_task<br/>ma trận chi phí"]
@@ -64,4 +64,5 @@ flowchart LR
 - **D\* Lite quy về LPA\*** vì một lần tìm kiếm phục vụ mọi đích, nên heuristic bằng 0.
 - **Đường coi là hai chiều**, không áp dụng quy định một chiều.
 - **Nhiệm vụ 3D chiếu lại một artifact, không chạy thuật toán.** Tình trạng đường, quá trình tìm và lịch từng đội lấy từ `ham-nghi.json`, giống hệt bản 2D. Việc quét của UAV là phần trình diễn: người chơi quét nhanh hay chậm không làm đổi phương án, và khung nhận diện trên camera UAV vẽ từ dữ liệu kịch bản, không phải YOLO. Vị trí nhà, đường, hồ là dữ liệu thật; chiều cao nhà gần như đều là ước lượng, dấu nhà rộng được chia thành từng căn, mặt tiền và cây là hình minh họa. Mặt nước nội suy từ mức ngập trên từng đoạn đường, không phải mô phỏng thủy lực.
+- **Sự cố đô thị (cây đổ, sập công trình, cháy, rò điện) chỉ có trong tình huống minh họa.** Bộ sinh kịch bản thêm chúng khi `--incidents` lớn hơn 0; mặc định là 0 nên kịch bản và số liệu của bộ thực nghiệm không đổi. Luật R19 đến R26 quyết định xe nào qua được: ví dụ đường vừa ngập vừa có dây điện đứt thì mọi xe phải tránh. Vị trí chọn ngẫu nhiên có seed, mức độ và hệ số là giả định, không phải dữ liệu thật. UAV không tự nhận diện các sự cố này, trang 3D chỉ hiện chúng khi vùng đó đã được quét.
 - **Độ cao ở nội thành bị nhiễu.** Terrain Tiles khoảng 30 m có thể lẫn chiều cao nhà, nên độ dốc và vùng trũng ở trung tâm Đà Nẵng chỉ dùng để sinh kịch bản giả lập, không phản ánh nguy cơ ngập thật của từng đường.
