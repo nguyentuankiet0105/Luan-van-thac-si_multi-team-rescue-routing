@@ -26,6 +26,7 @@ export interface TeamHud { got: number; total: number; people: number; doing: "g
 /** Ảnh chụp trạng thái nhiệm vụ, engine gửi cho giao diện vài lần mỗi giây. */
 export interface Hud {
   phase: Phase; epoch: number; cam: Cam; auto: boolean;
+  playing: boolean; time: number; byHand: boolean; // thời gian quét (giây), và có phải người chơi tự lái từ đầu tới cuối không
   scanned: number; sites: number; people: number; roads: number; // những gì UAV đã thấy
   alt: number;
   iter: number; iters: number; kept: number;

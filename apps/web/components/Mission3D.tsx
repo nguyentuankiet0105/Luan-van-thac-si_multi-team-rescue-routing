@@ -8,11 +8,14 @@ import { VehicleIcon } from "./ui";
 
 const STEPS = [["scan", "UAV quét khu phố"], ["search", "Đàn kiến tìm tuyến"], ["drive", "Các đội đi cứu"]] as const;
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const saved = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* trình duyệt chặn lưu trữ */ } };
+
 export default function Mission3D({ scene, run, graph }: { scene: SceneData; run: Run; graph: Graph }) {
   const stage = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), pip = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null);
   const engine = useRef<MissionEngine | null>(null), count = useRef(0);
   const [load, setLoad] = useState(0), [failed, setFailed] = useState(false), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
-  const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false);
+  const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [best, setBest] = useState<number | null>(null);
   const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + s.people, 0), [run]);
 
   useEffect(() => {
@@ -27,14 +30,18 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
   useEffect(() => engine.current?.setPlaying(playing), [playing, ready]);
   useEffect(() => { if (ready) engine.current?.setNight(night); }, [night, ready]);
 
+  useEffect(() => { engine.current?.setMuted(muted); save("mission-muted", muted ? "1" : "0"); }, [muted, ready]);
+  const mine = hud?.phase === "end" && hud.byHand ? hud.time : 0;
+  useEffect(() => { if (!mine) return; const old = Number(saved("mission-best")) || Infinity; if (mine < old) save("mission-best", String(mine)); setBest(old); }, [mine]);
   const phase = hud?.phase, act = (f: (e: MissionEngine) => void) => () => { if (engine.current) f(engine.current); };
   const again = act((e) => { setToasts([]); setPlaying(true); e.restart(); });
   const flying = phase === "scan" || phase === "incident", manual = !!hud && hud.cam === "uav" && !hud.auto && phase !== "ready" && phase !== "end";
+  const playable = !!hud && phase !== "ready" && phase !== "end";
   const step = phase === "scan" ? 0 : phase === "search" ? 1 : 2;
   const cam = (c: Cam, name: string) => <button aria-pressed={hud?.cam === c} onClick={act((e) => e.setCam(c))}>{name}</button>;
 
   return (
-    <div className="game" ref={stage}>
+    <div className="game" ref={stage} onClick={(e) => { if (e.detail && (e.target as HTMLElement).closest("button")) box.current?.querySelector("canvas")?.focus({ preventScroll: true }); /* để phím Space không bấm lại nút vừa bấm */ }}>
       <div className="world" ref={box}>
         {failed && <div className="cover"><div className="card"><h1>Không bật được đồ họa 3D</h1><p>Trình duyệt này không chạy được WebGL. Hãy thử Chrome hoặc Edge bản mới, hoặc bật tăng tốc phần cứng.</p></div></div>}
         {!failed && !hud && <div className="cover"><div className="card"><h1>Đang dựng khu Hàm Nghi</h1><p>{scene.meta.buildings.toLocaleString("vi-VN")} căn nhà, chờ vài giây.</p><div className="meter"><i style={{ width: `${load * 100}%` }} /></div></div></div>}
@@ -45,7 +52,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             <h1>Nhiệm vụ cứu hộ</h1>
             <p>Khu phố vừa ngập nặng và mất liên lạc. Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường.</p>
             <div className="row"><button className="go" onClick={act((e) => e.begin(false))}>Tự lái UAV</button><button className="go ghost" onClick={act((e) => e.begin(true))}>Để UAV tự bay</button></div>
-            <p className="keys"><kbd>W</kbd><kbd>S</kbd> tiến, lùi <kbd>A</kbd><kbd>D</kbd> xoay <kbd>E</kbd><kbd>Q</kbd> lên, xuống <kbd>Shift</kbd> tăng tốc</p>
+            <p className="keys"><span><kbd>W</kbd><kbd>S</kbd> tiến, lùi</span><span><kbd>A</kbd><kbd>D</kbd> xoay</span><span><kbd>E</kbd><kbd>Q</kbd> lên, xuống</span><span><kbd>Shift</kbd> tăng tốc</span></p>
           </div></div>)}
 
         {hud && phase !== "ready" && phase !== "end" && (
@@ -53,13 +60,14 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             <ol>{STEPS.map(([k, name], i) => <li key={k} data-state={phase === "incident" ? "off" : i < step ? "done" : i === step ? "on" : "off"}>{name}</li>)}</ol>
             {phase === "scan" && <>
               <div className="meter"><i style={{ width: `${hud.scanned * 100}%` }} /></div>
-              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> đã quét</span><span><b>{hud.people}/{total}</b> người</span><span><b>{hud.roads}</b> đường nguy hiểm</span></div>
+              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> đã quét</span><span><b>{hud.people}/{total}</b> người</span><span><b>{hud.roads}</b> đường hỏng</span><span><b>{clock(hud.time)}</b></span></div>
+              {!hud.auto && <p className="wide">{hud.people < total ? "Bay tới vòng cam nhấp nháy trên bản đồ nhỏ: đó là tín hiệu kêu cứu gần nhất." : "Đã tìm đủ người. Quét thêm vùng tối tới khi đạt 70%."}</p>}
             </>}
-            {phase === "incident" && <p><b>Nước lên thêm.</b> UAV quét lại vùng vừa thay đổi.</p>}
+            {phase === "incident" && <p><b>Nước lên thêm.</b> {hud.auto ? "UAV quét lại vùng vừa thay đổi." : "Lái UAV tới vòng cam nhấp nháy trên bản đồ nhỏ để quét lại."}</p>}
             {phase === "search" && <>
               <div className="meter"><i style={{ width: `${(hud.iter / hud.iters) * 100}%` }} /></div>
               <div className="stats"><span>Vòng <b>{hud.iter}/{hud.iters}</b></span><span>đang giữ <b>{hud.kept}</b> phương án tốt</span></div>
-              <p>Đốm vàng là các tuyến đàn kiến đang thử, dải màu là phương án tốt nhất lúc này.</p>
+              <p className="wide">Đốm vàng là các tuyến đàn kiến đang thử, dải màu là phương án tốt nhất lúc này.</p>
             </>}
             {phase === "drive" && <>
               <div className="meter good"><i style={{ width: `${(hud.saved / total) * 100}%` }} /></div>
@@ -76,11 +84,11 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
 
         <ul className="toasts" aria-live="polite">{toasts.map((t) => <li key={t.id} className={t.tone}>{t.text}</li>)}</ul>
 
-        {hud && (phase === "drive" || phase === "search" || phase === "incident") && (
+        {hud && (phase === "drive" || phase === "search") && (
           <ul className="hud squad">{hud.teams.map((t, k) => (
             <li key={k}><button aria-pressed={hud.cam === `team:${k}`} style={{ "--tone": TEAM_TONES[k] } as React.CSSProperties} onClick={act((e) => e.setCam(`team:${k}`))}>
               <span className="dot"><VehicleIcon vehicle={run.teams[k].vehicle} /></span>
-              <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, places) : phase === "search" ? "Chờ tuyến mới" : "Tạm dừng"}</small></span>
+              <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, places) : "Chờ tuyến mới"}</small></span>
               <em>{t.got}/{t.total}</em></button></li>))}</ul>)}
 
         {phase === "end" && hud && (
@@ -89,22 +97,25 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
             <h1>{hud.saved}/{total} người đã được cứu</h1>
             <p>Sau {num(hud.minute, 0)} phút mô phỏng và {run.epochs.length - 1} lần nước lên. {hud.saved < total ? "Số còn lại nằm sau các đoạn đường bị chặn, hoặc đội không còn đủ thời gian và nhiên liệu." : "Không ai bị bỏ lại."}</p>
             <ul className="score">{hud.teams.map((t, k) => <li key={k}><i style={{ background: TEAM_TONES[k] }} />{run.vehicles[run.teams[k].vehicle]}<b>{t.people} người</b></li>)}</ul>
+            {hud.byHand && <p>Bạn tự lái quét xong khu phố trong <b>{clock(hud.time)}</b>. {best && best < hud.time ? `Kỷ lục trên máy này là ${clock(best)}.` : "Đây là kỷ lục mới trên máy này."}</p>}
             <div className="row"><button className="go" onClick={again}>Chơi lại</button></div>
           </div></div>)}
 
-        {manual && <Pad on={(i) => engine.current?.setInput(i)} />}
+        {!playing && phase !== "ready" && phase !== "end" && <button className="paused" onClick={() => setPlaying(true)}>Đang tạm dừng. Bấm để chơi tiếp</button>}
+        {manual && flying && <Pad on={(i) => engine.current?.setInput(i)} />}
         <p className="credit3d">{scene.meta.attribution}</p>
       </div>
 
       <div className="deck">
-        <button className="play" onClick={() => setPlaying(!playing)} aria-label={playing ? "Tạm dừng" : "Chạy tiếp"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M8 5v14l11-7z"} /></svg></button>
-        <div className="seg" role="group" aria-label="Góc nhìn">{cam("uav", "UAV")}{cam("overview", "Toàn cảnh")}{cam("street", "Đường Hàm Nghi")}</div>
-        {hud && phase !== "ready" && phase !== "end" && <>
+        {playable && <button className="play" onClick={() => setPlaying(!playing)} aria-label={playing ? "Tạm dừng" : "Chạy tiếp"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M8 5v14l11-7z"} /></svg></button>}
+        {phase !== "ready" && <div className="seg" role="group" aria-label="Góc nhìn">{cam("uav", "UAV")}{cam("overview", "Toàn cảnh")}{cam("street", "Đường Hàm Nghi")}</div>}
+        {playable && hud && <>
           <div className="seg" role="group" aria-label="Cách lái UAV"><button aria-pressed={hud.auto} onClick={act((e) => e.setAuto(true))}>UAV tự bay</button><button aria-pressed={!hud.auto} onClick={act((e) => e.setAuto(false))}>Tự lái</button></div>
-          <div className="seg" role="group" aria-label="Tốc độ">{[1, 2, 4].map((k) => <button key={k} aria-pressed={speed === k} onClick={() => setSpeed(k)}>{k}×</button>)}</div>
-          <button className="btn" onClick={act((e) => e.skip())}>{phase === "scan" ? "Quét xong ngay" : "Bỏ qua bước này"}</button></>}
+          {!(phase === "scan" && !hud.auto) && <div className="seg" role="group" aria-label="Tốc độ">{[1, 2, 4].map((k) => <button key={k} aria-pressed={speed === k} onClick={() => setSpeed(k)}>{k}×</button>)}</div>}
+          <button className="btn" onClick={act((e) => { setPlaying(true); e.skip(); })}>{phase === "scan" ? "Quét xong ngay" : "Bỏ qua bước này"}</button></>}
         <span className="grow" />
         <div className="seg" role="group" aria-label="Thời điểm"><button aria-pressed={!night} onClick={() => setNight(false)}>Ngày</button><button aria-pressed={night} onClick={() => setNight(true)}>Đêm</button></div>
+        <button className="btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? "Bật tiếng" : "Tắt tiếng"}</button>
         <button className="btn full3d" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen?.())}>Toàn màn hình</button>
       </div>
 
@@ -115,7 +126,7 @@ export default function Mission3D({ scene, run, graph }: { scene: SceneData; run
           <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
           <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung nhận diện trên camera UAV.</li>
           <li>Mô phỏng: người gặp nạn, mực nước và sự cố do bộ sinh kịch bản tạo ra. Mặt đất coi như phẳng.</li>
-          <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội. Quét nhanh hay chậm không làm thay đổi phương án.</li>
+          <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
         </ul>
       </details>
     </div>

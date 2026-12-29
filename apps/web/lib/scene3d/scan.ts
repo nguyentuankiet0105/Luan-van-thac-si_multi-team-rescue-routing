@@ -5,7 +5,7 @@ const CELL = 5, PIX = 2; // mét trên một ô bản đồ quét và một đi�
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 const HEAD = /* glsl */ `
-uniform sampler2D uScan; uniform sampler2D uShade; uniform vec4 uWin; uniform float uReveal;
+uniform sampler2D uScan; uniform sampler2D uShade; uniform vec4 uWin; uniform float uReveal; uniform vec4 uFocus;
 float scanAt(vec2 p){
   vec2 q = (p - uWin.xy) / uWin.zw;
   float s = (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) ? 0. : texture2D(uScan, q).r;
@@ -55,7 +55,7 @@ export class ScanField {
     }
     const shade = new THREE.DataTexture(Uint8Array.from(a, (v) => 255 * (1 - 0.62 * v)), this.hx, this.hz, THREE.RedFormat);
     shade.unpackAlignment = 1; shade.magFilter = shade.minFilter = THREE.LinearFilter; shade.needsUpdate = true;
-    this.uniforms = { uScan: { value: this.map }, uShade: { value: shade }, uWin: { value: new THREE.Vector4(this.x0, this.z0, this.w, this.d) }, uReveal: { value: 0 } };
+    this.uniforms = { uScan: { value: this.map }, uShade: { value: shade }, uWin: { value: new THREE.Vector4(this.x0, this.z0, this.w, this.d) }, uReveal: { value: 0 }, uFocus: { value: new THREE.Vector4() } };
   }
 
   /** Độ cao mái nhà tại một điểm, mét. */
@@ -135,7 +135,14 @@ export class ScanField {
           gl_Position = projectionMatrix * mvPosition;`)
         .replace("#include <worldpos_vertex>", "vec4 worldPosition = at4;");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vAt; varying float vScan;${HEAD}`)
-        .replace("#include <clipping_planes_fragment>", hide ? "if (vScan < .45) discard;" : "")
+        .replace("#include <clipping_planes_fragment>", `${hide ? "if (vScan < .45) discard;" : ""}
+          #ifndef DEPTH_PACKING
+          if (uFocus.w > 0. && vAt.y > 1.2) { // khoét những gì che khuất vật đang theo dõi (uFocus: vị trí, bán kính)
+            vec3 ray = uFocus.xyz - cameraPosition, to = vAt - cameraPosition; float k = dot(to, ray) / dot(ray, ray);
+            float open = 1. - smoothstep(uFocus.w * .72, uFocus.w, length(to - ray * k));
+            if (k < .96 && open > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+          }
+          #endif`)
         .replace("#include <opaque_fragment>", /* glsl */ `#include <opaque_fragment>
           ${shade ? "{ vec2 q = (vAt.xz - uWin.xy) / uWin.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) gl_FragColor.rgb *= texture2D(uShade, q).r; }" : ""}
           if (vScan < .999) {

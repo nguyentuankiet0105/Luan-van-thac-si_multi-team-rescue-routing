@@ -6,11 +6,13 @@ import { Ants, Drone, Flood, Victims, drop, ribbon, rubble } from "./actors";
 import { rescueVehicle } from "./cars";
 import { type City, LAKE, Polyline, buildCity } from "./city";
 import { Lidar, ScanField } from "./scan";
+import { Sound } from "./sound";
 import { ripples } from "./textures";
 import type { Cam, Hud, Phase, SceneData, TeamHud, Toast } from "./types";
 
 export interface Screens { box: HTMLElement; pip: HTMLCanvasElement; map: HTMLCanvasElement }
 export interface Events { onHud(h: Hud): void; onToast(t: Omit<Toast, "id">): void }
+const ENOUGH = 0.7; // tự lái: đủ người rồi thì chỉ cần quét chừng này diện tích
 const UP = new THREE.Vector3(0, 1, 0), SWATH = 235, WALK_MPS = 7;
 export const TEAM_TONES = ["#4aa3ff", "#b48cff", "#21d19f", "#ff7ac2", "#ffc14a", "#5fe0f0"];
 const DAY = { top: "#3f8ad6", low: "#d3e4ee", sun: "#ffeccb", hemi: 0.85, light: 3.7, water: "#4c7f7b" };
@@ -42,6 +44,8 @@ export class MissionEngine {
   private cam: Cam = "overview"; private auto = true; private speed = 1; private playing = true; private night = false;
   private input: Input = { x: 0, y: 0, up: 0, boost: false }; private keys = new Set<string>();
   private way: THREE.Vector2[] = []; private seenRoads = new Set<number>(); private reveal = -1; private bright = 0;
+  private panels: number[][] = []; // chỗ các bảng thông tin đang chiếm, nhãn 3D tránh ra
+  private sound = new Sound(); private time = 0; private byHand = false; private warned = 0; private mark: THREE.Vector2 | null = null; private reached = 0;
   private iter = -1; private kept: number[] = [];
   private hub = new THREE.Vector3(); // giữa các điểm cần cứu và căn cứ, nơi góc toàn cảnh nhìn vào
   private walk = 0; private anchor = new THREE.Vector3(); private yaw = 0; private lift = 0;
@@ -101,6 +105,7 @@ export class MissionEngine {
       el.style.setProperty("--tone", TEAM_TONES[k]);
     });
     for (const l of data.landmarks) { const [x, y, h] = l.at, at = new THREE.Vector3(x / 10, h / 10 + 9, -y / 10); this.tag(l.name, at, "", () => this.field.at(at.x, at.z) > 0.9 || this.reveal > 900, 900); }
+    const flag = new THREE.Vector3(); this.tag("Quét lại chỗ này", flag, "goal3d", () => { if (this.mark) flag.set(this.mark.x, 45, this.mark.y); return this.phase === "incident" && !this.auto && !this.reached; }, 3000);
 
     const all = [...this.victims.map((v) => v.at), ...run.teams.map((t) => { const [a, b] = graph.nodes[t.node]; return this.vec([a, b]); })], span = new THREE.Box3().setFromPoints(all); span.getCenter(this.hub).setY(0);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -116,11 +121,13 @@ export class MissionEngine {
     const on = <K extends keyof WindowEventMap>(k: K, f: (e: WindowEventMap[K]) => void) => { addEventListener(k, f); this.undo.push(() => removeEventListener(k, f)); };
     const drive = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "Space"];
     on("keydown", (e) => {
-      if (this.cam !== "uav" || this.phase === "ready" || !drive.includes(e.code) || /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName) || (e.code === "Space" && (e.target as HTMLElement).tagName === "BUTTON")) return;
-      e.preventDefault(); this.keys.add(e.code);
+      const flying = this.phase === "scan" || this.phase === "incident";
+      if ((this.cam !== "uav" && !flying) || this.phase === "ready" || !drive.includes(e.code) || /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName) || (e.code === "Space" && (e.target as HTMLElement).tagName === "BUTTON")) return;
+      e.preventDefault(); this.keys.add(e.code); if (this.cam !== "uav") this.setCam("uav");
       if (this.auto && e.code !== "ShiftLeft") { this.auto = false; this.tell(); } // chạm phím là giành quyền lái
     });
     on("keyup", (e) => { this.keys.delete(e.code); }); on("blur", () => this.keys.clear());
+    const quiet = () => { if (document.hidden) this.sound.hum(0, 0); }; document.addEventListener("visibilitychange", quiet); this.undo.push(() => document.removeEventListener("visibilitychange", quiet));
     let down: [number, number] | null = null; const canvas = this.renderer.domElement;
     canvas.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
     canvas.addEventListener("pointerup", (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) this.pick(e); down = null; });
@@ -131,7 +138,7 @@ export class MissionEngine {
 
   // ---------- Điều khiển từ giao diện ----------
   restart() {
-    this.phase = "ready"; this.epoch = 0; this.clock = this.minute = 0; this.reveal = -1; this.bright = 0; this.iter = -1;
+    this.phase = "ready"; this.epoch = 0; this.time = 0; this.mark = null; this.keys.clear(); this.clock = this.minute = 0; this.reveal = -1; this.bright = 0; this.iter = -1;
     this.field.reset(); this.seenRoads.clear(); this.clear();
     this.victims.forEach((v) => { v.found = v.saved = false; }); this.cars.forEach((c) => { c.served = 0; });
     this.drone.g.position.set(0, 120, -20); this.drone.alt = 120; this.drone.heading = Math.PI / 2; this.drone.vx = this.drone.vz = 0;
@@ -142,15 +149,17 @@ export class MissionEngine {
     this.cam = "uav"; this.jump();
     this.tell();
   }
-  begin(auto: boolean) { this.auto = auto; this.phase = "scan"; this.clock = 0; this.setCam("uav"); this.renderer.domElement.focus({ preventScroll: true }); this.tell(); }
-  setAuto(on: boolean) { this.auto = on; if (!on) this.setCam("uav"); this.tell(); }
+  begin(auto: boolean) { this.auto = auto; this.byHand = !auto; this.sound.start(); this.phase = "scan"; this.clock = 0; this.warned = -9; this.setCam("uav"); this.renderer.domElement.focus({ preventScroll: true }); this.tell(); if (!auto) this.toast({ text: "Vòng cam nhấp nháy trên bản đồ nhỏ là tín hiệu kêu cứu gần nhất.", tone: "find" }); }
+  setAuto(on: boolean) { this.auto = on; if (on && this.phase === "scan") this.byHand = false; if (!on) this.setCam("uav"); this.tell(); }
   setInput(i: Partial<Input>) { Object.assign(this.input, i); if (this.auto && (i.x || i.y || i.up)) { this.auto = false; this.tell(); } }
   setSpeed(k: number) { this.speed = k; }
-  setPlaying(on: boolean) { this.playing = on; }
+  setPlaying(on: boolean) { this.playing = on; this.tell(); }
+  setMuted(off: boolean) { this.sound.mute(off); }
+  private toast(t: Omit<Toast, "id">) { this.sound.play(t.tone); this.ev.onToast(t); }
   finishScan() { if (this.phase === "scan" && this.reveal < 0) { this.reveal = 0; this.field.fill(); } }
   /** Bỏ qua phần đang chiếu để sang bước kế tiếp. */
   skip() {
-    if (this.phase === "scan") this.finishScan();
+    if (this.phase === "scan") { this.byHand = false; this.finishScan(); }
     else if (this.phase === "incident" || this.phase === "search") this.clock = 99;
     else if (this.phase === "drive") this.minute = this.length;
   }
@@ -176,7 +185,7 @@ export class MissionEngine {
   /** Chạy tới trước mà không vẽ, dùng khi kiểm thử trên máy không có GPU. */
   advance(seconds: number) { for (let t = 0; t < seconds; t += 0.05) { this.last += 50; this.tick(0.05, this.last / 1000); } this.tell(); this.minimap(); }
   dispose() {
-    this.dead = true; cancelAnimationFrame(this.raf); this.undo.forEach((f) => f()); this.sized.disconnect(); this.controls.dispose(); this.labels.forEach((l) => l.el.remove());
+    this.dead = true; this.sound.close(); cancelAnimationFrame(this.raf); this.undo.forEach((f) => f()); this.sized.disconnect(); this.controls.dispose(); this.labels.forEach((l) => l.el.remove());
     this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const k of [m.material].flat()) if (k) { for (const t of Object.values(k)) if (t instanceof THREE.Texture) t.dispose(); k.dispose(); } });
     Object.values(this.envs).forEach((e) => e.dispose());
     this.renderer.dispose(); this.renderer.domElement.remove();
@@ -220,19 +229,21 @@ export class MissionEngine {
   private showRoutes(paths: THREE.Vector3[][], width: number) { this.routes.forEach(drop); this.routes = paths.map((p, k) => { const r = ribbon(p.length > 1 ? [p] : [], TEAM_TONES[k], width, 0.45, false, width > 5 ? 0.4 : 0.12); this.scene.add(r); return r; }); }
 
   private go(p: Phase) {
-    this.phase = p; this.clock = 0;
+    this.phase = p; this.clock = 0; this.warned = -9;
     if (p === "incident") {
       this.enter(this.epoch + 1); const e = this.now, shut = Object.values(e.edges).filter((x) => roadStatus(x)).length;
       const mid = e.changed_edges.map((id) => this.lines[id].pts[0]).reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(e.changed_edges.length || 1);
-      this.way = [new THREE.Vector2(mid.x, mid.z)]; this.auto = true; this.setCam("uav");
-      this.ev.onToast({ text: `Phút ${e.t}: nước lên, ${shut} đoạn đường bị chặn hoặc hạn chế. UAV bay tới kiểm tra.`, tone: "bad" });
+      // Điểm quét lại nằm trên đoạn đường vừa đổi, gần tâm vùng thay đổi nhất.
+      const near = e.changed_edges.flatMap((id) => this.lines[id].pts).sort((a, b) => a.distanceToSquared(mid) - b.distanceToSquared(mid))[0] ?? mid;
+      this.mark = new THREE.Vector2(near.x, near.z); this.way = [this.mark.clone()]; this.reached = 0; this.setCam("uav");
+      this.toast({ text: `Phút ${e.t}: nước lên, ${shut} đoạn đường bị chặn hoặc hạn chế. ${this.auto ? "UAV bay tới kiểm tra" : "Lái UAV tới điểm được đánh dấu"}.`, tone: "bad" });
     }
     if (p === "search") { this.showRoads(8); this.setCam("overview"); this.ants.points.visible = true; }
     if (p === "drive") {
       this.ants.points.visible = false; this.showRoutes(this.cars.map((c) => c.line?.pts ?? []), 3.4); this.showRoads(1.8);
       if (this.epoch === 0) { let best = 0; this.cars.forEach((c, k) => { if ((c.track?.stops.length ?? 0) > (this.cars[best].track?.stops.length ?? 0)) best = k; }); this.setCam(`team:${best}`); } else if (this.cam === "overview" || this.cam === "uav") { const k = this.cars.findIndex((c) => !!c.line); this.setCam(k < 0 ? "overview" : `team:${k}`); }
     }
-    if (p === "end") this.setCam("overview");
+    if (p === "end") { this.setCam("overview"); this.sound.play("end"); }
     this.tell();
   }
 
@@ -247,6 +258,7 @@ export class MissionEngine {
     if (this.slow > 0.85) { this.slow = 0; const r = this.renderer.getPixelRatio(); if (r > 1) this.renderer.setPixelRatio(1); else if (this.sun.castShadow) this.sun.castShadow = false; else if (r > 0.75) this.renderer.setPixelRatio(0.75); }
     this.sun.shadow.needsUpdate = this.frame % 2 === 0; // bóng đổ vẽ lại cách khung cho nhẹ
     this.tick(dt, now / 1000); this.draw();
+    this.sound.hum(this.playing && !document.hidden && this.phase !== "ready" && this.phase !== "end" ? (this.cam === "uav" ? 1 : 0.15) : 0, Math.hypot(this.drone.vx, this.drone.vz));
     if (now - this.told > 140) { this.told = now; this.tell(); this.minimap(); }
   };
 
@@ -254,10 +266,10 @@ export class MissionEngine {
     const go = this.playing ? dt : 0;
     if (this.phase !== "ready") this.clock += go * (this.phase === "scan" ? 1 : this.speed);
     this.moveDrone(go, time);
-    if (this.phase === "scan" && this.reveal < 0) this.discover();
+    if (this.phase === "scan" && this.reveal < 0) { this.time += go; this.discover(); }
     if (this.reveal >= 0 && this.reveal < 5000) { this.reveal += go * (this.reveal > 1500 ? 4000 : 620); this.field.uniforms.uReveal.value = this.reveal; this.bright = THREE.MathUtils.smoothstep(this.reveal, 100, 1500); this.paintSky(this.bright);
-      if (this.phase === "scan" && this.reveal > 1500) { this.victims.forEach((v) => { v.found = true; }); this.ev.onToast({ text: `Bản đồ đã đủ: ${this.run.sites.length} điểm có người kẹt. Bắt đầu tìm phương án.`, tone: "good" }); this.go("search"); } }
-    if (this.phase === "incident" && this.clock > 6) this.go("search");
+      if (this.phase === "scan" && this.reveal > 1500) { this.victims.forEach((v) => { v.found = true; }); this.toast({ text: `Bản đồ đã đủ: ${this.run.sites.length} điểm có người kẹt. Bắt đầu tìm phương án.`, tone: "good" }); this.go("search"); } }
+    if (this.phase === "incident") this.recheck(go);
     if (this.phase === "search") this.search();
     if (this.phase === "drive") this.drive(go, dt);
     this.field.update(go); this.flood.update(go, time); this.ants.update(go); this.victims.forEach((v) => v.update(time, this.camera.position));
@@ -270,12 +282,20 @@ export class MissionEngine {
     this.moveCamera(dt); this.city.cull(this.camera.position); this.placeLabels();
   }
 
+  /** Nước lên: UAV tự bay thì chờ vài giây, tự lái thì chờ người chơi bay tới nơi. */
+  private recheck(go: number) {
+    if (this.auto) { if (this.clock > 6 * this.speed) this.go("search"); return; }
+    const p = this.drone.g.position;
+    if (this.reached || Math.hypot(p.x - this.mark!.x, p.z - this.mark!.y) < 75) { this.reached += go; if (this.reached > 2.5) this.go("search"); }
+    else if (this.clock > 45 * this.speed) { this.auto = true; this.clock = 0; this.toast({ text: "Nước đang lên nhanh, UAV tự bay tới kiểm tra.", tone: "bad" }); }
+  }
   private moveDrone(dt: number, time: number) {
     const d = this.drone, p = d.g.position, k = this.keys, has = (...c: string[]) => +c.some((x) => k.has(x)), scanning = this.phase === "scan" || this.phase === "incident";
     if (!this.auto && this.phase !== "ready") {
       const fwd = has("KeyW", "ArrowUp") - has("KeyS", "ArrowDown") + this.input.y, turn = has("KeyA", "ArrowLeft") - has("KeyD", "ArrowRight") - this.input.x, up = has("KeyE", "Space") - has("KeyQ") + this.input.up;
       d.heading += turn * dt * 1.35; d.alt += up * dt * 42;
       const v = fwd * (has("ShiftLeft") || this.input.boost ? 105 : 62), e = 1 - Math.exp(-dt * 2.2); d.vx += (Math.cos(d.heading) * v - d.vx) * e; d.vz += (-Math.sin(d.heading) * v - d.vz) * e;
+      const f = this.field, m = 4; if (dt && fwd && (p.x < f.x0 + m || p.z < f.z0 + m || p.x > f.x0 + f.w - m || p.z > f.z0 + f.d - m) && this.clock - this.warned > 6) { this.warned = this.clock; this.toast({ text: "Hết khu vực cần quét. Hãy xoay UAV quay lại.", tone: "find" }); }
     } else if (this.phase !== "ready") {
       let to: THREE.Vector2 | undefined = this.way[0], v = 88;
       if (this.phase === "scan") {
@@ -303,10 +323,16 @@ export class MissionEngine {
     for (let x = this.field.x0 + 12; x < this.field.x0 + this.field.w; x += 24) for (let z = this.field.z0 + 12; z < this.field.z0 + this.field.d; z += 24) if (this.field.at(x, z) === 0) { const d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < best) { best = d; out = new THREE.Vector2(x, z); } }
     return out;
   }
+  /** Tự lái: người kẹt gần nhất chưa tìm thấy, hoặc vùng tối gần nhất khi đã đủ người. */
+  private signal(): THREE.Vector2 | undefined {
+    const p = this.drone.g.position; let best = 1e12, out: THREE.Vector2 | undefined;
+    for (const v of this.victims) if (!v.found) { const d = (v.at.x - p.x) ** 2 + (v.at.z - p.z) ** 2; if (d < best) { best = d; out = new THREE.Vector2(v.at.x, v.at.z); } }
+    return out ?? this.nearestGap(p);
+  }
   private discover() {
-    this.victims.forEach((v, i) => { if (!v.found && this.field.at(v.at.x, v.at.z) > 0.6) { v.found = true; this.ev.onToast({ text: `Phát hiện ${this.run.sites[i].people} người kẹt${v.at.y > 1 ? " trên mái nhà" : ""}`, tone: "find" }); } });
+    this.victims.forEach((v, i) => { if (!v.found && this.field.at(v.at.x, v.at.z) > 0.6) { v.found = true; this.toast({ text: `Phát hiện ${this.run.sites[i].people} người kẹt${v.at.y > 1 ? " trên mái nhà" : ""}`, tone: "find" }); } });
     if (this.frame % 12 === 0) for (const [id, info] of Object.entries(this.now.edges)) if (!this.seenRoads.has(+id) && roadStatus(info)) { const p = this.lines[+id].pts[this.lines[+id].pts.length >> 1]; if (this.field.at(p.x, p.z) > 0.6) this.seenRoads.add(+id); }
-    if (this.field.done > 0.96 && this.victims.every((v) => v.found)) this.finishScan();
+    if (this.field.done > (this.auto ? 0.96 : ENOUGH) && this.victims.every((v) => v.found)) this.finishScan();
   }
   private search() {
     const trace = this.result.trace, S = this.epoch ? 6 : 9;
@@ -330,7 +356,7 @@ export class MissionEngine {
     this.cars.forEach((c, k) => {
       if (!c.track) return;
       const p = poseAt(c.track, t), boat = this.run.teams[k].vehicle === "boat";
-      for (; c.served < p.served; c.served++) { const s = c.track.stops[c.served].site, v = this.victims[s]; if (!v.saved) { v.found = v.saved = true; this.ev.onToast({ text: `${this.run.vehicles[this.run.teams[k].vehicle]} đã đưa ${this.run.sites[s].people} người tới nơi an toàn`, tone: "good" }); } }
+      for (; c.served < p.served; c.served++) { const s = c.track.stops[c.served].site, v = this.victims[s]; if (!v.saved) { v.found = v.saved = true; this.toast({ text: `${this.run.vehicles[this.run.teams[k].vehicle]} đã đưa ${this.run.sites[s].people} người tới nơi an toàn`, tone: "good" }); } }
       if (c.line) {
         const s = (p.metres / (c.track.cum[c.track.cum.length - 1] || 1)) * c.line.length, bend = 5; // bo góc cua bằng cách lấy trung bình trước sau
         c.line.pose(s - bend, c.side, a); c.line.pose(s + bend, c.side, b);
@@ -348,7 +374,11 @@ export class MissionEngine {
     u.top.value.set(SENSOR.top).lerp(new THREE.Color(c.top), k); u.low.value.set(SENSOR.low).lerp(new THREE.Color(c.low), k); (this.scene.fog as THREE.Fog).color.copy(u.low.value);
   }
   private draw() {
-    const r = this.renderer, { box, pip } = this.ui; r.setScissorTest(false); r.setViewport(0, 0, box.clientWidth, box.clientHeight); r.clear(); r.render(this.scene, this.camera);
+    const r = this.renderer, { box, pip } = this.ui; r.setScissorTest(false); r.setViewport(0, 0, box.clientWidth, box.clientHeight); r.clear();
+    // Khoét nhà che xe đang theo dõi, hoặc che UAV khi bay thấp.
+    const focus = this.field.uniforms.uFocus.value, team = this.cam.startsWith("team:"), at = team ? this.cars[+this.cam.slice(5)].g.position : this.drone.g.position;
+    focus.set(at.x, at.y + (team ? 1.5 : 0), at.z, this.fly ? 0 : team ? 7 : this.cam === "uav" ? 30 : 0);
+    r.render(this.scene, this.camera); focus.w = 0;
     if (!pip.clientWidth || !(this.phase === "scan" || this.phase === "incident")) return;
     // Camera gắn dưới UAV, nhìn thẳng xuống, vẽ vào góc màn hình.
     const a = box.getBoundingClientRect(), b = pip.getBoundingClientRect(), p = this.drone.g.position, x = b.left - a.left, y = a.bottom - b.bottom;
@@ -370,6 +400,7 @@ export class MissionEngine {
     for (const [id, i] of Object.entries(this.now.edges)) { const pts = this.lines[+id].pts, p = pts[pts.length >> 1]; if (Math.abs(p.x - this.eye.position.x) > 130 || Math.abs(p.z - this.eye.position.z) > 130 || (this.phase === "scan" && this.field.at(p.x, p.z) < 0.6)) continue; if (i.h.obstruction > 0.05) mark(p, 34, "Vật cản", "#ff5d52"); else if (i.h.debris > 0.1) mark(p, 34, "Đất đá", "#ff5d52"); else if (i.h.flood_m > 0.2) mark(p, 34, "Ngập", "#4cc9ff"); }
   }
   private minimap() {
+    const o = this.ui.box.getBoundingClientRect(); this.panels = [...this.ui.box.querySelectorAll(".hud")].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => [r.left - o.left - 30, r.top - o.top, r.right - o.left + 30, r.bottom - o.top + 26]);
     const c = this.ui.map; if (!c.clientWidth) return;
     const f = this.field, W = c.width, H = c.height, g = c.getContext("2d")!, X = (x: number) => ((x - f.x0) / f.w) * W, Z = (z: number) => ((z - f.z0) / f.d) * H, key = f.covered + (this.reveal > 400 ? 1e6 : 0) + (this.phase === "scan" ? this.frame : 0);
     if (key !== this.painted) { this.painted = key; f.paint(this.base); this.stamp.getContext("2d")!.putImageData(this.base, 0, 0); }
@@ -378,6 +409,8 @@ export class MissionEngine {
     for (const [id, i] of Object.entries(this.now.edges)) if (this.phase !== "scan" && this.phase !== "ready" || this.seenRoads.has(+id)) { const s = roadStatus(i); if (s) line(this.lines[+id].pts, s === "closed" ? "#ff4a3f" : "#ffab2e", 3); }
     if (this.phase === "drive") this.cars.forEach((q, k) => q.line && line(q.line.pts, TEAM_TONES[k], 3));
     const spot = (x: number, z: number, r: number, color: string) => { g.fillStyle = color; g.strokeStyle = "#04101a"; g.lineWidth = 2; g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill(); g.stroke(); };
+    const call = this.auto ? undefined : this.phase === "scan" && this.reveal < 0 ? this.signal() : this.phase === "incident" && !this.reached ? this.mark : undefined;
+    if (call) for (const lag of [0, 0.5]) { const k = (this.last / 1300 + lag) % 1; g.globalAlpha = 1 - k; g.strokeStyle = "#ff9226"; g.lineWidth = 4; g.beginPath(); g.arc(X(call.x), Z(call.y), 5 + k * 26, 0, 7); g.stroke(); g.globalAlpha = 1; }
     this.victims.forEach((v) => v.found && spot(v.at.x, v.at.z, 6, v.saved ? "#27c46b" : "#ff9226"));
     if (this.phase !== "scan" && this.phase !== "ready") this.cars.forEach((q, k) => spot(q.g.position.x, q.g.position.z, 8, TEAM_TONES[k]));
     const p = this.drone.g.position, h = this.drone.heading; g.strokeStyle = "#39e6ff"; g.lineWidth = 2; if (this.phase === "scan" || this.phase === "incident") { g.beginPath(); g.arc(X(p.x), Z(p.z), (this.drone.radius / f.w) * W, 0, 7); g.stroke(); }
@@ -411,13 +444,9 @@ export class MissionEngine {
       cam.lerpVectors(f.pos, f.toPos, k); target.lerpVectors(f.target, f.toTarget, k); if (f.t === 1) this.fly = null;
     }
     this.controls.update();
-    // Camera chạm vào nhà thì được nâng lên khỏi mái.
+    // Camera chạm vào nhà thì được nâng lên khỏi mái; nhà chắn trước mặt thì được khoét ra lúc vẽ.
     const street = this.cam === "street"; let need = street || this.fly ? 0 : Math.max(0, this.field.height(cam.x, cam.z) + 3 - cam.y);
-    // Theo sau một đội mà bị nhà che thì nâng thêm cho tới khi nhìn thấy xe.
-    if (this.cam.startsWith("team:") && !this.fly) for (let s = 0.1; s < 1; s += 0.1) {
-      const car = this.anchor, h = this.field.height(car.x + (cam.x - car.x) * s, car.z + (cam.z - car.z) * s);
-      if (h > 2) need = Math.max(need, Math.min(45, car.y + (h + 6 - car.y) / s - cam.y)); // 6 m dự phòng cho mái dốc và lan can
-    }
+    if (this.cam.startsWith("team:")) need = Math.min(need, 20);
     this.lift += (need - this.lift) * (1 - Math.exp(-dt * (need > this.lift || street ? 9 : 2)));
     cam.y = Math.max(cam.y + this.lift, 1.2);
     if (this.lift > 0.05) this.camera.lookAt(target);
@@ -430,7 +459,7 @@ export class MissionEngine {
     const { clientWidth: w, clientHeight: h } = this.ui.box, p = new THREE.Vector3(), used: [number, number][] = [];
     for (const l of this.labels) {
       let on = l.show(), x = 0, y = 0;
-      if (on) { p.copy(l.at); if (l.el.classList.contains("team3d")) p.y += 6; on = p.distanceTo(this.camera.position) < l.far; p.project(this.camera); x = ((p.x + 1) / 2) * w; y = ((1 - p.y) / 2) * h; on &&= p.z < 1 && x > 30 && x < w - 30 && y > 20 && y < h - 20 && !used.some(([a, b]) => Math.abs(a - x) < 80 && Math.abs(b - y) < 26); }
+      if (on) { p.copy(l.at); if (l.el.classList.contains("team3d")) p.y += 6; on = p.distanceTo(this.camera.position) < l.far; p.project(this.camera); x = ((p.x + 1) / 2) * w; y = ((1 - p.y) / 2) * h; on &&= p.z < 1 && x > 30 && x < w - 30 && y > 20 && y < h - 20 && !this.panels.some(([a, b, c, d]) => x > a && x < c && y > b && y < d) && !used.some(([a, b]) => Math.abs(a - x) < 80 && Math.abs(b - y) < 26); }
       l.el.style.visibility = on ? "visible" : "hidden";
       if (on) { used.push([x, y]); l.el.style.transform = `translate(-50%,-100%) translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
     }
@@ -453,7 +482,7 @@ export class MissionEngine {
     this.ev.onHud({
       phase: this.phase, epoch: this.epoch, cam: this.cam, auto: this.auto, scanned: this.reveal >= 0 ? 1 : this.field.done, sites: found.length, people: people(found), roads: this.reveal >= 0 ? Object.values(e.edges).filter((x) => roadStatus(x)).length : this.seenRoads.size,
       alt: this.drone.alt, iter: Math.max(0, this.iter), iters: (this.result.trace?.length ?? 1) - 1, kept: this.kept[Math.max(0, this.iter)] ?? 0,
-      minute: e.t + this.minute, saved: teams.reduce((n, t) => n + t.people, 0), teams,
+      playing: this.playing, time: this.time, byHand: this.byHand, minute: e.t + this.minute, saved: teams.reduce((n, t) => n + t.people, 0), teams,
     });
   }
 }

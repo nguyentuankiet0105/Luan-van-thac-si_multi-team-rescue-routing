@@ -223,8 +223,15 @@ function greenery(data: SceneData, group: THREE.Group, wrap: <T extends THREE.Ma
   const R = rng(77), T = data.trees.map(([x, y]) => ({ x: x / 10, z: -y / 10, h: 4.6 + R() * 3, r: 1.7 + R() * 1.3, a: R() * 6.28 }));
   const leaf = wrap(new THREE.MeshStandardMaterial({ map: foliage(), roughness: 1, vertexColors: true })), blob = crown();
   // Ba chùm lá gộp thành một hình; phần dưới tối hơn như có bóng.
-  const tree = mergeGeometries([[1, 0, 0, 0], [0.74, 0.62, 0.42, 1], [0.66, -0.66, 0.3, 2]].map(([k, side, up, turn]) => blob.clone().rotateY(turn).scale(k, k * 0.82, k).translate(side, up, 0)))!, p = tree.attributes.position, uv = new Float32Array(p.count * 2), shade = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { uv[2 * i] = (p.getX(i) + p.getZ(i) * 0.7) * 1.3; uv[2 * i + 1] = (p.getY(i) + p.getZ(i) * 0.5) * 1.3; shade.fill(THREE.MathUtils.clamp(0.72 + p.getY(i) * 0.42, 0.42, 1.15), 3 * i, 3 * i + 3); }
+  const tree = mergeGeometries([[1, 0, 0, 0], [0.74, 0.62, 0.42, 1], [0.66, -0.66, 0.3, 2]].map(([k, side, up, turn]) => blob.clone().rotateY(turn).scale(k, k * 0.82, k).translate(side, up, 0)))!.toNonIndexed(), p = tree.attributes.position, uv = new Float32Array(p.count * 2), shade = new Float32Array(p.count * 3);
+  // Mỗi mặt lấy hoa văn lá theo hướng nó quay ra, để không bị kéo vệt.
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), face = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1); C.fromBufferAttribute(p, i + 2); face.subVectors(B, A).cross(C.clone().sub(A));
+    const [ax, ay, az] = [Math.abs(face.x), Math.abs(face.y), Math.abs(face.z)];
+    [A, B, C].forEach((v, k) => { uv[2 * (i + k)] = (ax > ay && ax > az ? v.z : v.x) * 1.3; uv[2 * (i + k) + 1] = (ay >= ax && ay >= az ? v.z : v.y) * 1.3; });
+  }
+  for (let i = 0; i < p.count; i++) { shade.fill(THREE.MathUtils.clamp(0.72 + p.getY(i) * 0.42, 0.42, 1.15), 3 * i, 3 * i + 3); }
   tree.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); tree.setAttribute("color", new THREE.BufferAttribute(shade, 3));
   group.add(...near(tiled(new THREE.CylinderGeometry(0.12, 0.22, 1, 6).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ color: "#6d5a47", roughness: 1 })), T, (i, o) => { o.position.set(T[i].x, KERB, T[i].z); o.scale.y = T[i].h - 0.6; }, { shadow: false }), 700, fine),
     ...tiled(tree, leaf, T, (i, o) => { const t = T[i]; o.position.set(t.x, t.h, t.z); o.rotation.y = t.a; o.scale.setScalar(t.r); }, { tint: (i, c) => c.setHSL(0.23 + (T[i].a / 6.28) * 0.07, 0.5, 0.42 + ((T[i].r - 1.7) / 1.3) * 0.12) }));
@@ -258,8 +265,10 @@ function furniture(data: SceneData, field: ScanField, group: THREE.Group, wrap: 
     const spots = at.map(([x, z]) => ({ x, z })), place = (i: number, o: THREE.Object3D) => { o.position.set(at[i][0], y, at[i][1]); o.rotation.y = at[i][2]; };
     group.add(...near([...tiled(mergeGeometries(bodies)!, wrap(new THREE.MeshStandardMaterial({ roughness: 0.4 })), spots, place, { tint: (i, c) => c.set(tone[(i * 7) % 6]) }), ...tiled(mergeGeometries(trims)!, wrap(new THREE.MeshStandardMaterial({ color: "#1b2024", roughness: 0.5 })), spots, place, { shadow: false })], 480, fine));
   };
-  const box = (w: number, h: number, d: number, x: number, y: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0), wheel = (r: number, w: number, x: number) => new THREE.CylinderGeometry(r, r, w, 8).rotateX(Math.PI / 2).translate(x, r, 0);
-  put(bikes, KERB, [box(1, 0.34, 0.28, -0.05, 0.6)], [wheel(0.29, 0.1, -0.6), wheel(0.29, 0.1, 0.62), box(0.62, 0.1, 0.27, -0.25, 0.82), box(0.07, 0.08, 0.62, 0.45, 1.02)]);
+  const box = (w: number, h: number, d: number, x: number, y: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0), wheel = (r: number, w: number, x: number) => new THREE.CylinderGeometry(r, r, w, 14).rotateX(Math.PI / 2).translate(x, r, 0);
+  const lean = (g: THREE.BufferGeometry, x: number, y: number) => g.rotateZ(0.38).translate(x, y, 0); // càng trước và yếm xe ngả về sau
+  put(bikes, KERB, [box(0.72, 0.24, 0.24, -0.38, 0.66), box(0.46, 0.09, 0.26, 0.12, 0.42), lean(new THREE.BoxGeometry(0.09, 0.56, 0.36), 0.42, 0.68), box(0.3, 0.05, 0.13, 0.64, 0.62)],
+    [wheel(0.29, 0.09, -0.6), wheel(0.29, 0.09, 0.64), box(0.5, 0.24, 0.2, -0.16, 0.42), box(0.66, 0.1, 0.27, -0.3, 0.83), lean(new THREE.BoxGeometry(0.06, 0.8, 0.07), 0.5, 0.68), box(0.06, 0.05, 0.62, 0.34, 1.05), box(0.12, 0.14, 0.18, 0.42, 0.98)]);
   put(cars, 0, [box(4.3, 0.62, 1.75, 0, 0.72), box(2, 0.08, 1.45, -0.2, 1.52)], [box(2.35, 0.5, 1.6, -0.2, 1.24), wheel(0.33, 1.8, -1.35), wheel(0.33, 1.8, 1.35)]);
 
   // Đèn đường và dây điện
