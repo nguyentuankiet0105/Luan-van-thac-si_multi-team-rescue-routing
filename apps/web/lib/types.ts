@@ -37,10 +37,19 @@ export interface Run {
   id: string; title: string; note: string; graph: string; scenario: string; scenario_seed: number;
   algo_seed: number; iterations: number; intensity: string; algorithms: string[];
   vehicles: Record<string, string>; teams: Team[]; stations: number[]; sites: Site[]; epochs: Epoch[];
+  /** Chỉ có khi đồ thị đã khảo sát kiệt hẻm: xe nào không đi bình thường được dù không có sự cố, và phương án bay quét. */
+  access?: Record<string, Record<string, { s: EdgeState; why: string[] }>>;
+  fleet?: FleetPlan;
+}
+/** `fleets[k - 1]` là phương án cho k UAV. `alleys`: ±(id cạnh + 1), dấu âm là bay ngược chiều cạnh. */
+export interface FleetPlan {
+  spec: Record<string, number>; alley_km: number; edges: number[];
+  fleets: { minutes: number; sweep_min: number; uavs: { sweep: [[number, number], [number, number]][]; alleys: number[]; flight_min: number; batteries: number }[] }[];
 }
 export interface GraphEdge {
   u: number; v: number; len: number; cls: string; width: number; speed: number; elev: number; slope: number;
   bridge: boolean; name: string; geom: [number, number][];
+  wall_m?: number; clearance_m?: number; width_source?: "map" | "class"; clearance_source?: "assumed" | "measured";
 }
 export interface Graph {
   id: string; nodes: [number, number, number][]; edges: GraphEdge[]; meta: Record<string, string>;
@@ -50,7 +59,7 @@ export interface UavDetection { cls: string; conf: number; bbox: [number, number
 /** `blocked` là phần mặt đường bị chặn (null: không thấy đủ mặt đường); `truth` là nhãn người gán, chỉ để đối chiếu. */
 export interface UavImage {
   file: string; width: number; height: number; footprint: [number, number][]; detections: UavDetection[];
-  edge: number | null; road_seen: number; blocked: number | null; truth?: { blocked: number };
+  edge: number | null; road_seen: number; blocked: number | null; road_width_m?: number | null; truth?: { blocked: number };
   src?: string; // ảnh người dùng tự nạp, dạng data URL; không có thì lấy ảnh có sẵn của trang
   pose: { lat: number; lon: number; altitude_m: number; heading_deg: number; simulated: boolean };
 }

@@ -15,7 +15,7 @@ from research_core.roadgraph.graph import RoadGraph, haversine_m
 from research_core.roadgraph.overture import ALLEYS
 
 from .detector import Detection, Detector
-from .georef import CameraPose, footprint, pixel_to_latlon
+from .georef import CameraPose, footprint, ground_width_m, pixel_to_latlon
 
 SNAP_ROAD_M = 12.0  # tâm ảnh cách tim đường quá mức này thì ảnh không nói về đoạn đường nào
 
@@ -76,9 +76,12 @@ def observe(graph: RoadGraph, images: list[Path], poses: list[CameraPose], detec
         level = round(f.road.blocked, 2) if f.road.usable else None
         if edge is not None and level:
             debris[edge] = max(debris.get(edge, 0.0), level)
+        gsd = ground_width_m(pose) / f.width
+        width = round(f.road_px * gsd, 1) if f.road_px and f.road.usable else None
         out_images.append({"file": image.name, "width": f.width, "height": f.height, "pose": asdict(pose),
                            "footprint": [[round(a, 6), round(b, 6)] for a, b in footprint(pose, f.width, f.height)],
-                           "edge": edge, "road_seen": round(f.road.seen, 3), "blocked": level, "detections": items})
+                           "edge": edge, "road_seen": round(f.road.seen, 3), "blocked": level,
+                           "road_width_m": width, "detections": items})
     return {"schema": 2, "graph": graph.id, "t_sim": t_sim, "images": out_images,
             "debris": {str(e): v for e, v in sorted(debris.items())}}
 

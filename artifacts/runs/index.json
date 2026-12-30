@@ -2,7 +2,7 @@
  {
   "id": "ham-nghi",
   "title": "Khu Hàm Nghi, ngập và nhiều sự cố",
-  "note": "Cùng dữ liệu với Nhiệm vụ 3D. Đoạn đường có đất đá do YOLO đọc từ ảnh UAV thật, vị trí chụp mô phỏng. Có thêm cây đổ, sập công trình, cháy và rò điện",
+  "note": "Cùng dữ liệu với Nhiệm vụ 3D, có cả kiệt hẻm. Đoạn đường có đất đá do YOLO đọc từ ảnh UAV thật, vị trí chụp mô phỏng. Có thêm cây đổ, sập công trình, cháy và rò điện",
   "graph": "danang-hamnghi",
   "scenario_seed": 11,
   "algo_seed": 1,

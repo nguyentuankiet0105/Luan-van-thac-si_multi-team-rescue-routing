@@ -152,14 +152,15 @@ def plan_fleet(graph: RoadGraph, edges: list[int], base_node: int, spec: FlightS
     fleets = []
     for k in range(1, most + 1):
         high_parts, low_parts = _split(sweep, k, base, spec), _split(low, k, base, spec)
+        # UAV bay cao lâu nhất nhận phần kiệt ngắn nhất để các máy xong gần như cùng lúc.
+        high_parts.sort(key=lambda p: _minutes(p, base, spec))
+        low_parts.sort(key=lambda p: -_minutes(p, base, spec))
         uavs = []
         for h, a in zip(high_parts, low_parts):
             minutes = _minutes(h, base, spec) + _minutes(a, base, spec)
             uavs.append({"sweep": [[latlon(j.a), latlon(j.b)] for j in h], "alleys": [j.code for j in a],
                          "flight_min": round(minutes, 1), "batteries": max(1, math.ceil(minutes / spec.battery_min))})
-        # Mọi UAV bay cao xong thì mới có ảnh toàn khu để bắt đầu bay thấp.
-        high = max(_minutes(h, base, spec) for h in high_parts)
-        slow = max(_elapsed(_minutes(a, base, spec), spec) for a in low_parts)
-        fleets.append({"minutes": round(_elapsed(high, spec) + slow, 1), "sweep_min": round(high, 1), "uavs": uavs})
+        done = max(_minutes(h, base, spec) for h in high_parts), max(_elapsed(u["flight_min"], spec) for u in uavs)
+        fleets.append({"sweep_min": round(done[0], 1), "minutes": round(done[1], 1), "uavs": uavs})
     return {"spec": vars(spec) | {}, "alley_km": round(sum(graph.edges[e].length_m for e in edges) / 1000, 2),
             "edges": sorted(edges), "fleets": fleets}
