@@ -1,10 +1,10 @@
-"""Dựng dữ liệu cảnh 3D khu đường Hàm Nghi, Đà Nẵng cho trang "Nhiệm vụ 3D".
+"""Dựng dữ liệu cảnh 3D cho trang "Nhiệm vụ 3D". Mặc định là khu đường Hàm Nghi, Đà Nẵng; nơi khác thì đưa `Area` khác.
 
 Chạy: python scripts/build_scene3d.py   (cần mạng, extra [data])
 
 Vị trí nhà, đường, hồ và tên cửa hàng là dữ liệu mở thật (OpenStreetMap, Microsoft, Google, Meta qua Overture Maps).
 Nhà nào nguồn không ghi chiều cao thì được ước lượng. Dấu nhà rộng nằm sát phố được chia thành từng căn nhà ống.
-Tọa độ trong file: x hướng đông, y hướng bắc, gốc tại ORIGIN, đơn vị decimet.
+Tọa độ trong file: x hướng đông, y hướng bắc, gốc tại `Area.origin`, đơn vị decimet.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import math
 import re
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from research_core.roadgraph.graph import CLASS_DEFAULTS, DEFAULT_CLASS
@@ -20,23 +21,46 @@ from research_core.roadgraph.overture import fetch_rows
 
 RELEASE = "2026-12-16.0"
 OUT = Path(__file__).resolve().parents[1] / "apps" / "web" / "public" / "scene3d" / "ham-nghi.json"
-STREET = "Đường Hàm Nghi"
-ORIGIN = (108.2105, 16.0635)  # (lon, lat)
-KX, KY = math.cos(math.radians(ORIGIN[1])) * 111320, 110650
-WINDOW = (-745, -690, 745, 695)  # vùng dựng chi tiết và cho UAV quét, khớp đồ thị danang-hamnghi
 RING = 1300  # nhà ngoài vùng quét chỉ là khối hộp
 FAR = 2400  # mặt đất kéo dài tới đây, phần xa chìm trong sương
-BBOX = (108.188, 16.042, 108.233, 16.085)
 WALK = 3.0  # bề rộng vỉa hè giả định, mét
 FLOOR = 3.4
 LAYERS = {"segment": "transportation/type=segment", "building": "buildings/type=building",
           "water": "base/type=water", "use": "base/type=land_use", "place": "places/type=place"}
 MAIN = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 ALLEY = {"service", "track"}
-KNOWN_FLOORS = {"hospital_HoanMyDN stories 6": 6}  # số tầng ghi ngay trong tên
-LANDMARKS = {"Chung cư Hoàng Anh Gia Lai": "Căn hộ Hoàng Anh Gia Lai",
-             "hospital_HoanMyDN stories 6": "Bệnh viện Hoàn Mỹ",
-             "Siêu thị GO!": "Siêu thị GO!", "Chợ Tân Chính": "Chợ Tân Chính", "Chùa Vĩnh An": "Chùa Vĩnh An"}
+LAKE = {"river", "bay", "ocean", "water", "pond", "lake"}
+
+
+@dataclass(frozen=True)
+class Area:
+    """Một địa bàn. Bỏ trống `street` hoặc `landmarks` thì tự chọn theo dữ liệu bản đồ của vùng đó."""
+
+    origin: tuple[float, float]  # (lon, lat)
+    window: tuple[float, float, float, float]  # mét quanh gốc: vùng dựng chi tiết và cho UAV quét, khớp đồ thị
+    street: str = ""  # phố chính, nơi có góc nhìn dưới đường và biển hiệu
+    landmarks: dict[str, str] | None = None  # tên trong dữ liệu -> tên hiện trên cảnh
+    lakes: tuple[str, ...] | None = None
+    floors: dict[str, int] = field(default_factory=dict)  # số tầng ghi ngay trong tên
+    water: frozenset[str] = frozenset(LAKE)
+
+    @property
+    def k(self) -> tuple[float, float]:  # mét trên một độ (kinh, vĩ)
+        return math.cos(math.radians(self.origin[1])) * 111320, 110650
+
+    @property
+    def bbox(self) -> tuple[float, float, float, float]:
+        """Vùng cần tải (tây, nam, đông, bắc), gồm cả phần xa."""
+        (x, y), (kx, ky) = self.origin, self.k
+        return x - FAR / kx, y - FAR / ky, x + FAR / kx, y + FAR / ky
+
+
+HAM_NGHI = Area(
+    (108.2105, 16.0635), (-745, -690, 745, 695), "Đường Hàm Nghi",
+    {"Chung cư Hoàng Anh Gia Lai": "Căn hộ Hoàng Anh Gia Lai", "hospital_HoanMyDN stories 6": "Bệnh viện Hoàn Mỹ",
+     "Siêu thị GO!": "Siêu thị GO!", "Chợ Tân Chính": "Chợ Tân Chính", "Chùa Vĩnh An": "Chùa Vĩnh An"},
+    ("Hồ Thạc Gián", "Hồ Vĩnh Trung"), {"hospital_HoanMyDN stories 6": 6})
+HAM_NGHI_BBOX = (108.188, 16.042, 108.233, 16.085)
 
 
 def sign_text(name: str) -> str:
@@ -46,12 +70,25 @@ def sign_text(name: str) -> str:
     return s if 3 <= len(s) <= 24 and not re.search(r"\d{4,}", s) else ""
 
 
-def build(rows: dict[str, list[dict]]) -> dict:
+def main_street(roads: list[tuple[str, int, object]], window) -> str:
+    """Phố có tên dài nhất trong vùng quét, ưu tiên phố lớn và phố chạy qua gần tâm."""
+    score: dict[str, float] = {}
+    for label, rank, g in roads:
+        inside = g.intersection(window)
+        if label and inside.length:
+            near = 1 / (1 + g.distance(window.centroid) / 200)
+            score[label] = score.get(label, 0) + inside.length * near * (0.2, 0.5, 1.0)[rank]
+    return max(sorted(score), key=lambda n: score[n], default="")
+
+
+def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = RELEASE) -> dict:
     import shapely
     from shapely import wkb
     from shapely.geometry import LineString, Point, Polygon, box
     from shapely.ops import linemerge, unary_union
     from shapely.strtree import STRtree
+
+    ORIGIN, WINDOW, (KX, KY) = area.origin, area.window, area.k
 
     def geom(r):
         return shapely.transform(wkb.loads(r["geometry"]), lambda a: (a - ORIGIN) * (KX, KY))
@@ -80,11 +117,11 @@ def build(rows: dict[str, list[dict]]) -> dict:
 
     window, world = box(*WINDOW), box(-FAR, -FAR, FAR, FAR)
     lakes = [(name(r), geom(r).buffer(0)) for r in rows["water"]
-             if r["class"] in ("river", "bay", "ocean", "water", "pond", "lake") and "Polygon" in geom(r).geom_type]
+             if r["class"] in area.water and "Polygon" in geom(r).geom_type]
     water = unary_union([g for _, g in lakes]).intersection(world)
 
     # Đường: hợp các vùng đệm quanh tim đường.
-    asphalt, walks, marks, axes, ranks, street = [], [], [], [], [], []
+    asphalt, walks, marks, axes, ranks, named = [], [], [], [], [], []
     for r in rows["segment"]:
         if r["subtype"] != "road" or r["class"] in ("footway", "path", "steps", "pedestrian", "cycleway", "track"):
             continue
@@ -102,11 +139,16 @@ def build(rows: dict[str, list[dict]]) -> dict:
             ranks.append((rank, w))
             if rank == 2:
                 marks.append([round(w * 10), dm(g.simplify(0.2).coords)])
-        if name(r) == STREET:
-            street.append(g)
+            named.append((name(r), rank, g))
     road = unary_union(asphalt).intersection(world).difference(water)
     walk = unary_union(walks).intersection(world).difference(water).difference(road)
-    line = linemerge(street)
+    if not named:
+        raise ValueError("Vùng này không có đường cho xe chạy")
+    title = area.street or main_street(named, window)
+    street = [g for n, _, g in named if n == title] if title else [max(axes, key=lambda g: g.length)]
+    if not street:
+        raise ValueError(f"Không thấy {area.street} trong vùng này")
+    line = linemerge(street) if len(street) > 1 else street[0]
     line = line if isinstance(line, LineString) else max(line.geoms, key=lambda g: g.length)
     if line.coords[0][1] > line.coords[-1][1]:
         line = line.reverse()
@@ -153,6 +195,16 @@ def build(rows: dict[str, list[dict]]) -> dict:
             out += [p for p in polys(poly.intersection(strip)) if p.area > 9]
         return out
 
+    # Công trình được ghi tên: do địa bàn chỉ định, hoặc các nhà có tên lớn nhất trong vùng quét
+    titles = area.landmarks
+    if titles is None:
+        size: dict[str, float] = {}
+        for r in rows["building"]:
+            g = geom(r)
+            if name(r) and len(name(r)) <= 40 and window.contains(g.centroid):
+                size[name(r)] = max(size.get(name(r), 0), g.area)
+        titles = {n: n for n in sorted(size, key=lambda n: (-size[n], n))[:6] if size[n] > 150}
+
     # Nhà
     buildings, names, shapes, ring_boxes = [], [], [], []
 
@@ -193,8 +245,8 @@ def build(rows: dict[str, list[dict]]) -> dict:
         clipped = biggest(g.difference(road))
         if clipped is None or clipped.area < 0.45 * g.area:
             continue  # dấu nhà nằm gần hết trong lòng đường: lỗi nhận dạng từ ảnh vệ tinh
-        label = name(r) if name(r) in LANDMARKS else ""
-        floors = r["num_floors"] or KNOWN_FLOORS.get(name(r))
+        label = name(r) if name(r) in titles else ""
+        floors = r["num_floors"] or area.floors.get(name(r))
         if r["height"] or floors:
             add(clipped, r["height"] or floors * FLOOR, False, label, r["id"])
             continue
@@ -251,30 +303,34 @@ def build(rows: dict[str, list[dict]]) -> dict:
                 trees.append([round(p.x * 10), round(p.y * 10)])
 
     marks3 = []
-    for raw, shown in LANDMARKS.items():
-        k = [j for j, b in enumerate(buildings) if b[2] == names.index(raw) + 1]
+    for raw, shown in titles.items():
+        k = [j for j, b in enumerate(buildings) if raw in names and b[2] == names.index(raw) + 1]
+        if not k:
+            continue  # dấu nhà có tên bị bỏ vì nằm trong lòng đường
         c = shapes[k[0]].representative_point()
         marks3.append({"name": shown, "at": [round(c.x * 10), round(c.y * 10), buildings[k[0]][0]]})
-    for n in ("Hồ Thạc Gián", "Hồ Vĩnh Trung"):
-        c = next(g for m, g in lakes if m == n).representative_point()
+    inside = {m: g.intersection(window) for m, g in lakes if m}
+    big = sorted((m for m in inside if inside[m].area > 1500), key=lambda m: (-inside[m].area, m))[:3]
+    for n in big if area.lakes is None else area.lakes:
+        c = (next(g for m, g in lakes if m == n) if area.lakes else inside[n]).representative_point()
         marks3.append({"name": n, "at": [round(c.x * 10), round(c.y * 10), 0]})
 
     return {
-        "meta": {"street": STREET, "origin": ORIGIN, "k": [round(KX, 2), KY], "window": WINDOW, "release": RELEASE,
+        "meta": {"street": title, "origin": ORIGIN, "k": [round(KX, 2), KY], "window": WINDOW, "release": release,
                  "buildings": len(buildings), "known": sum(1 - b[1] for b in buildings), "signs": len(signs),
                  "attribution": "© OpenStreetMap contributors, Microsoft, Google, Meta, Overture Maps Foundation"},
         "street": [[round(x * 10), round(y * 10)] for x, y in line.simplify(0.2).coords],
         "road": pack(road, 0.3), "walk": pack(walk), "green": pack(green, 0.4), "land": pack(land),
         "ground": pack(world.difference(water)),  # lót dưới cùng, che khe hở giữa các mảng
         "water": pack(water, 0.5), "marks": marks,
-        "names": [LANDMARKS[n] for n in names], "buildings": buildings, "ring": ring_boxes, "signs": signs,
+        "names": [titles[n] for n in names], "buildings": buildings, "ring": ring_boxes, "signs": signs,
         "trees": trees, "lamps": lamps, "landmarks": marks3,
     }
 
 
 def main() -> None:
     with ThreadPoolExecutor(len(LAYERS)) as ex:
-        data = dict(zip(LAYERS, ex.map(lambda k: fetch_rows(k, BBOX, RELEASE), LAYERS.values())))
+        data = dict(zip(LAYERS, ex.map(lambda k: fetch_rows(k, HAM_NGHI_BBOX, RELEASE), LAYERS.values())))
     scene = build(data)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(scene, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
