@@ -93,7 +93,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
           </section>)}
 
         {hud?.focus && <Brief f={hud.focus} photo={hud.focus.shot != null ? photos[hud.focus.shot] : undefined} onClose={act((e) => e.leave())} onTeam={(k) => engine.current?.setCam(`team:${k}`)} />}
-        {hud?.cam === "overview" && phase !== "ready" && phase !== "end" && !tried && <p className="hint3d">Bấm vào nhãn, đoạn đường hoặc bản đồ nhỏ để xem gần</p>}
+        {hud?.cam === "overview" && (phase === "search" || phase === "drive" || (phase === "scan" && hud.lanes.latest == null)) && !tried && <p className="hint3d">Bấm vào nhãn, đoạn đường hoặc bản đồ nhỏ để xem gần</p>}
 
         <canvas className="hud radar" ref={map} width={420} height={390} hidden={!hud || phase === "ready"} aria-label="Bản đồ nhỏ" />
 

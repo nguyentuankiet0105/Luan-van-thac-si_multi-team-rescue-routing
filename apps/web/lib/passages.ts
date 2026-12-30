@@ -32,7 +32,9 @@ export function specs(graph: Graph, id: number): Spec[] {
   return out;
 }
 export function streetOf(graph: Graph, id: number): string {
-  const e = graph.edges[id]; if (e.name) return e.name;
+  const e = graph.edges[id];
+  // Bản đồ gốc gắn tên phố cho cả vài nhánh rất hẹp đi vào giữa dãy nhà; nói rõ để không nhầm với phố lớn.
+  if (e.name) return e.name.startsWith("Đường ") && e.wall_m != null && e.wall_m < 5 ? `Nhánh hẹp ở ${e.name.replace(/^Đường /, "đường ")}` : e.name;
   const n = graph.edges.find((x) => x.name && (x.u === e.u || x.v === e.u || x.u === e.v || x.v === e.v));
   return `${e.cls === "service" ? "Kiệt" : "Đường"} chưa có tên${n ? `, gần ${n.name.replace(/^Đường /, "đường ")}` : ""}`;
 }
