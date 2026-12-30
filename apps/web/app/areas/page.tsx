@@ -69,7 +69,7 @@ export default function Areas() {
             <ul className="arealist">
               <li><div><b>Đường Hàm Nghi, Đà Nẵng</b><small>Địa bàn mặc định, có ảnh YOLO</small></div><span className="acts"><Link className="btn primary" href="/mission">Vào 3D</Link></span></li>
               {heads.map((h) => <li key={h.id}><div><b>{h.name}</b><small>{h.buildings.toLocaleString("vi-VN")} nhà, {h.people} người cần cứu{h.photos > 0 && `, ${h.photos} ảnh UAV`}</small></div>
-                <span className="acts"><Link className="btn primary" href={`/mission/?area=${h.id}`}>Vào 3D</Link><button className="btn" onClick={() => void edit(h.id)}>Sửa</button><button className="btn" onClick={() => void save(h.id)}>Lưu file</button><Remove onYes={() => void dropArea(h.id).then(reload)} /></span></li>)}
+                <span className="acts"><Link className="btn primary" href={`/mission/?area=${h.id}`}>Vào 3D</Link><Link className="btn" href={`/command/?area=${h.id}`}>Chỉ huy</Link><button className="btn" onClick={() => void edit(h.id)}>Sửa</button><button className="btn" onClick={() => void save(h.id)}>Lưu file</button><Remove onYes={() => void dropArea(h.id).then(reload)} /></span></li>)}
             </ul>
             <p className="muted">Địa bàn bạn tạo nằm trong trình duyệt này. Lưu thành file để mở ở máy khác hoặc gửi cho người khác.</p>
           </section>

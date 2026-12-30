@@ -121,6 +121,8 @@ class MMASSolver:
         tau = self.store.tau[:, K:] ** self.cfg.alpha
         w = [tau * (1.0 / (omega * tn + (1 - omega) * rn + 0.05)) ** self.cfg.beta  # [m, đội, size, n]
              for tn, rn in zip(x.tn, x.rn)]
+        if x.pull is not None:
+            w = [m * x.pull for m in w]
         load = np.tile(x.load, (m, 1))
         cur = np.tile(np.arange(K), (m, 1))
         t, f = np.zeros((m, K)), np.zeros((m, K))
@@ -185,6 +187,13 @@ class _Tensors:
         self.rest = self.people - extra * self.seats[:, None]  # số người trên xe lúc rời điểm, nếu tới bằng xe trống
         self.service = np.array(inst.service)
         self.tb, self.fb = np.array(inst.time_budget), np.array(inst.fuel_budget)
+
+        # Chế độ ưu tiên: điểm nặng ký và gần hết hạn hút kiến mạnh hơn. Không bật thì không nhân gì cả.
+        self.pull = None
+        if inst.weight:
+            slack = np.clip(np.array(inst.deadline), 0.0, None)
+            pull = np.array(inst.weight, float) * (1 + np.exp(-slack / 20))
+            self.pull = pull / max(pull.mean(), 1e-9)
 
         def legs(metric: int) -> tuple[np.ndarray, np.ndarray]:
             """Ma trận [đội, đỉnh, điểm] khi đi thẳng và khi ghé trạm, đã cộng các chuyến chạy thêm."""

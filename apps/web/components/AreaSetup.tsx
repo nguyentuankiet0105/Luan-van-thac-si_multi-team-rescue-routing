@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
+import { type Plea, read } from "@/lib/area/messages";
 import { readPhoto } from "@/lib/area/photos";
 import { type AreaFile, type LatLon, type Mark, type Options, type PhotoInput, REPORTS, type ReportKind, type Step } from "@/lib/area/types";
 import { num } from "@/lib/data";
@@ -14,6 +15,7 @@ export type Work = { s: Step; mb: number } | null;
 export type Draft = Omit<AreaFile, "run"> & { run?: AreaFile["run"] };
 type Tool = "site" | "station" | "report";
 const VEHICLES = [["heavy", "Xe hạng nặng"], ["pickup", "Bán tải"], ["motorbike", "Xe máy"], ["boat", "Xuồng"]] as const, MAX_TEAMS = 6, SNAP = 60;
+const LEVELS = ["Chờ được", "Cần sớm", "Nguy kịch"];
 export const NO_PHOTO: UavImage[] = [];
 
 export const Notes = ({ note, failed }: { note: string; failed: string }) => <div aria-live="polite">{note && <p className="okay">{note}</p>}{failed && <p className="error" role="alert">{failed}</p>}</div>;
@@ -37,8 +39,14 @@ export function AreaSetup({ d, set, conf, step, note, failed, plan, fail, back }
   const [reading, setReading] = useState<[number, number] | null>(null), [seen, setSeen] = useState("");
   const o = d.options, opt = (x: Partial<Options>) => set({ ...d, options: { ...o, ...x } }), count = (t: Tool) => d.marks.filter((m) => m.type === t).length, busy = !!step || !!reading;
 
+  const [raw, setRaw] = useState(""), [pleas, setPleas] = useState<Plea[] | null>(null), [placing, setPlacing] = useState<number | null>(null);
+  const edit = (i: number, x: Partial<Plea>) => setPleas((l) => l!.map((p, k) => (k === i ? { ...p, ...x } : p))), drop = (i: number) => { setPleas((l) => l!.filter((_, k) => k !== i)); setPlacing(null); };
+  const accept = (i: number, p: LatLon) => {
+    const near = snap(d, p), m = pleas![i]; fail(near ? "" : "Chỗ này không nằm sát đường nào trong khung. Hãy chọn chỗ khác trên bản đồ."); if (!near) return;
+    set({ ...d, marks: [...d.marks, { type: "site", ...near, people: m.people, urgency: m.urgency, ...(m.signs.length ? { note: m.signs.join(", ") } : {}) }] }); drop(i);
+  };
   const put = (p: LatLon) => {
-    if (busy) return;
+    if (busy) return; if (placing != null) { accept(placing, p); return; }
     const near = snap(d, p); fail(near ? "" : `Chỗ này cách đường quá ${SNAP} m. Hãy bấm sát một con đường trong khung.`); if (!near) return;
     const m: Mark = tool === "site" ? { type: "site", ...near, people } : tool === "station" ? { type: "station", ...near } : { type: "report", ...near, kind, level: kind === "flood_m" ? depth : 0.9 };
     set({ ...d, marks: [...d.marks, m] });
@@ -71,11 +79,23 @@ export function AreaSetup({ d, set, conf, step, note, failed, plan, fail, back }
             {tool === "site" && <label>Số người <input type="number" min={1} max={200} value={people} onChange={(e) => setPeople(Math.min(200, Math.max(1, Math.round(+e.target.value) || 1)))} /></label>}
             {tool === "report" && <label>Loại <select value={kind} onChange={(e) => setKind(e.target.value as ReportKind)}>{Object.entries(REPORTS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>}
             {tool === "report" && kind === "flood_m" && <label>Sâu <select value={depth} onChange={(e) => setDepth(+e.target.value)}>{[0.2, 0.4, 0.6, 1, 1.5].map((m) => <option key={m} value={m}>{num(m)} m</option>)}</select></label>}
-            <span className="muted">Bấm lên đường để đặt, bấm vào ký hiệu để xóa.</span>
+            <span className="muted">{placing != null && <b>Đang chọn chỗ cho tin số {placing + 1}. </b>}Bấm lên đường để đặt, bấm vào ký hiệu để xóa.</span>
           </div>
           <AreaMap lat={d.center[0]} lon={d.center[1]} size={d.size} graph={d.graph} marks={d.marks} photos={d.uav?.images ?? NO_PHOTO} onPick={put} onDrop={(i) => { if (!busy) set({ ...d, marks: d.marks.filter((_, k) => k !== i) }); }} />
         </div>
-        <aside className="side"><section className="panel form">
+        <aside className="side"><details className="panel form pleas"><summary>Đọc tin kêu cứu</summary>
+          <label>Dán các tin vào đây, mỗi tin cách nhau một dòng trống<textarea rows={5} value={raw} placeholder={"Nhà em ở kiệt 385 Nguyễn Văn Linh, 5 người, có bà ngoại bị liệt, nước tới ngực"} onChange={(e) => setRaw(e.target.value)} /></label>
+          <div className="row"><button className="btn primary" disabled={!raw.trim()} onClick={() => { setPleas(read(raw, d.graph)); setPlacing(null); }}>Đọc tin</button>{pleas && <button className="btn" onClick={() => { setRaw(""); setPleas(null); setPlacing(null); }}>Xóa các tin</button>}</div>
+          <p className="muted">Trang chỉ gợi ý theo từ khóa và có thể đọc sai, nên bạn cần xem lại từng tin trước khi đặt. Tin không rời khỏi máy bạn; số điện thoại không được lưu.</p>
+          {pleas && (pleas.length === 0 ? <p>Không còn tin nào chờ xem.</p> : <ol>{pleas.map((p, i) => <li key={p.text} data-on={placing === i}>
+            <p>{p.text}</p>
+            {p.doubt && <p className="warn">Tin này có thể không cần cứu.</p>}
+            <div className="row"><label>Số người<input type="number" min={1} max={200} value={p.people} onChange={(e) => edit(i, { people: Math.min(200, Math.max(1, Math.round(+e.target.value) || 1)), counted: true })} /></label>
+              <label>Mức<select value={p.urgency} onChange={(e) => edit(i, { urgency: +e.target.value as Plea["urgency"] })}>{LEVELS.map((t, k) => <option key={t} value={k}>{t}</option>)}</select></label></div>
+            <small>{[!p.counted && "Tin không nói số người", p.signs.length > 0 && `Dấu hiệu: ${p.signs.join(", ")}`, p.copies > 0 && `đã gộp ${p.copies} tin trùng`].filter(Boolean).join(". ")}</small>
+            <div className="row">{p.at && <button className="btn primary" disabled={busy} onClick={() => accept(i, p.at!)}>Đặt ở {p.street}{!p.sure && ", giữa đường"}</button>}<button className="btn" aria-pressed={placing === i} disabled={busy} onClick={() => setPlacing(placing === i ? null : i)}>{p.at ? "Chọn chỗ khác" : "Chọn chỗ trên bản đồ"}</button><button className="btn" onClick={() => drop(i)}>Bỏ qua</button></div>
+          </li>)}</ol>)}
+        </details><section className="panel form">
           <h2>Dữ liệu của địa bàn</h2>
           <dl className="have">
             <div><dt>Người cần cứu</dt><dd>{count("site") ? `${count("site")} điểm bạn đặt` : "Mô phỏng"}</dd></div>

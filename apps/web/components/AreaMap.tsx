@@ -41,8 +41,8 @@ export default function AreaMap({ lat, lon, size, graph, marks, photos, onPick, 
     if (!ctx) return; const { L, pins } = ctx; pins.clearLayers();
     for (const p of photos) L.polygon(p.footprint, { color: "#6a4ce2", weight: 2, fillOpacity: 0.2, interactive: false }).addTo(pins);
     marks.forEach((m, i) => {
-      const text = m.type === "site" ? String(m.people) : m.type === "station" ? "T" : "!", name = m.type === "site" ? `${m.people} người chờ cứu` : m.type === "station" ? "Trạm" : `${REPORTS[m.kind]}${m.kind === "flood_m" ? ` ${m.level.toLocaleString("vi-VN")} m` : ""}`;
-      L.marker([m.lat, m.lon], { title: `${name}. Bấm để xóa`, alt: name, icon: L.divIcon({ className: "", iconSize: [28, 28], html: `<span class="areapin" style="--tone:${TONE[m.type]}">${text}</span>` }) }).on("click", () => on.current.onDrop(i)).addTo(pins);
+      const text = m.type === "site" ? String(m.people) : m.type === "station" ? "T" : "!", name = m.type === "site" ? `${m.people} người chờ cứu${m.urgency ? `, ${["", "cần sớm", "nguy kịch"][m.urgency]}` : ""}${m.note ? ` (${m.note})` : ""}` : m.type === "station" ? "Trạm" : `${REPORTS[m.kind]}${m.kind === "flood_m" ? ` ${m.level.toLocaleString("vi-VN")} m` : ""}`;
+      L.marker([m.lat, m.lon], { title: `${name}. Bấm để xóa`, alt: name, icon: L.divIcon({ className: "", iconSize: [28, 28], html: `<span class="areapin${m.type === "site" && m.urgency ? ` pin-u${m.urgency}` : ""}" style="--tone:${TONE[m.type]}">${text}</span>` }) }).on("click", () => on.current.onDrop(i)).addTo(pins);
     });
   }, [ctx, marks, photos]);
   return <div className="mapwrap areamap"><div className="map" ref={box} />{bare && !graph && <p className="mapnote">Không tải được nền bản đồ. Vẫn chọn được khu bằng ô tìm kiếm hoặc tọa độ.</p>}</div>;

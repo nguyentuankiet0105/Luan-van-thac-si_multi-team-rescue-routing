@@ -53,6 +53,10 @@ pip install -e ".[data]"
 python scripts/area.py 16.4637 107.5905 --name "Bờ nam sông Hương, Huế" --out hue.json
 ```
 
+## Phòng chỉ huy
+
+Trang **Chỉ huy** cho bạn tự giao điểm cho từng đội rồi so với đàn kiến. Mở mục Tình huống để thử: đường chỉ biết khi UAV báo về, phải đi tìm người, ưu tiên người nguy cấp, xuồng chuyển người cho xe, UAV thả thuốc và nước, phương án chịu được bất ngờ, xin thêm xe. Diễn tập xong có thể phát lại trong 3D. Ở trang **Địa bàn**, mục Đọc tin kêu cứu biến tin nhắn thành điểm cần cứu sau khi bạn xác nhận.
+
 ## Lập kế hoạch cho tình huống mới
 
 ```bash
@@ -69,6 +73,7 @@ python -m research_core.experiments.cli suite               # 19 bộ, khoảng 
 python -m research_core.experiments.cli studies             # oracle, nghiệm chính xác, độ nhạy, ba phương tiện
 python -m research_core.experiments.cli wilcoxon --baseline mmas_plain --treatment mmas_warm
 python -m research_core.experiments.cli report              # bảng và hình vào artifacts/report
+python -m research_core.experiments.cli field               # diễn tập thực địa, tách riêng, khoảng một giờ với 4 nhân
 ```
 
 Cùng seed cho cùng kết quả, trừ các cột thời gian (ms). Kết quả và cách đọc: [docs/THUC-NGHIEM.md](docs/THUC-NGHIEM.md).
@@ -103,6 +108,7 @@ python scripts/rescuenet/samples.py                         # rút ảnh test ch
 
 ```bash
 pytest -q
+npm --prefix apps/web test
 ruff check .
 lint-imports
 ```

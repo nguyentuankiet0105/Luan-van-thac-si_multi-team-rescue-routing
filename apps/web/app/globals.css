@@ -193,3 +193,24 @@ input[type="text"], input[type="search"], input[type="number"] { font: inherit; 
 @media (max-width: 1100px) { .lanekey { display: none; } } @media (max-width: 760px) { .lane { left: 8px; right: 8px; width: auto; } }
 .try .find { font-size: 13.5px; } .try .find input { width: 64px; } .try .tryrow { margin: 10px 0; }
 @media (max-width: 600px) { .wings { display: none; } .goal .stats { gap: 2px 9px; font-size: 12.5px; } .goal .stats b { font-size: 14px; } .fleet .seg button { padding: 7px 13px; } .eye figcaption { font-size: 0; } .eye .rec { font-size: 11px; } .lane { bottom: 24px; } }
+
+/* Phòng chỉ huy */
+.leaflet-container .site i { position: absolute; top: -9px; right: -9px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--team); color: #fff; font: 700 10px/16px system-ui, sans-serif; text-align: center; }
+.leaflet-container .site-u1, .k-site.site-u1 { box-shadow: 0 0 0 4px #f0a12c99; } .leaflet-container .site-u2, .k-site.site-u2 { box-shadow: 0 0 0 4px #d13438b0; }
+.leaflet-container .site-done { box-shadow: 0 1px 3px #0005; } .leaflet-container .site-unseen { background: #7c8790; color: #fff; border-color: #7c8790; box-shadow: none; }
+.leaflet-container .site-hub { border-radius: 6px; background: #0a6e8a; border-color: #fff; color: #fff; } .leaflet-container .site-fed { outline: 3px solid #0a6e8a; outline-offset: 5px; }
+.leaflet-container .tower { background: #0a6e8a; color: #fff; border-radius: 5px; font: 600 11px/20px system-ui, sans-serif; text-align: center; }
+.carbody.small { width: 40px; height: 40px; } .carbody.small .art { width: 27px; } .aboard { position: absolute; right: -7px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--team); color: #fff; font-size: 11px; line-height: 18px; text-align: center; } .aboard[hidden] { display: none; }
+.k-road.dashed { height: 0; border-top: 4px dotted; background: none; }
+.hint { margin: 0; background: #e3edf9; border-radius: 8px; padding: 10px 14px; } .clock { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.journal { list-style: none; margin: 0; padding: 8px 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; min-height: 124px; font-size: 14px; } .journal li { padding: 2px 0; } .journal li:not(:first-child) { color: var(--muted); } .journal time { display: inline-block; min-width: 68px; font-weight: 600; } .journal [data-tone="bad"] time { color: var(--bad); } .journal [data-tone="good"] time { color: var(--good); }
+.orders { margin-top: 0; } .orders small, .check small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; } .orders button span:last-child { min-width: 0; }
+.check.wide { display: flex; gap: 10px; align-items: start; } .check.wide input { margin-top: 5px; } .side .row { margin: 10px 0 0; } .side details.form:not([open]) { display: block; } .side details fieldset { display: grid; gap: 14px; margin: 0; min-width: 0; }
+.versus { margin-top: 10px; } .versus th:not(:first-child), .versus td:not(:first-child) { text-align: right; padding-right: 4px; white-space: nowrap; } .versus [data-best="true"] { font-weight: 700; color: var(--good); }
+.high { margin: 0 0 8px; padding-left: 18px; font-size: 14px; max-height: 220px; overflow-y: auto; }
+.commandroom .mapwrap { height: calc(100vh - 340px); } .commandroom .shothead { margin-bottom: 0; }
+.pleas textarea { font: inherit; font-weight: 400; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; } .pleas:not([open]) { display: block; } .pleas ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 520px; overflow-y: auto; }
+.pleas li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; } .pleas li[data-on="true"] { border-color: var(--accent); background: #f2f7fd; } .pleas li small { color: var(--muted); } .pleas input[type="number"] { width: 90px; }
+.areapin.pin-u1 { box-shadow: 0 0 0 4px #f0a12c99; } .areapin.pin-u2 { box-shadow: 0 0 0 4px #d13438b0; }
+@media (max-width: 600px) { .commandroom .mapwrap { height: auto; min-height: 0; } .commandroom .map { height: 56vh; min-height: 320px; } .commandroom .maplegend { position: static; border-width: 1px 0 0; border-radius: 0; } }
+.studies details { border-top: 1px solid var(--line); padding: 4px 0; } .studies summary { font-weight: 600; padding: 8px 0; } .studies td small { color: var(--muted); white-space: nowrap; } .studies td small.sure { color: var(--ink); font-weight: 600; }

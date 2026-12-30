@@ -6,7 +6,7 @@ export type LatLon = { lat: number; lon: number };
 export const REPORTS = { flood_m: "Ngập", debris: "Đất đá", obstruction: "Vật cản", tree: "Cây đổ", collapse: "Nhà sập", fire: "Cháy", electric: "Rò điện" } as const;
 export type ReportKind = keyof typeof REPORTS;
 export type Mark =
-  | (LatLon & { type: "site"; people: number })
+  | (LatLon & { type: "site"; people: number; urgency?: 0 | 1 | 2; note?: string }) // `note` chỉ là lời tóm tắt tình trạng, không có tên hay số điện thoại
   | (LatLon & { type: "station" })
   | (LatLon & { type: "report"; kind: ReportKind; level: number });
 
@@ -29,7 +29,7 @@ export interface AreaFile extends Place, Planned {
 }
 export const DEFAULTS: Options = { seed: 11, intensity: "medium", n_sites: 16, events: 2, gap: 15, incidents: 2, minutes: 65, vehicles: ["heavy", "pickup", "motorbike", "boat"], simulate: true };
 
-export type Step = "data" | "python" | "place" | "plan";
+export type Step = "data" | "python" | "place" | "plan" | "field";
 export interface AskData { lat: number; lon: number; size: number }
 export interface GotData { release: string; rows: Uint8Array<ArrayBuffer>; tiles: Record<string, Uint8Array> }
 export type Reply<T> = { step: Step; mb?: number } | { done: T } | { error: string; known: boolean };

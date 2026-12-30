@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { PlayedLineChart } from "@/components/charts";
+import FieldStudies from "@/components/FieldStudies";
 import { Status } from "@/components/ui";
 import { num, useJson } from "@/lib/data";
 
@@ -68,6 +69,7 @@ export default function ReportPage() {
               <td>{k.wins} / {k.ties} / {k.losses}</td><td>{k.p_holm < 0.001 ? "< 0,001" : num(k.p_holm, 3)}</td></tr>))}</tbody>
         </table></div>
       </details>
+      <FieldStudies />
     </div>
   );
 }

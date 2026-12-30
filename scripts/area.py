@@ -22,6 +22,8 @@ except ImportError:  # chạy thẳng: python scripts/area.py
 
 from research_core.domain.models import NO_HAZARD, VEHICLES, Event, Hazard, Scenario, Team, VehicleType, VictimSite
 from research_core.experiments.artifact import build_artifact
+from research_core.experiments.field import DEADLINES
+from research_core.experiments.replay import rehearse_run
 from research_core.experiments.runner import SuiteConfig
 from research_core.hazard.generator import ScenarioSpec, generate
 from research_core.roadgraph.graph import RoadGraph, haversine_m
@@ -148,10 +150,13 @@ def make_scenario(graph: RoadGraph, o: dict) -> tuple[Scenario, ScenarioSpec]:
         sc = replace(sc, teams=_teams(vehicles, bases, minutes), bases=tuple(bases))
     if o.get("sites"):
         people: dict[int, int] = {}
+        urgency: dict[int, int] = {}  # vài tin cùng một chỗ thì lấy mức nặng nhất
         for i, p in enumerate(o["sites"]):
             v = _node(graph, p, f"Điểm cứu {i + 1}")
             people[v] = people.get(v, 0) + max(1, int(p.get("people", 1)))
-        sc = replace(sc, sites=tuple(VictimSite(f"N{i + 1:02}", v, c, round(4 + min(c, 8) * 1.0, 1), "user")
+            urgency[v] = max(urgency.get(v, 0), min(max(int(p.get("urgency") or 0), 0), 2))
+        sc = replace(sc, sites=tuple(VictimSite(f"N{i + 1:02}", v, c, round(4 + min(c, 8) * 1.0, 1), "user",
+                                                urgency[v], DEADLINES[urgency[v]])
                                      for i, (v, c) in enumerate(people.items())))
     extra: dict[int, Hazard] = {}
     for i, p in enumerate(o.get("reports") or ()):
@@ -204,6 +209,11 @@ def make_plan(graph: dict, options: dict, photos: list[dict] | None = None, name
     cfg = SuiteConfig("plan", spec, iterations=int(options.get("iterations", 60)))
     run = build_artifact(g.id, name or g.id, cfg, sc, g, ("mmas_warm",))
     return {"run": run, "uav": obs}
+
+
+def make_field(graph: dict, run: dict, options: dict) -> dict:
+    """Diễn tập thực địa trên một kế hoạch đã có, xem `research_core.experiments.replay`."""
+    return rehearse_run(RoadGraph.from_dict(graph), run, options)
 
 
 def main() -> None:

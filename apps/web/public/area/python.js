@@ -21,6 +21,8 @@ def serve(kind, args, rows, tiles):
                 f.write(rows.to_bytes())
             dem = area.GivenTiles({k: bytes(v) for k, v in tiles.to_py().items()})
             out = area.make_place(area.read_rows("/tmp/rows.json"), a["lat"], a["lon"], a["size"], a["name"], a["release"], a["id"], dem)
+        elif kind == "field":
+            out = area.make_field(a["graph"], a["run"], a["options"])
         else:
             out = area.make_plan(a["graph"], a["options"], a["photos"], a["name"])
         return json.dumps({"done": out}, ensure_ascii=False)

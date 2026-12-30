@@ -23,7 +23,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
   const engine = useRef<MissionEngine | null>(null), count = useRef(0);
   const [load, setLoad] = useState(0), [failed, setFailed] = useState<"" | "gpu" | "scene">(""), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
   const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [tried, setTried] = useState(false), [best, setBest] = useState<number | null>(null);
-  const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + s.people, 0), [run]);
+  const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + (s.source === "handover" ? 0 : s.people), 0), [run]), replay = !!run.notes;
   const name = scene.meta.name ?? "Đường Hàm Nghi, Đà Nẵng", bestKey = scene.meta.name ? `mission-best-${run.id}` : "mission-best";
   const street = scene.meta.street.replace(/^(Đường|Phố) /i, "");
   // Dữ liệu người dùng tự nhập (`source` là "user") và ảnh của họ được nói rõ, không gộp với phần mô phỏng.
@@ -62,8 +62,8 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
         {phase === "ready" && (
           <div className="cover"><div className="card">
             <p className="eyebrow">{name}</p>
-            <h1>Nhiệm vụ cứu hộ</h1>
-            <p>{state} Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường đón người và đưa về trạm.</p>
+            <h1>{replay ? "Phát lại diễn tập" : "Nhiệm vụ cứu hộ"}</h1>
+            {replay ? <p>Đây là lần diễn tập bạn vừa chạy ở Phòng chỉ huy. UAV quét khu phố trước, sau đó các đội đi đúng như trong diễn tập, kể cả những lần gặp đường bị chặn.</p> : <p>{state} Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường đón người và đưa về trạm.</p>}
             {hud && <FleetPick run={run} size={hud.fleet.size} onSize={(n) => engine.current?.setFleet(n)} smart={hud.fleet.smart} onSmart={(on) => engine.current?.setSmart(on)} />}
             <div className="row"><button className="go" onClick={act((e) => e.begin(false))}>Tự lái UAV</button><button className="go ghost" onClick={act((e) => e.begin(true))}>Để UAV tự bay</button></div>
             <p className="keys"><span><kbd>W</kbd><kbd>S</kbd> tiến, lùi</span><span><kbd>A</kbd><kbd>D</kbd> xoay</span><span><kbd>E</kbd><kbd>Q</kbd> lên, xuống</span><span><kbd>Shift</kbd> tăng tốc</span></p>
@@ -123,7 +123,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
             <p>Sau {num(hud.minute, 0)} phút mô phỏng{run.epochs.length > 1 && ` và ${run.epochs.length - 1} lần nước lên`}. {hud.saved < total ? "Số còn lại nằm sau các đoạn đường bị chặn, hoặc đội không còn đủ thời gian và nhiên liệu." : "Không ai bị bỏ lại."}{hud.home < hud.saved && ` ${hud.saved - hud.home} người còn ở cùng đội vì mọi lối về trạm đều bị chặn.`}</p>
             <ul className="score">{hud.teams.map((t, k) => <li key={k}><i style={{ background: TEAM_TONES[k] }} />{run.vehicles[run.teams[k].vehicle]}<b>{t.people} người</b></li>)}</ul>
             {hud.byHand && <p>Bạn tự lái quét xong khu phố trong <b>{clock(hud.time)}</b>. {best && best < hud.time ? `Kỷ lục trên máy này là ${clock(best)}.` : "Đây là kỷ lục mới trên máy này."}</p>}
-            <div className="row"><button className="go" onClick={again}>Chơi lại</button></div>
+            <div className="row"><button className="go" onClick={again}>Chơi lại</button><Link className="go ghost" href={scene.meta.name ? `/command/?area=${run.id.replace(/-dien-tap$/, "")}` : "/command"}>{replay ? "Về Phòng chỉ huy" : "Tự làm chỉ huy"}</Link></div>
           </div></div>)}
 
         {!playing && phase !== "ready" && phase !== "end" && <button className="paused" onClick={() => setPlaying(true)}>Đang tạm dừng. Bấm để chơi tiếp</button>}
@@ -141,6 +141,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
         {phase === "scan" && hud && <div className="seg step" role="group" aria-label="Số UAV"><button aria-label="Bớt một UAV" disabled={hud.fleet.size <= 1} onClick={act((e) => e.setFleet(hud.fleet.size - 1))}>−</button><span>{hud.fleet.size} UAV</span><button aria-label="Thêm một UAV" disabled={hud.fleet.size >= MOST} onClick={act((e) => e.setFleet(hud.fleet.size + 1))}>+</button></div>}
         {playable && hud && hud.lanes.total > 0 && <button className="btn" aria-pressed={hud.layer} onClick={act((e) => e.setLayer(!hud.layer))}>{hud.layer ? "Ẩn màu kiệt" : "Hiện màu kiệt"}</button>}
         <span className="grow" />
+        <Link className="btn" href={scene.meta.name ? `/command/?area=${run.id.replace(/-dien-tap$/, "")}` : "/command"}>Phòng chỉ huy</Link>
         <Link className="btn" href="/areas">Đổi địa bàn</Link>
         <div className="seg" role="group" aria-label="Thời điểm"><button aria-pressed={!night} onClick={() => setNight(false)}>Ngày</button><button aria-pressed={night} onClick={() => setNight(true)}>Đêm</button></div>
         <button className="btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? "Bật tiếng" : "Tắt tiếng"}</button>
@@ -161,6 +162,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
           {typed && <li>Bạn nhập: vị trí và số người cần cứu.</li>}
           <li>Mô phỏng: {typed ? "" : "người gặp nạn, "}mực nước, cây đổ, nhà sập, đám cháy và rò điện do bộ sinh kịch bản tạo ra{scene.meta.name && ", trừ những chỗ bạn tự báo"}. Mặt đất coi như phẳng.</li>
           <li>Giả định: mỗi chuyến {run.teams.map((t) => `${run.vehicles[t.vehicle].toLowerCase()} chở ${t.seats} người`).join(", ")}, chưa tính thời gian cho người xuống xe ở trạm.</li>
+          {replay && <li>Diễn tập: tuyến của các đội lấy từ Phòng chỉ huy. Ngoài đời, UAV quét và các đội đi cùng lúc; ở đây chiếu lần lượt cho dễ theo dõi.</li>}
           <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội, kể cả lúc nào xe đầy phải về trạm. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
         </ul>
       </details>

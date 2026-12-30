@@ -120,8 +120,8 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
         "teams": [{"id": t.id, "vehicle": t.vehicle.value, "node": t.depot_node, "time_budget": t.time_budget_min,
                    "fuel_budget": t.fuel_budget, "seats": VEHICLES[t.vehicle].seats} for t in sc.teams],
         "stations": list(sc.stations),
-        "sites": [{"id": s.id, "node": s.node, "people": s.people, "service": s.service_min, "source": s.source}
-                  for s in sc.sites],
+        "sites": [{"id": s.id, "node": s.node, "people": s.people, "service": s.service_min, "source": s.source,
+                   **({"urgency": s.urgency, "deadline": s.deadline_min} if s.urgency else {})} for s in sc.sites],
         "epochs": epochs,
         **_survey(graph, sc),
     }

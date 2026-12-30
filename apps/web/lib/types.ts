@@ -6,7 +6,13 @@ export interface RunSummary {
   uav: boolean; hv: number[]; pareto_size: number;
 }
 /** `visits`: các đỉnh mỗi đội lần lượt ghé: từ K là điểm nạn nhân, từ K + n là trạm. */
-export interface Plan { obj: [number, number, number]; routes: number[][]; visits: number[][] }
+export interface Plan { obj: [number, number, number]; routes: number[][]; visits: number[][]; stops?: Stop[][] }
+/** Một lần dừng: ở điểm `site` thì đón `took` người, về trạm (không có `site`) thì trả `-took` người. `load` là số người trên xe khi rời đi.
+    `handover` là điểm trung chuyển nơi xuồng trả người. Diễn tập thực địa ghi sẵn các lần dừng trong artifact, kế hoạch thường thì suy ra từ `visits`. */
+export interface Stop { site?: number; handover?: number; leg: Leg; arrive: number; leave: number; took: number; load: number; again?: boolean }
+/** Điều sở chỉ huy nhận được trong lúc diễn tập, `t` là phút kể từ đầu. */
+export interface Note { t: number; kind: "event" | "plan" | "surprise" | "found" | "handover"; team?: number; edge?: number; site?: number; people?: number; edges?: number; sites?: number }
+export interface Drop { site: number; leave: number; t: number; until: number; back: number }
 export interface Leg { p: number[]; t: number; r: number; f: number }
 /** Một vòng lặp được ghi lại, tuyến ghi theo kiểu `visits`: nghiệm vừa thử, nghiệm tốt nhất (nếu đổi) và các phương án mới tìm thấy. */
 export interface TraceStep { tried: number[][][]; found: [number, number, number][]; best?: number[][] }
@@ -32,7 +38,7 @@ export interface Epoch {
   teams: TeamStart[];
 }
 export interface Team { id: string; vehicle: string; node: number; time_budget: number; fuel_budget: number; seats: number }
-export interface Site { id: string; node: number; people: number; service: number; source: string }
+export interface Site { id: string; node: number; people: number; service: number; source: string; urgency?: number; deadline?: number }
 export interface Run {
   id: string; title: string; note: string; graph: string; scenario: string; scenario_seed: number;
   algo_seed: number; iterations: number; intensity: string; algorithms: string[];
@@ -40,6 +46,8 @@ export interface Run {
   /** Chỉ có khi đồ thị đã khảo sát kiệt hẻm: xe nào không đi bình thường được dù không có sự cố, và phương án bay quét. */
   access?: Record<string, Record<string, { s: EdgeState; why: string[] }>>;
   fleet?: FleetPlan;
+  /** Chỉ có ở bản phát lại một lần diễn tập thực địa. */
+  notes?: Note[]; drops?: Drop[];
 }
 /** `fleets[k - 1]` là phương án cho k UAV. `alleys`: ±(id cạnh + 1), dấu âm là bay ngược chiều cạnh. */
 export interface FleetPlan {
