@@ -110,13 +110,17 @@ class TerrainTiles:
         y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
         key = int(x), int(y)
         if key not in self.cache:
-            from PIL import Image
-
-            with urllib.request.urlopen(self.URL.format(z=self.z, x=key[0], y=key[1]), timeout=60) as r:
-                self.cache[key] = Image.open(io.BytesIO(r.read())).convert("RGB")
-        img = self.cache[key]
-        r, g, b = img.getpixel((min(int((x - key[0]) * 256), 255), min(int((y - key[1]) * 256), 255)))
+            self.cache[key] = self.load(*key)
+        r, g, b = self.cache[key](min(int((x - key[0]) * 256), 255), min(int((y - key[1]) * 256), 255))
         return max(r * 256 + g + b / 256 - 32768, 0.0)
+
+    def load(self, x: int, y: int):
+        """Hàm trả về màu (r, g, b) của từng điểm ảnh trong mảnh bản đồ này."""
+        from PIL import Image
+
+        with urllib.request.urlopen(self.URL.format(z=self.z, x=x, y=y), timeout=60) as r:
+            img = Image.open(io.BytesIO(r.read())).convert("RGB")
+        return lambda i, j: img.getpixel((i, j))
 
 
 def overture_graph(graph_id: str, bbox, release: str, classes: set[str] = DRIVABLE, prune_m: float = 0.0,

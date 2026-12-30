@@ -106,8 +106,15 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
     def ring(coords):
         return dm(list(coords)[:-1])
 
+    def thin(g, tol):
+        try:
+            return g.simplify(tol)
+        except shapely.errors.GEOSException:  # bản GEOS trong trình duyệt có lúc lỗi ở vài mảng: để nguyên mảng đó
+            parts = polys(g)
+            return shapely.MultiPolygon([q for p in parts for q in polys(thin(p, tol))]) if len(parts) > 1 else g
+
     def pack(g, tol=0.15):
-        return [[ring(r.coords) for r in (p.exterior, *p.interiors)] for p in polys(g.simplify(tol))]
+        return [[ring(r.coords) for r in (p.exterior, *p.interiors)] for p in polys(thin(g, tol))]
 
     def name(r):
         return (r["names"] or {}).get("primary") or ""
@@ -157,6 +164,8 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
                          and "Polygon" in geom(r).geom_type]).intersection(world)
     shore = unary_union([g for _, g in lakes]).buffer(9).intersection(window)  # dải cỏ quanh hồ, minh họa
     green = unary_union([green, shore]).difference(unary_union([water, road, walk]))
+    for g in (water, window, road):
+        shapely.prepare(g)  # hỏi đi hỏi lại nhiều lần
     near = window.buffer(250, join_style="mitre")  # ngoài vùng này chỉ còn lòng đường và mặt đất lót
     walk, green = walk.intersection(near), green.intersection(near)
     land = near.difference(unary_union([water, road, walk, green]))
@@ -229,7 +238,25 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
         buildings.append([round(height * 10), int(estimated), names.index(label) + 1 if label else 0, i, rank, flat])
         shapes.append(poly)
 
+    def far_off(b):  # xa quá RING thì không dựng, khỏi đọc hình
+        return (b["xmin"] - ORIGIN[0]) * KX > RING or (b["xmax"] - ORIGIN[0]) * KX < -RING \
+            or (b["ymin"] - ORIGIN[1]) * KY > RING or (b["ymax"] - ORIGIN[1]) * KY < -RING
+
+    # Cắt nhà khỏi lòng đường: chỉ so với phần đường quanh đó, nhanh hơn nhiều so với cả mạng đường
+    on_road, pieces = shapely.prepared.prep(road).intersects, {}
+
+    def road_near(g):
+        x0, y0, x1, y1 = g.bounds
+        cell = int(x0 // 100), int(y0 // 100)
+        reach = 100 + 100 * math.ceil(max(x1 - x0, y1 - y0) / 100)
+        if (*cell, reach) not in pieces:
+            x, y = cell[0] * 100, cell[1] * 100
+            pieces[*cell, reach] = road.intersection(box(x - 1, y - 1, x + reach + 1, y + reach + 1))
+        return pieces[*cell, reach]
+
     for r in sorted(rows["building"], key=lambda r: r["id"]):
+        if far_off(r["bbox"]):
+            continue
         g = biggest(geom(r).buffer(0))
         if g is None or g.area < 12 or water.contains(g.centroid):
             continue
@@ -242,7 +269,7 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
                                    round(math.degrees(math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]))),
                                    round((2 + int(chance(r["id"]) * 4)) * FLOOR)])
             continue
-        clipped = biggest(g.difference(road))
+        clipped = biggest(g.difference(road_near(g))) if on_road(g) else g
         if clipped is None or clipped.area < 0.45 * g.area:
             continue  # dấu nhà nằm gần hết trong lòng đường: lỗi nhận dạng từ ảnh vệ tinh
         label = name(r) if name(r) in titles else ""
