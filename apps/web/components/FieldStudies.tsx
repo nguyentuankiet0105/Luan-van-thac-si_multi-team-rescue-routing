@@ -9,7 +9,7 @@ const SAVED: Column = ["saved", "Người được đón", 1], WAIT: Column = ["
 /** Mỗi thí nghiệm: câu hỏi, câu trả lời viết sau khi đọc số liệu, và các cột đáng xem. */
 const STUDIES: [key: string, question: string, answer: string, columns: Column[]][] = [
   ["thong-tin", "Thêm UAV thì cứu được nhiều hơn không?", "Khi đã có bản đồ ngập từ đầu, UAV giúp xe ít đâm vào đường chặn hơn nhiều, nhưng số người được đón gần như không đổi. Bắt các đội chờ UAV quét xong thì số người được đón giảm một nửa.", [SAVED, WAIT, CLASH]],
-  ["chua-biet-ngap", "Nếu lúc đầu chưa ai biết chỗ nào ngập thì sao?", "UAV có ích hơn hẳn: 3 UAV đón thêm khoảng 1,6 người, 6 UAV thêm khoảng 2,4 người.", [SAVED, WAIT, CLASH]],
+  ["chua-biet-ngap", "Nếu lúc đầu chưa ai biết chỗ nào ngập thì sao?", "Lúc này UAV mới giúp cứu thêm được người: 3 UAV đón thêm khoảng 1,6 người, 6 UAV thêm khoảng 2,4 người.", [SAVED, WAIT, CLASH]],
   ["tim-nguoi", "Nếu phải bay đi tìm người kẹt thì sao?", "Biết vị trí người kẹt quan trọng hơn mọi yếu tố khác đã thử. Khoảng cách lớn hay nhỏ còn tùy giả định camera và điện thoại tìm được bao nhiêu người.", [SAVED, WAIT, DUE]],
   ["nguy-cap", "Ưu tiên người nguy cấp thì được gì, mất gì?", "Người nguy kịch chờ ít hơn 14 phút, thêm khoảng 6 người cần gấp được đón kịp hạn, mà tổng số người được đón không giảm. Cách này đổi mục tiêu của bài toán.", [SAVED, DUE, ["wait_2", "Người nguy kịch chờ (phút)", 1]]],
   ["trung-chuyen", "Xuồng trả người ở mép nước có lợi không?", "Có được có mất: đón thêm hơn 1 người, nhưng ít hơn khoảng 3 người về tới trạm trong giờ, vì có người còn đợi xe ở mép nước.", [SAVED, ["home", "Đã về tới trạm", 1], WAIT]],

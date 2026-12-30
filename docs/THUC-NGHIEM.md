@@ -120,11 +120,11 @@ UAV có ích hơn. So với không có UAV (59,8 người), 3 UAV đón thêm 1,
 
 ### 8.3. Phải đi tìm người kẹt
 
-Biết vị trí người kẹt quan trọng hơn mọi yếu tố khác đã thử. Với 3 UAV: chỉ dùng camera đón được 38,4 người, thêm dò điện thoại 54,9 người, có sẵn tin báo 62,2 người (đều p < 0,001). Khoảng cách này phụ thuộc trực tiếp vào giả định camera thấy 60% nhóm người và 80% nhóm còn điện thoại bật, nên chỉ đọc theo hướng, không đọc theo độ lớn.
+Biết vị trí người kẹt quan trọng hơn mọi yếu tố khác đã thử. Với 3 UAV: chỉ dùng camera đón được 38,4 người, thêm dò điện thoại 54,9 người, có sẵn tin báo 62,3 người (đều p < 0,001). Khoảng cách này phụ thuộc trực tiếp vào giả định camera thấy 60% nhóm người và 80% nhóm còn điện thoại bật, nên chỉ đọc theo hướng, không đọc theo độ lớn.
 
 ### 8.4. Ưu tiên người nguy cấp
 
-Thay số điểm bỏ lại bằng tổn thất có trọng số: thời gian chờ của người nguy kịch giảm từ 22,7 còn 8,7 phút, số người cần gấp được đón kịp hạn tăng từ 24,1 lên 30,5 trong 32,8 (hơn ở 55/60 kịch bản, không thua kịch bản nào). Tổng số người được đón không giảm mà tăng 1,2 (0,2 đến 2,3; p = 0,028), vì trọng số tính theo số người còn cách cũ đếm điểm. Cách này **đổi mục tiêu của bài toán**, cần giảng viên hướng dẫn đồng ý; trọng số và hạn là quy ước.
+Thay số điểm bỏ lại bằng tổn thất có trọng số: thời gian chờ của người nguy kịch giảm từ 22,7 còn 8,7 phút, số người cần gấp được đón kịp hạn tăng từ 24,2 lên 30,5 trong 32,8 (hơn ở 55/60 kịch bản, không thua kịch bản nào). Tổng số người được đón không giảm mà tăng 1,2 (0,2 đến 2,3; p = 0,028), vì trọng số tính theo số người còn cách cũ đếm điểm. Cách này **đổi mục tiêu của bài toán**, cần giảng viên hướng dẫn đồng ý; trọng số và hạn là quy ước.
 
 ### 8.5. Xuồng trả người ở mép nước
 
