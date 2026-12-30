@@ -75,7 +75,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
             {phase === "scan" && <>
               <div className="meter"><i style={{ width: `${hud.scanned * 100}%` }} /></div>
               {hud.lanes.total > 0 && <div className="meter lanes"><i style={{ width: `${(hud.lanes.done / hud.lanes.total) * 100}%` }} /></div>}
-              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> khu phố</span>{hud.lanes.total > 0 && <span><b>{hud.lanes.done}/{hud.lanes.total}</b> đoạn kiệt</span>}<span><b>{hud.people}/{total}</b> người</span><span><b>{clock(hud.time)}</b></span></div>
+              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> khu phố</span>{hud.lanes.total > 0 && <span><b>{hud.lanes.done}/{hud.lanes.total}</b> kiệt</span>}<span><b>{hud.people}/{total}</b> người</span><span><b>{clock(hud.time)}</b></span></div>
               {!hud.auto && <p className="wide">{hud.people < total ? "Bay tới vòng cam nhấp nháy trên bản đồ nhỏ: đó là tín hiệu kêu cứu gần nhất." : hud.scanned < 0.7 ? "Đã tìm đủ người. Quét thêm vùng tối tới khi đạt 70%." : "Hạ thấp dưới 80 m và bay dọc các kiệt để đo bề rộng."}</p>}
               <div className="wings" role="group" aria-label="Chọn UAV để theo dõi">{hud.fleet.jobs.map((j, i) => <button key={i} aria-pressed={hud.fleet.lead === i} onClick={act((e) => e.setLead(i))}>UAV {i + 1}<small>{!hud.auto && hud.fleet.lead === i ? "bạn lái" : JOB[j]}</small></button>)}</div>
             </>}
@@ -104,7 +104,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
 
         {flying && !hud?.focus && hud?.shot != null && photos[hud.shot] && <div className="hud snap" key={hud.shot}><Photo img={photos[hud.shot]} /></div>}
 
-        {phase === "scan" && hud?.lanes.latest != null && !hud.focus && <Lane run={run} graph={graph} id={hud.lanes.latest} />}
+        {phase === "scan" && hud?.lanes.latest != null && hud.shot == null && !hud.focus && <Lane run={run} graph={graph} id={hud.lanes.latest} />}
         {hud?.layer && hud.lanes.total > 0 && phase !== "ready" && phase !== "end" && <ul className="hud lanekey" aria-label="Màu của kiệt hẻm">{SIZES.map((v, k) => <li key={v.id}><i style={{ background: v.color }} />{fitText(k)}</li>)}</ul>}
 
         <ul className="toasts" aria-live="polite">{toasts.map((t) => <li key={t.id} className={t.tone}>{t.text}</li>)}</ul>
@@ -193,7 +193,7 @@ function FleetPick({ run, size, onSize }: { run: Run; size: number; onSize: (n: 
   );
 }
 function Specs({ list }: { list: Spec[] }) {
-  return <dl className="specs">{list.map((s) => <div key={s.name}><dt>{s.name}</dt><dd><b>{s.value}</b> <small data-origin={s.origin}>{ORIGIN[s.origin]}</small></dd></div>)}</dl>;
+  return <dl className="specs">{list.map((s) => <div key={s.name}><dt>{s.name}</dt><dd><b>{s.value}</b>{/\d/.test(s.value) && <> <small data-origin={s.origin}>{ORIGIN[s.origin]}</small></>}</dd></div>)}</dl>;
 }
 /** Đoạn kiệt vừa quét xong. */
 function Lane({ run, graph, id }: { run: Run; graph: Graph; id: number }) {

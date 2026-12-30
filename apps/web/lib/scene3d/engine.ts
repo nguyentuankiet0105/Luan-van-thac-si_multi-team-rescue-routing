@@ -134,7 +134,7 @@ export class MissionEngine {
     });
     this.passages = new Passages(run.fleet?.edges ?? [], this.lines, (id) => tone(largest(run, id))); this.scene.add(this.passages.mesh);
     this.fleet = new Fleet(this.field, this.lines, run.fleet, (p) => this.vec(p), (id) => this.passages.done.has(id), this.stations[0]?.at ?? new THREE.Vector3());
-    this.fleet.drones.forEach((d, i) => { this.scene.add(d.g); this.tag(`UAV ${i + 1}`, d.g.position, "uav3d", () => d.g.visible && this.phase !== "ready" && this.phase !== "end" && !(i === this.fleet.lead && this.cam === "uav"), 1600, () => this.setLead(i)); });
+    this.fleet.drones.forEach((d, i) => { this.scene.add(d.g); this.tag(`UAV ${i + 1}`, d.g.position, "uav3d", () => d.g.visible && this.phase !== "ready" && this.phase !== "end", 1600, () => this.setLead(i)); });
     for (let i = 0; i < 8; i++) { const l = { id: -1, at: new THREE.Vector3(), el: null as unknown as HTMLElement }; this.lanes.push(l); l.el = this.tag("", l.at, "lane3d", () => l.id >= 0 && this.passages.mesh.visible, 700, () => this.look({ kind: "road", id: l.id })); }
     run.sites.forEach((s, i) => {
       const [lat, lon] = graph.nodes[s.node], v = this.vec([lat, lon]), wet = graph.edges.some((e, k) => (e.u === s.node || e.v === s.node) && (first.edges[k]?.h.flood_m ?? 0) > 0.35);

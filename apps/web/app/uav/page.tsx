@@ -1,10 +1,11 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Status } from "@/components/ui";
 import { Legend, LiveShot, UavShot } from "@/components/UavShot";
 import { dataUrl, num, useJson } from "@/lib/data";
 import type { Evaluation, Graph, Observations } from "@/lib/types";
+import { groundWidth, roadWidthPx } from "@/lib/width";
 import { CLASSES, detect, type Live, MIN_ROAD, verdict } from "@/lib/yolo";
 
 const UavMap = dynamic(() => import("@/components/UavMap"), { ssr: false, loading: () => <div className="mapwrap" /> });
@@ -41,6 +42,7 @@ export default function Uav() {
             {real && <li><span>Người gán nhãn</span><span className={`state ${real}`}>{verdict(img.truth!.blocked).text}</span></li>}
             {real && real !== said.state && <li><b>YOLO nhận sai ảnh này.</b></li>}
           </ul>
+          {img.road_width_m != null && <p><b>Mặt đường rộng khoảng {num(img.road_width_m)} m.</b> <span className="muted">Ước lượng từ mặt nạ YOLO, với độ cao bay {num(img.pose.altitude_m, 0)} m cũng là ước lượng.</span></p>}
           <Legend only={[...new Set(img.detections.map((d) => d.cls))]} />
           <label className="check"><input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} /> Chỉ xem ảnh gốc</label>
           <p className="muted">Ảnh chụp ở Florida sau bão Michael (10/2018), không phải ở Đà Nẵng. Vị trí đặt trên bản đồ là mô phỏng. {data.source}</p>
@@ -54,6 +56,7 @@ export default function Uav() {
 
 /** Chạy mô hình ngay trong trình duyệt, trên ảnh có sẵn hoặc ảnh của người xem. */
 function Try({ images, conf }: { images: string[]; conf: number }) {
+  const [high, setHigh] = useState("55"), [fov, setFov] = useState("66");
   const [shot, setShot] = useState<{ src: string; own: boolean }>(), [live, setLive] = useState<Live | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState("");
   const file = useRef<HTMLInputElement>(null), turn = useRef(0), next = useRef(0), own = useRef("");
   useEffect(() => () => URL.revokeObjectURL(own.current), []);
@@ -66,6 +69,8 @@ function Try({ images, conf }: { images: string[]; conf: number }) {
   const sample = () => { const src = dataUrl(`/api/uav/images/${images[next.current++ % images.length]}`); void run(src, () => fetch(src).then((r) => r.blob()), false); };
   const open = (f?: File) => { if (!f) return; URL.revokeObjectURL(own.current); own.current = URL.createObjectURL(f); void run(own.current, async () => f, true); };
   const count = new Map<string, number>(); for (const d of live?.detections ?? []) count.set(d.cls, (count.get(d.cls) ?? 0) + 1);
+  const px = useMemo(() => live && live.road.seen >= MIN_ROAD ? roadWidthPx(Uint8Array.from(live.mask, (id) => +(id > 0 && ["road_clear", "road_blocked", "vehicle"].includes(live.detections[id - 1].cls))), live.maskWidth, live.maskHeight) : null, [live]);
+  const alt = Number(high.replace(",", ".")), angle = Number(fov.replace(",", ".")), wide = live && px && alt > 0 && angle > 0 && angle < 170 ? (px * groundWidth(alt, angle)) / live.maskWidth : null;
   const said = live && verdict(live.road.seen >= MIN_ROAD ? live.road.blocked : null);
   return (
     <section className="panel" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); open(e.dataTransfer.files[0]); }}>
@@ -83,6 +88,8 @@ function Try({ images, conf }: { images: string[]; conf: number }) {
           {failed && <p className="error">{failed}</p>}
           {live && said && <>
             <p><span className={`state ${said.state}`}>{said.text}</span></p>
+            <div className="tryrow"><label className="find">Độ cao bay (m) <input inputMode="decimal" value={high} onChange={(e) => setHigh(e.target.value)} /></label><label className="find">Góc nhìn ngang (độ) <input inputMode="decimal" value={fov} onChange={(e) => setFov(e.target.value)} /></label></div>
+            {wide ? <><p><b>Mặt đường rộng khoảng {num(wide)} m.</b> {wide >= 3.5 ? "Đủ rộng cho xe hạng nặng" : wide >= 2.4 ? "Vừa bán tải, xe hạng nặng không vào được" : wide >= 0.8 ? "Chỉ vừa xe máy" : "Chỉ đi bộ được"}, xét riêng bề rộng.</p><p className="muted">Độ cao nhập sai 10% thì bề rộng cũng sai 10%. Ảnh chụp từ trên không cho biết khoảng trống phía trên đường.</p></> : <p className="muted">Không đo được bề rộng: ảnh không thấy đủ mặt đường, hoặc độ cao và góc nhìn chưa hợp lệ.</p>}
             <ul className="verdicts">{count.size ? [...count].sort((a, b) => b[1] - a[1]).map(([k, n]) => <li key={k}><span className="swatch"><i style={{ background: CLASSES[k].color }} />{CLASSES[k].name}</span><b>{n}</b></li>) : <li>Không nhận ra đối tượng nào.</li>}</ul>
             <p className="muted">Xử lý trong {num(live.ms / 1000, 1)} giây.</p></>}
         </div>

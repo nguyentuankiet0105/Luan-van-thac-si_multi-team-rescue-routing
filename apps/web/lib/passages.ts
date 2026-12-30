@@ -26,6 +26,7 @@ export const fitText = (k: number) => (k === 0 ? "Mọi loại xe" : k === 3 ? "
 export function specs(graph: Graph, id: number): Spec[] {
   const e = graph.edges[id], out: Spec[] = [];
   if (e.wall_m != null) out.push({ name: "Hẹp nhất giữa hai dãy nhà", value: `${num(e.wall_m)} m`, origin: "map" });
+  else if (e.clearance_m != null) out.push({ name: "Hẹp nhất giữa hai dãy nhà", value: "không đo được", origin: "map" });
   out.push({ name: "Lòng đường xe đi được", value: `${num(e.width)} m`, origin: e.width_source === "map" ? "estimate" : "assumed" });
   if (e.clearance_m != null) out.push({ name: "Khoảng trống phía trên", value: `${num(e.clearance_m)} m`, origin: e.clearance_source === "measured" ? "field" : "assumed" });
   return out;
