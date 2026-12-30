@@ -10,7 +10,8 @@ from research_core.roadgraph.passability import PassabilityLayer
 g = get_graph("danang-hamnghi")
 out = []
 for seed in [*range(1000, 1015), *range(2000, 2040)]:
-    sc = generate(g, ScenarioSpec(g.id, n_sites=16, n_events=2, event_gap_min=15, time_budget_min=65, incidents=3), seed)
+    spec = ScenarioSpec(g.id, n_sites=16, n_events=2, event_gap_min=15, time_budget_min=65, incidents=3)
+    sc = generate(g, spec, seed)
     layer = PassabilityLayer(g, sorted({t.vehicle for t in sc.teams}))
     land = [v for v in layer.vehicles if v.value != "boat"]
     steps = []
