@@ -15,6 +15,8 @@ const dist = (p: THREE.Vector3, q: V2) => Math.hypot(q.x - p.x, q.y - p.z);
 export class Fleet {
   readonly drones = Array.from({ length: MOST }, () => new Drone());
   size = 4; lead = 0;
+  /** Chế độ quét ưu tiên (scout.ts): trả về điểm nên bay tới, hoặc null thì theo luống như thường. */
+  guide?: (at: THREE.Vector3, taken: { x: number; z: number }[]) => { x: number; z: number } | null;
   private pilots: Pilot[] = [];
   constructor(private field: ScanField, private lines: Polyline[], private plan: FleetPlan | undefined, private vec: (p: [number, number]) => THREE.Vector3, private surveyed: (id: number) => boolean, private home: THREE.Vector3) { this.reset(); }
 
@@ -52,6 +54,8 @@ export class Fleet {
   }
   private next(i: number) {
     const q = this.pilots[i], at = this.drones[i].g.position; q.code = 0; q.job = "idle";
+    const aim = this.guide?.(at, this.pilots.flatMap((o, k) => (k < this.size && k !== i && o.job === "sweep" && o.path.length ? [{ x: o.path[o.path.length - 1].p.x, z: o.path[o.path.length - 1].p.y }] : [])));
+    if (aim) { q.path = [{ p: new THREE.Vector2(aim.x, aim.z), low: false }]; q.job = "sweep"; return; }
     const lane = () => { while (q.lanes.length) { const r = q.lanes.shift()!; if (!this.covered(r[0], r[1])) return r; } };
     let row = lane(); if (!row) { this.steal(i, "lanes"); row = lane(); }
     if (row) { if (dist(at, row[1]) < dist(at, row[0])) row = [row[1], row[0]]; q.path = row.map((p) => ({ p, low: false })); q.job = "sweep"; return; }
