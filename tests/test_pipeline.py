@@ -198,3 +198,18 @@ def test_incidents_keep_the_rest_of_the_scenario():
 
     for kind in ("tree", "collapse", "fire", "electric"):
         assert seen(city, kind) and not seen(plain, kind)
+
+
+@pytest.mark.parametrize("angle", [0, 30, 45, 90])
+def test_road_width_from_mask(angle):
+    from math import cos, radians, sin
+
+    from research_core.uav.width import road_width_px
+
+    y, x = np.mgrid[:480, :640]
+    off = (x - 320) * sin(radians(angle)) - (y - 240) * cos(radians(angle))
+    road = abs(off) <= 20  # rộng 41 điểm ảnh
+    road |= (abs(x - 320) <= 5) & (y < 240) & (angle == 0)  # lối vào nhà, hẹp hơn đường
+    road[200:204, 300:303] = False  # lỗ thủng nhỏ trong mặt nạ
+    assert road_width_px(road) == pytest.approx(41, abs=2)
+    assert road_width_px(np.zeros((50, 50), bool)) is None

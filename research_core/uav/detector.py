@@ -11,6 +11,8 @@ from typing import Protocol
 
 import numpy as np
 
+from .width import road_width_px
+
 ROAD_CLEAR, ROAD_BLOCKED = "road_clear", "road_blocked"
 WEIGHTS = Path(__file__).resolve().parents[2] / "models" / "rescuenet-yolov8n-seg.pt"
 IMGSZ = 640
@@ -54,6 +56,7 @@ class Frame:
     height: int
     detections: list[Detection] = field(default_factory=list)
     road: RoadView = RoadView(0.0, 0.0)
+    road_px: float | None = None  # bề rộng mặt đường, điểm ảnh của ảnh gốc
 
 
 class Detector(Protocol):
@@ -84,6 +87,17 @@ def _outline(mask: np.ndarray) -> tuple[tuple[tuple[float, float], ...], ...]:
     return tuple(tuple((float(x), float(y)) for x, y in r) for r in slim if len(r) >= 3)
 
 
+def _width(names: list[str], masks: np.ndarray, width: int) -> float | None:
+    """Xe nằm trên đường che mất mặt đường, nên tính cả phần mặt nạ của xe."""
+    if not any(n in (ROAD_CLEAR, ROAD_BLOCKED) for n in names):
+        return None
+    step = max(1, round(masks.shape[2] / IMGSZ))
+    keep = [np.asarray(m, bool)[::step, ::step] for n, m in zip(names, masks)
+            if n in (ROAD_CLEAR, ROAD_BLOCKED, "vehicle")]
+    px = road_width_px(np.logical_or.reduce(keep))
+    return px and px * step * width / masks.shape[2]
+
+
 class YoloDetector:
     def __init__(self, weights: str | Path = WEIGHTS, road_conf: float = ROAD_CONF, conf: float = CONF,
                  imgsz: int = IMGSZ):
@@ -108,4 +122,4 @@ class YoloDetector:
         masks = r.masks.data.cpu().numpy() > 0.5
         dets = [Detection(n, c, tuple(b), _outline(m))
                 for n, c, b, m in zip(names, confs, r.boxes.xyxy.tolist(), masks)]
-        return Frame(w, h, dets, road_view(names, confs, masks))
+        return Frame(w, h, dets, road_view(names, confs, masks), _width(names, masks, w))

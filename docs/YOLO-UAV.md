@@ -75,6 +75,16 @@ Trong tình huống Hàm Nghi, 16 ảnh được rút ngẫu nhiên từ tập k
 
 Trang Ảnh UAV chạy chính mô hình đó trong trình duyệt bằng ONNX Runtime Web. Ảnh người dùng chọn không rời khỏi máy.
 
+## Đo bề rộng mặt đường
+
+Từ mặt nạ đường (thông, bị chặn và xe đỗ trên đường), `research_core/uav/width.py` lấy các điểm trên trục giữa, tính bề ngang tại đó rồi lấy trung vị có trọng số. Số điểm ảnh đổi ra mét theo độ cao bay và góc nhìn của máy ảnh.
+
+- Trên 16 ảnh mẫu, đường dân cư đo được 4,3 đến 5,9 m, đường lớn hoặc bãi đỗ khoảng 16,4 m. RescueNet không ghi bề rộng thật nên **chưa biết sai số**.
+- Độ cao 55 m của các ảnh mẫu là ước lượng. Độ cao sai 10% thì bề rộng cũng sai 10%.
+- Với ảnh của người dùng ở trang Địa bàn, bề rộng chỉ được tính khi ảnh ghi độ cao bay và chụp gần thẳng xuống. Ở trang Ảnh UAV, người dùng tự nhập độ cao và góc nhìn.
+- Số đo này chỉ để hiển thị, chưa thay bề rộng dùng khi tìm tuyến.
+- Ảnh chụp thẳng xuống không cho biết khoảng trống phía trên đường. Muốn đo thật cần LiDAR hoặc ảnh chụp xiên dựng lại thành mô hình 3D.
+
 ## Giới hạn
 
 - Ảnh chụp ở Florida, không phải Đà Nẵng. Nhà, đường và cây khác nhau, nên độ chính xác khi bay ở Đà Nẵng chưa biết và nhiều khả năng thấp hơn.

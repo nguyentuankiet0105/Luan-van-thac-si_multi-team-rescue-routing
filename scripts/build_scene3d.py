@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from research_core.roadgraph.graph import CLASS_DEFAULTS, DEFAULT_CLASS
+from research_core.roadgraph.graph import CLASS_DEFAULTS, DEFAULT_CLASS, RoadGraph, load_graph
 from research_core.roadgraph.overture import fetch_rows
 
 RELEASE = "2026-12-16.0"
@@ -81,7 +81,9 @@ def main_street(roads: list[tuple[str, int, object]], window) -> str:
     return max(sorted(score), key=lambda n: score[n], default="")
 
 
-def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = RELEASE) -> dict:
+def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = RELEASE,
+          graph: RoadGraph | None = None) -> dict:
+    """`graph`: đồ thị đã khảo sát của cùng vùng, để kiệt trong cảnh rộng đúng như số đo dùng khi tìm tuyến."""
     import shapely
     from shapely import wkb
     from shapely.geometry import LineString, Point, Polygon, box
@@ -125,11 +127,15 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
         return zlib.crc32(f"{i}:{salt}".encode()) / 2**32
 
     window, world = box(*WINDOW), box(-FAR, -FAR, FAR, FAR)
-    lakes = [(name(r), geom(r).buffer(0)) for r in rows["water"]
+    # Cắt theo vùng trước khi làm việc khác: có con sông dài cả trăm km chỉ chạm một góc khu này.
+    lakes = [(name(r), shapely.clip_by_rect(geom(r), *world.bounds).buffer(0)) for r in rows["water"]
              if r["class"] in area.water and "Polygon" in geom(r).geom_type]
     water = unary_union([g for _, g in lakes]).intersection(world)
 
     # Đường: hợp các vùng đệm quanh tim đường.
+    lanes = [(LineString([((lon - ORIGIN[0]) * KX, (lat - ORIGIN[1]) * KY) for lat, lon in e.geometry]), e.width_m)
+             for e in (graph.edges if graph else []) if e.road_class not in MAIN and e.width_source]
+    surveyed = unary_union([g.buffer(0.8) for g, _ in lanes])
     asphalt, walks, marks, axes, ranks, named = [], [], [], [], [], []
     for r in rows["segment"]:
         if r["subtype"] != "road" or r["class"] in ("footway", "path", "steps", "pedestrian", "cycleway", "track"):
@@ -140,7 +146,8 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
         w = CLASS_DEFAULTS.get(r["class"], DEFAULT_CLASS)[0]
         w = {"service": 3.5, "residential": 5.0, "secondary": 9.0, "tertiary": 7.0}.get(r["class"], w)
         rank = 2 if r["class"] in MAIN else 0 if r["class"] in ALLEY else 1
-        asphalt.append(g.buffer(w / 2, quad_segs=4))
+        # Đoạn đã khảo sát thì vẽ theo bề rộng của nó ở dưới, phần còn lại theo cấp đường.
+        asphalt.append((g if rank == 2 else g.difference(surveyed)).buffer(w / 2, quad_segs=4))
         if rank:
             walks.append(g.buffer(w / 2 + (WALK if rank == 2 else 1.2), quad_segs=4))
         if g.intersects(window):
@@ -149,6 +156,7 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
             if rank == 2:
                 marks.append([round(w * 10), dm(g.simplify(0.2).coords)])
             named.append((name(r), rank, g))
+    asphalt += [g.buffer(w / 2, quad_segs=4) for g, w in lanes]
     road = unary_union(asphalt).intersection(world).difference(water)
     walk = unary_union(walks).intersection(world).difference(water).difference(road)
     if not named:
@@ -164,7 +172,7 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
 
     green = unary_union([geom(r).buffer(0) for r in rows["use"] if r["class"] in ("grass", "park", "pitch")
                          and "Polygon" in geom(r).geom_type]).intersection(world)
-    shore = unary_union([g for _, g in lakes]).buffer(9).intersection(window)  # dải cỏ quanh hồ, minh họa
+    shore = water.intersection(window.buffer(20)).buffer(9).intersection(window)  # dải cỏ quanh hồ, minh họa
     green = unary_union([green, shore]).difference(unary_union([water, road, walk]))
     for g in (water, window, road):
         shapely.prepare(g)  # hỏi đi hỏi lại nhiều lần
@@ -360,7 +368,7 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
 def main() -> None:
     with ThreadPoolExecutor(len(LAYERS)) as ex:
         data = dict(zip(LAYERS, ex.map(lambda k: fetch_rows(k, HAM_NGHI_BBOX, RELEASE), LAYERS.values())))
-    scene = build(data)
+    scene = build(data, graph=load_graph("danang-hamnghi"))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(scene, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(scene["meta"], {k: len(v) for k, v in scene.items()}, f"{OUT.stat().st_size / 1e3:.0f} KB → {OUT}")

@@ -16,6 +16,7 @@ from .graph import RoadGraph, haversine_m
 
 DRIVABLE = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
             "living_street", "service", "track", "path", "footway", "unknown"}
+ALLEYS = {"service", "path"}  # kiệt, ngõ, hẻm; "footway" ở Đà Nẵng chủ yếu là vạch sang đường nên không lấy
 
 
 def _wkb_line(b: bytes) -> list[tuple[float, float]]:

@@ -42,13 +42,15 @@ class ExpertSystem:
                     raise ValueError(f"{r['id']}: phép so không hợp lệ {op!r}")
         self._cache: dict = {}
 
-    def evaluate(self, hazard: Hazard, cap: Capability, width_m: float, slope: float) -> Verdict:
-        key = (hazard, cap, width_m, slope)
+    def evaluate(self, hazard: Hazard, cap: Capability, width_m: float, slope: float,
+                 clearance_m: float | None = None) -> Verdict:
+        key = (hazard, cap, width_m, slope, clearance_m)
         if key not in self._cache:
-            self._cache[key] = self._infer(hazard, cap, width_m, slope)
+            self._cache[key] = self._infer(hazard, cap, width_m, slope, clearance_m)
         return self._cache[key]
 
-    def _infer(self, hazard: Hazard, cap: Capability, width_m: float, slope: float) -> Verdict:
+    def _infer(self, hazard: Hazard, cap: Capability, width_m: float, slope: float,
+               clearance_m: float | None) -> Verdict:
         ts = self.threshold_scale
         facts: dict = {
             "flood_m": hazard.flood_m, "debris": hazard.debris, "obstruction": hazard.obstruction,
@@ -60,6 +62,8 @@ class ExpertSystem:
             "obstruction_tolerance": cap.obstruction_tolerance * ts,
             "bridge_tolerance": cap.bridge_tolerance * ts,
         }
+        if clearance_m is not None:  # chưa khảo sát thì không có dữ kiện này, các luật về chiều cao không kích hoạt
+            facts |= {"clearance_m": clearance_m, "height_m": cap.height_m, "headroom_m": clearance_m - cap.height_m}
         fired: list[dict] = []
         done: set[str] = set()
         state, speed, keep = self.order[0], 1.0, 1.0 - self.base_risk

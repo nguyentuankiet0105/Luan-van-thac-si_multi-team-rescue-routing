@@ -1,6 +1,7 @@
 # Luật suy diễn tiến cho trạng thái khả thông của (cạnh đường, phương tiện).
 #
 # Dữ kiện đầu vào : flood_m, debris, obstruction, bridge_damage, tree, collapse, fire, electric, slope, width_m, bridge,
+#                   clearance_m, headroom_m = clearance_m - height_m (chỉ có khi đường đã khảo sát),
 #                   depth_ratio = flood_m / max_wade_m, floats, draft_m, và các ngưỡng năng lực của phương tiện.
 # when            : danh sách [dữ kiện, phép so, giá trị hoặc tên dữ kiện khác], nối bằng AND.
 # assert          : sinh dữ kiện trung gian cho luật khác dùng tiếp (suy diễn tiến).
@@ -118,3 +119,12 @@ rules:
     name: Tránh dây điện đứt trên đường khô
     when: [[electric, ">", 0.0], [flood_m, "==", 0.0]]
     conclude: {state: CONDITIONAL, speed: 0.60, risk: 0.25}
+  # Khoảng trống phía trên (dây điện, mái hiên, cổng kiệt). Đồ thị của bộ thực nghiệm không có số này nên hai luật không kích hoạt.
+  - id: R27
+    name: Vướng phía trên, xe quá cao
+    when: [[headroom_m, "<", 0.0]]
+    conclude: {state: BLOCKED}
+  - id: R28
+    name: Sát dây hoặc mái phía trên, phải dò đường
+    when: [[headroom_m, ">=", 0.0], [headroom_m, "<", 0.3]]
+    conclude: {state: CONDITIONAL, speed: 0.50, risk: 0.05}

@@ -34,7 +34,8 @@ class PassabilityLayer:
 
     def verdict(self, v: VehicleType, eid: int) -> Verdict:
         e = self.graph.edges[eid]
-        return self.expert.evaluate(self.hazard.get(eid, NO_HAZARD), VEHICLES[v], e.width_m, e.slope)
+        return self.expert.evaluate(self.hazard.get(eid, NO_HAZARD), VEHICLES[v], e.width_m, e.slope,
+                                    e.clearance_m)
 
     def _refresh(self, v: VehicleType, eid: int) -> tuple[float, float]:
         """Tính lại một cạnh, trả về (trọng số cũ, trọng số mới)."""

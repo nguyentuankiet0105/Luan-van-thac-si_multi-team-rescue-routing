@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { num, placeNames } from "@/lib/data";
+import { ORIGIN, SIZES, type Spec, csv, fit, fitText, largest, specs, streetOf, table, tone } from "@/lib/passages";
 import { KINDS, type Kind } from "@/lib/scene3d/disasters";
 import { MissionEngine, TEAM_TONES } from "@/lib/scene3d/engine";
+import { MOST } from "@/lib/scene3d/fleet";
 import type { Report } from "@/lib/scene3d/report";
 import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
 import type { Graph, Run, UavImage } from "@/lib/types";
@@ -48,6 +50,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
   const playable = !!hud && phase !== "ready" && phase !== "end";
   const near = !!hud?.focus; useEffect(() => { if (near) setTried(true); }, [near]);
   const step = phase === "scan" ? 0 : phase === "search" ? 1 : 2;
+  const show = useCallback((id: number) => { engine.current?.look({ kind: "road", id }); stage.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
   const cam = (c: Cam, name: string) => <button aria-pressed={hud?.cam === c} onClick={act((e) => e.setCam(c))}>{name}</button>;
 
   return (
@@ -61,6 +64,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
             <p className="eyebrow">{name}</p>
             <h1>Nhiệm vụ cứu hộ</h1>
             <p>{state} Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường đón người và đưa về trạm.</p>
+            {hud && <FleetPick run={run} size={hud.fleet.size} onSize={(n) => engine.current?.setFleet(n)} />}
             <div className="row"><button className="go" onClick={act((e) => e.begin(false))}>Tự lái UAV</button><button className="go ghost" onClick={act((e) => e.begin(true))}>Để UAV tự bay</button></div>
             <p className="keys"><span><kbd>W</kbd><kbd>S</kbd> tiến, lùi</span><span><kbd>A</kbd><kbd>D</kbd> xoay</span><span><kbd>E</kbd><kbd>Q</kbd> lên, xuống</span><span><kbd>Shift</kbd> tăng tốc</span></p>
           </div></div>)}
@@ -70,8 +74,10 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
             <ol>{STEPS.map(([k, name], i) => <li key={k} data-state={phase === "incident" ? "off" : i < step ? "done" : i === step ? "on" : "off"}>{name}</li>)}</ol>
             {phase === "scan" && <>
               <div className="meter"><i style={{ width: `${hud.scanned * 100}%` }} /></div>
-              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> đã quét</span><span><b>{hud.people}/{total}</b> người</span><span><b>{clock(hud.time)}</b></span></div>
-              {!hud.auto && <p className="wide">{hud.people < total ? "Bay tới vòng cam nhấp nháy trên bản đồ nhỏ: đó là tín hiệu kêu cứu gần nhất." : "Đã tìm đủ người. Quét thêm vùng tối tới khi đạt 70%."}</p>}
+              {hud.lanes.total > 0 && <div className="meter lanes"><i style={{ width: `${(hud.lanes.done / hud.lanes.total) * 100}%` }} /></div>}
+              <div className="stats"><span><b>{num(hud.scanned * 100, 0)}%</b> khu phố</span>{hud.lanes.total > 0 && <span><b>{hud.lanes.done}/{hud.lanes.total}</b> kiệt</span>}<span><b>{hud.people}/{total}</b> người</span><span><b>{clock(hud.time)}</b></span></div>
+              {!hud.auto && <p className="wide">{hud.people < total ? "Bay tới vòng cam nhấp nháy trên bản đồ nhỏ: đó là tín hiệu kêu cứu gần nhất." : hud.scanned < 0.7 ? "Đã tìm đủ người. Quét thêm vùng tối tới khi đạt 70%." : "Hạ thấp dưới 80 m và bay dọc các kiệt để đo bề rộng."}</p>}
+              <div className="wings" role="group" aria-label="Chọn UAV để theo dõi">{hud.fleet.jobs.map((j, i) => <button key={i} aria-pressed={hud.fleet.lead === i} onClick={act((e) => e.setLead(i))}>UAV {i + 1}<small>{!hud.auto && hud.fleet.lead === i ? "bạn lái" : JOB[j]}</small></button>)}</div>
             </>}
             {phase === "incident" && <p><b>Nước lên thêm.</b> {hud.auto ? "UAV quét lại vùng vừa thay đổi." : "Lái UAV tới vòng cam nhấp nháy trên bản đồ nhỏ để quét lại."}</p>}
             {phase === "search" && <>
@@ -87,7 +93,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
           </section>)}
 
         {hud?.focus && <Brief f={hud.focus} photo={hud.focus.shot != null ? photos[hud.focus.shot] : undefined} onClose={act((e) => e.leave())} onTeam={(k) => engine.current?.setCam(`team:${k}`)} />}
-        {hud?.cam === "overview" && phase !== "ready" && phase !== "end" && !tried && <p className="hint3d">Bấm vào nhãn, đoạn đường hoặc bản đồ nhỏ để xem gần</p>}
+        {hud?.cam === "overview" && (phase === "search" || phase === "drive" || (phase === "scan" && hud.lanes.latest == null)) && !tried && <p className="hint3d">Bấm vào nhãn, đoạn đường hoặc bản đồ nhỏ để xem gần</p>}
 
         <canvas className="hud radar" ref={map} width={420} height={390} hidden={!hud || phase === "ready"} aria-label="Bản đồ nhỏ" />
 
@@ -97,6 +103,9 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
         </figure>
 
         {flying && !hud?.focus && hud?.shot != null && photos[hud.shot] && <div className="hud snap" key={hud.shot}><Photo img={photos[hud.shot]} /></div>}
+
+        {phase === "scan" && hud?.lanes.latest != null && hud.shot == null && !hud.focus && <Lane run={run} graph={graph} id={hud.lanes.latest} />}
+        {hud?.layer && hud.lanes.total > 0 && phase !== "ready" && phase !== "end" && <ul className="hud lanekey" aria-label="Màu của kiệt hẻm">{SIZES.map((v, k) => <li key={v.id}><i style={{ background: v.color }} />{fitText(k)}</li>)}</ul>}
 
         <ul className="toasts" aria-live="polite">{toasts.map((t) => <li key={t.id} className={t.tone}>{t.text}</li>)}</ul>
 
@@ -129,6 +138,8 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
           <div className="seg" role="group" aria-label="Cách lái UAV"><button aria-pressed={hud.auto} onClick={act((e) => e.setAuto(true))}>UAV tự bay</button><button aria-pressed={!hud.auto} onClick={act((e) => e.setAuto(false))}>Tự lái</button></div>
           {!(phase === "scan" && !hud.auto) && <div className="seg" role="group" aria-label="Tốc độ">{[1, 2, 4].map((k) => <button key={k} aria-pressed={speed === k} onClick={() => setSpeed(k)}>{k}×</button>)}</div>}
           <button className="btn" onClick={act((e) => { setPlaying(true); e.skip(); })}>{phase === "scan" ? "Quét xong ngay" : "Bỏ qua bước này"}</button></>}
+        {phase === "scan" && hud && <div className="seg step" role="group" aria-label="Số UAV"><button aria-label="Bớt một UAV" disabled={hud.fleet.size <= 1} onClick={act((e) => e.setFleet(hud.fleet.size - 1))}>−</button><span>{hud.fleet.size} UAV</span><button aria-label="Thêm một UAV" disabled={hud.fleet.size >= MOST} onClick={act((e) => e.setFleet(hud.fleet.size + 1))}>+</button></div>}
+        {playable && hud && hud.lanes.total > 0 && <button className="btn" aria-pressed={hud.layer} onClick={act((e) => e.setLayer(!hud.layer))}>{hud.layer ? "Ẩn màu kiệt" : "Hiện màu kiệt"}</button>}
         <span className="grow" />
         <Link className="btn" href="/areas">Đổi địa bàn</Link>
         <div className="seg" role="group" aria-label="Thời điểm"><button aria-pressed={!night} onClick={() => setNight(false)}>Ngày</button><button aria-pressed={night} onClick={() => setNight(true)}>Đêm</button></div>
@@ -136,11 +147,14 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
         <button className="btn full3d" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen?.())}>Toàn màn hình</button>
       </div>
 
+      {hud && hud.lanes.total > 0 && <Lanes run={run} graph={graph} done={hud.lanes.done} ids={() => engine.current?.scannedLanes() ?? []} onShow={show} />}
       <details className="panel about">
         <summary>Phần nào là thật?</summary>
         <ul>
           <li>Thật, theo dữ liệu bản đồ mở: vị trí nhà, đường, hồ và tên {scene.meta.signs} cửa hàng dọc {street ? `đường ${street}` : "phố chính"}.</li>
           <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
+          {run.fleet && <li>Kiệt hẻm: vị trí và khoảng hở giữa hai dãy nhà đo trên bản đồ dấu nhà thật, chưa đối chiếu ngoài thực địa. Lòng đường xe đi được là ước lượng từ khoảng hở đó. Khoảng trống phía trên (dây điện, mái hiên, cổng) là giả định, vì chưa có dữ liệu nào ghi lại.</li>}
+          {run.fleet && <li>Số UAV chỉ làm thay đổi thời gian quét, không làm thay đổi tuyến cứu hộ. Thời gian bay thật là ước tính: bay cao {num(run.fleet.spec.sweep_mps, 0)} m/s, bay dọc kiệt {num(run.fleet.spec.alley_mps, 0)} m/s, mỗi viên pin {num(run.fleet.spec.battery_min, 0)} phút.</li>}
           <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung trên hình camera UAV mô phỏng.</li>
           {own.length > 0 ? <li>YOLO thật: {own.length} ảnh UAV của bạn, {placed} ảnh đặt theo GPS trong ảnh{placed < own.length && `, ${own.length - placed} ảnh không có GPS nên chỗ đặt là mô phỏng`}. Đoạn nào YOLO báo bị chặn thì có đất đá trong cảnh và được tính khi tìm tuyến.</li>
             : photos.length > 0 && <li>YOLO thật: {photos.length} ảnh chụp từ UAV ở Florida sau bão Michael (2018), được YOLO nhận diện. Đoạn nào YOLO báo bị chặn thì có đất đá trong cảnh và được tính khi tìm tuyến. Chỗ đặt ảnh ở Đà Nẵng là mô phỏng.</li>}
@@ -157,7 +171,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
 /** Ảnh UAV thật và kết luận của YOLO về mặt đường. */
 function Photo({ img }: { img: UavImage }) {
   const v = verdict(img.blocked);
-  return <div className="photo"><UavShot img={img} /><p><b data-state={v.state}>YOLO: {v.text.replace(/^Đ/, "đ").replace(/^K/, "k")}</b><small>{!img.src ? "Ảnh thật sau bão Michael, đặt vào phố mô phỏng" : img.pose.simulated ? "Ảnh của bạn, không có GPS nên chỗ đặt là mô phỏng" : "Ảnh của bạn, đặt theo GPS"}</small></p></div>;
+  return <div className="photo"><UavShot img={img} /><p><b data-state={v.state}>YOLO: {v.text.replace(/^Đ/, "đ").replace(/^K/, "k")}</b>{img.road_width_m != null && <span>Mặt đường trong ảnh rộng khoảng {num(img.road_width_m)} m</span>}<small>{!img.src ? "Ảnh thật sau bão Michael, đặt vào phố mô phỏng" : img.pose.simulated ? "Ảnh của bạn, không có GPS nên chỗ đặt là mô phỏng" : "Ảnh của bạn, đặt theo GPS"}</small></p></div>;
 }
 /** Một câu về tình hình lúc bắt đầu, theo đúng những gì có trong kịch bản. */
 function situation(run: Run) {
@@ -165,6 +179,58 @@ function situation(run: Run) {
   const list = [has("flood_m") && "ngập", has("tree") && "cây đổ", has("collapse") && "nhà sập", has("fire") && "cháy", has("electric") && "rò điện", has("debris") && "đất đá trên đường"].filter(Boolean) as string[];
   return list.length ? `Khu này đang có ${list.length > 1 ? `${list.slice(0, -1).join(", ")} và ${list.at(-1)}` : list[0]}.` : "Đường trong khu này còn thông thoáng.";
 }
+const JOB = { sweep: "bay cao", alley: "quét kiệt", idle: "chờ" } as const;
+
+/** Chọn số UAV trước khi bay, kèm thời gian bay thật ước tính. */
+function FleetPick({ run, size, onSize }: { run: Run; size: number; onSize: (n: number) => void }) {
+  const f = run.fleet?.fleets[size - 1], one = run.fleet?.fleets[0];
+  return (
+    <div className="fleet">
+      <span id="uavs">Số UAV</span>
+      <div className="seg" role="group" aria-labelledby="uavs">{Array.from({ length: MOST }, (_, i) => <button key={i} aria-pressed={size === i + 1} onClick={() => onSize(i + 1)}>{i + 1}</button>)}</div>
+      {f && one && <p>Bay thật ước chừng <b>{num(f.minutes, 0)} phút</b>{size > 1 && ` (một UAV mất ${num(one.minutes, 0)} phút)`}, dùng {f.uavs.reduce((n, u) => n + u.batteries, 0)} viên pin, để quét khu phố và {num(run.fleet!.alley_km, 0)} km kiệt hẻm.</p>}
+    </div>
+  );
+}
+function Specs({ list }: { list: Spec[] }) {
+  return <dl className="specs">{list.map((s) => <div key={s.name}><dt>{s.name}</dt><dd><b>{s.value}</b>{/\d/.test(s.value) && <> <small data-origin={s.origin}>{ORIGIN[s.origin]}</small></>}</dd></div>)}</dl>;
+}
+/** Đoạn kiệt vừa quét xong. */
+function Lane({ run, graph, id }: { run: Run; graph: Graph; id: number }) {
+  const k = largest(run, id);
+  return (
+    <section className="hud lane" style={{ "--tone": tone(k) } as React.CSSProperties} aria-label="Đoạn kiệt vừa quét">
+      <h2>{streetOf(graph, id)}</h2><Specs list={specs(graph, id)} />
+      <ul className="fits">{SIZES.map((v) => { const s = fit(run, id, v.id).state; return <li key={v.id} data-state={s} title={`${v.name}: ${PASS[s].toLowerCase()}`}>{v.id === "foot" ? "Đi bộ" : <VehicleIcon vehicle={v.id} />}</li>; })}</ul>
+    </section>
+  );
+}
+/** Bảng thông số mọi đoạn kiệt đã quét. */
+const Lanes = memo(function Lanes({ run, graph, done, ids, onShow }: { run: Run; graph: Graph; done: number; ids: () => number[]; onShow: (id: number) => void }) {
+  const all = useMemo(() => table(run, graph), [run, graph]), [open, setOpen] = useState(false), [size, setSize] = useState(-1), [word, setWord] = useState(""), [most, setMost] = useState(50);
+  const seen = open ? new Set(ids()) : null, rows = seen ? all.filter((r) => seen.has(r.id)) : [], q = word.trim().toLowerCase();
+  const shown = rows.filter((r) => (size < 0 || r.size === size) && (!q || r.name.toLowerCase().includes(q))).sort((a, b) => a.width - b.width || a.name.localeCompare(b.name, "vi", { numeric: true }));
+  const save = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv(run, graph, shown)], { type: "text/csv;charset=utf-8" })); a.download = `ho-so-kiet-hem-${run.id}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  return (
+    <details className="panel lanes3d" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Hồ sơ kiệt hẻm: đã quét {done}/{all.length} đoạn</summary>
+      {open && (rows.length === 0 ? <p className="muted">Chưa quét đoạn nào. Bắt đầu nhiệm vụ để UAV bay dọc các kiệt.</p> : <>
+        <div className="tryrow">
+          <label className="find">Tìm theo tên <input type="search" value={word} placeholder="Kiệt 299" onChange={(e) => setWord(e.target.value)} /></label>
+          <label className="find">Xe vào được <select value={size} onChange={(e) => setSize(+e.target.value)}><option value={-1}>Tất cả</option>{[...SIZES.keys(), SIZES.length].map((k) => { const n = rows.filter((r) => r.size === k).length; return n > 0 && <option key={k} value={k}>{fitText(k)} ({n})</option>; })}</select></label>
+          <button className="btn" disabled={!shown.length} onClick={save}>Tải bảng (CSV)</button>
+        </div>
+        {shown.length === 0 ? <p className="muted">Không có đoạn nào khớp.</p> : <div className="scroll"><table>
+          <thead><tr><th>Đoạn</th><th>Dài</th><th>Giữa hai dãy nhà<small>đo trên bản đồ</small></th><th>Lòng đường<small>ước lượng hoặc giả định</small></th><th>Trống phía trên<small>giả định</small></th><th>Xe vào được</th></tr></thead>
+          <tbody>{shown.slice(0, most).map((r) => <tr key={r.id}><td><button className="linkish" onClick={() => onShow(r.id)}>{r.name}</button></td><td>{num(r.len, 0)} m</td><td>{r.wall == null ? "chưa đo được" : `${num(r.wall)} m`}</td><td>{num(r.width)} m</td><td>{r.clear == null ? "" : `${num(r.clear)} m`}</td><td><span className="swatch"><i style={{ background: tone(r.size) }} />{fitText(r.size)}</span></td></tr>)}</tbody>
+        </table></div>}
+        {shown.length > most && <button className="btn" onClick={() => setMost(most + 100)}>Xem thêm {shown.length - most} đoạn</button>}
+        <p className="muted">Chưa tính ngập và sự cố; bấm vào tên đoạn để xem tình trạng lúc này. Trước khi cho xe lớn vào kiệt hẹp, cần người kiểm tra tại chỗ.</p>
+      </>)}
+    </details>
+  );
+}, (a, b) => a.done === b.done && a.run === b.run && a.graph === b.graph);
+
 const PASS = { AVAILABLE: "Đi được", CONDITIONAL: "Đi chậm", BLOCKED: "Không qua được" } as const;
 /** Hiện trạng và cảnh báo của nơi vừa bấm vào. */
 function Brief({ f, photo, onClose, onTeam }: { f: Report; photo?: UavImage; onClose: () => void; onTeam: (k: number) => void }) {
@@ -174,6 +240,7 @@ function Brief({ f, photo, onClose, onTeam }: { f: Report; photo?: UavImage; onC
       <h2>{f.title}</h2><p className="where">{f.place}</p>
       <p className="level" data-level={f.level}>{f.verdict}</p>
       {photo && <Photo img={photo} />}
+      {f.specs && <><p className="suits">Khi không có sự cố: <b>{f.suits}</b></p><Specs list={f.specs} /></>}
       {f.alerts.length > 0 && <ul>{f.alerts.map((a) => <li key={a}>{a}</li>)}</ul>}
       {f.status && <p className="aid">{f.status} {f.team != null && <button onClick={() => onTeam(f.team!)}>Đi theo đội này</button>}</p>}
       {f.roads.length > 0 && <><h3>{f.roadsOf}</h3><dl>{f.roads.map((r) => <div key={r.state + r.why}><dt>{r.vehicles.join(", ")}</dt><dd data-state={r.state}><b>{PASS[r.state]}</b>{r.why && <small>{r.why}</small>}</dd></div>)}</dl></>}

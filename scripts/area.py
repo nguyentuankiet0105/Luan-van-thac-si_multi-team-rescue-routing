@@ -13,6 +13,8 @@ import json
 import math
 from dataclasses import fields, replace
 
+from shapely import from_wkb
+
 try:
     from scripts import build_scene3d as scene3d
 except ImportError:  # chạy thẳng: python scripts/area.py
@@ -23,13 +25,15 @@ from research_core.experiments.artifact import build_artifact
 from research_core.experiments.runner import SuiteConfig
 from research_core.hazard.generator import ScenarioSpec, generate
 from research_core.roadgraph.graph import RoadGraph, haversine_m
-from research_core.roadgraph.overture import TerrainTiles, overture_graph
+from research_core.roadgraph.overture import ALLEYS, TerrainTiles, overture_graph
+from research_core.roadgraph.survey import survey
 from research_core.uav.georef import CameraPose, footprint
 from research_core.uav.pipeline import merge_observations, nearest_edge, simulate_poses
 
 SCHEMA = 1
 LOCAL = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
-         "track"}
+         "track"} | ALLEYS
+PRUNE_M = 40  # bỏ ngõ cụt ngắn hơn mức này, như khu Hàm Nghi
 MIN_NODES = 12
 SNAP_M = 60.0  # điểm người dùng đặt cách đường xa hơn mức này thì báo lỗi thay vì tự dời đi
 PHOTO_SNAP_M = 25.0  # GPS của UAV phổ thông lệch vài mét, nên rộng hơn ngưỡng của ảnh mô phỏng
@@ -78,13 +82,17 @@ def make_place(rows: dict[str, list[dict]], lat: float, lon: float, size_m: floa
     box = lon + w / kx, lat + s / ky, lon + e / kx, lat + n / ky
     roads = [r for r in rows["segment"] if r["subtype"] == "road"]
     try:
-        graph = overture_graph(area_id, box, release, LOCAL, 60, roads, elevation)
+        graph = overture_graph(area_id, box, release, LOCAL, PRUNE_M, roads, elevation)
     except ValueError as x:
         raise AreaError("Khu này không có đường cho xe chạy. Hãy chọn chỗ khác.") from x
     if len(graph.nodes) < MIN_NODES:
         raise AreaError(f"Khu này chỉ có {len(graph.nodes)} giao lộ, quá ít để tìm tuyến. Hãy chọn chỗ khác "
                         "hoặc vùng rộng hơn.")
-    scene = scene3d.build(rows, area, release)
+    x0, y0, x1, y1 = box[0] - .001, box[1] - .001, box[2] + .001, box[3] + .001
+    homes = [from_wkb(r["geometry"]) for r in rows["building"]
+             if r["bbox"]["xmax"] > x0 and r["bbox"]["xmin"] < x1 and r["bbox"]["ymax"] > y0 and r["bbox"]["ymin"] < y1]
+    graph = survey(graph, homes)
+    scene = scene3d.build(rows, area, release, graph)
     scene["meta"]["name"] = name
     return {"scene": scene, "graph": graph.to_dict()}
 
@@ -158,8 +166,9 @@ def make_scenario(graph: RoadGraph, o: dict) -> tuple[Scenario, ScenarioSpec]:
 def place_photos(graph: RoadGraph, sc: Scenario, photos: list[dict], seed: int) -> dict:
     """Gắn ảnh đã qua YOLO vào mạng đường.
 
-    `photos`: [{file, width, height, seen, blocked, detections, lat?, lon?, altitude?, heading?}]. Ảnh có GPS được đặt
-    đúng chỗ chụp; ảnh không có GPS được đặt mô phỏng vào đoạn đường còn trống và ghi rõ là mô phỏng.
+    `photos`: [{file, width, height, seen, blocked, road_width_m?, detections, lat?, lon?, altitude?, heading?}].
+    Ảnh có GPS được đặt đúng chỗ chụp; ảnh không có GPS được đặt mô phỏng vào đoạn đường còn trống và
+    ghi rõ là mô phỏng.
     """
     loose = [p for p in photos if p.get("lat") is None]
     poses = iter(simulate_poses(graph, sc, len(loose), seed))
@@ -180,7 +189,7 @@ def place_photos(graph: RoadGraph, sc: Scenario, photos: list[dict], seed: int) 
                                 "heading_deg": pose.heading_deg, "simulated": pose.simulated},
                        "footprint": [[round(a, 6), round(b, 6)] for a, b in footprint(pose, p["width"], p["height"])],
                        "edge": edge, "road_seen": round(p["seen"], 3), "blocked": p["blocked"],
-                       "detections": p["detections"]})
+                       "road_width_m": p.get("road_width_m"), "detections": p["detections"]})
     return {"schema": 2, "graph": graph.id, "t_sim": 0, "images": images, "outside": outside,
             "debris": {str(e): v for e, v in sorted(debris.items())}}
 

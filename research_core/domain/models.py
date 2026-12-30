@@ -29,15 +29,19 @@ class Capability:
     seats: int  # số người được cứu chở được mỗi chuyến, không tính đội cứu hộ
     floats: bool = False
     draft_m: float = 0.0  # mớn nước tối thiểu để nổi
+    height_m: float = 2.0  # chiều cao cả xe, người và đồ trên xe
 
 
 # Các giá trị dưới đây là GIẢ ĐỊNH mô phỏng, cần hiệu chỉnh với đơn vị cứu hộ trước khi dùng thật.
 VEHICLES: dict[VehicleType, Capability] = {
-    VehicleType.HEAVY: Capability("Xe hạng nặng", 50, 0.90, 3.5, 0.12, 0.45, 0.55, 0.15, 1.00, 16),
-    VehicleType.PICKUP: Capability("Bán tải", 60, 0.55, 2.4, 0.18, 0.30, 0.35, 0.40, 0.50, 6),
-    VehicleType.MOTORBIKE: Capability("Xe máy", 45, 0.25, 0.8, 0.22, 0.35, 0.70, 0.60, 0.12, 1),
-    VehicleType.FOOT: Capability("Đi bộ", 5, 0.45, 0.4, 0.45, 0.80, 0.95, 0.75, 0.05, 1),
-    VehicleType.BOAT: Capability("Xuồng", 15, 99.0, 1.2, 0.30, 0.50, 0.50, 0.60, 0.30, 6, True, 0.35),
+    VehicleType.HEAVY: Capability("Xe hạng nặng", 50, 0.90, 3.5, 0.12, 0.45, 0.55, 0.15, 1.00, 16,
+                                    height_m=3.2),
+    VehicleType.PICKUP: Capability("Bán tải", 60, 0.55, 2.4, 0.18, 0.30, 0.35, 0.40, 0.50, 6,
+                                     height_m=2.2),
+    VehicleType.MOTORBIKE: Capability("Xe máy", 45, 0.25, 0.8, 0.22, 0.35, 0.70, 0.60, 0.12, 1,
+                                        height_m=1.9),
+    VehicleType.FOOT: Capability("Đi bộ", 5, 0.45, 0.4, 0.45, 0.80, 0.95, 0.75, 0.05, 1, height_m=1.8),
+    VehicleType.BOAT: Capability("Xuồng", 15, 99.0, 1.2, 0.30, 0.50, 0.50, 0.60, 0.30, 6, True, 0.35, height_m=1.5),
 }
 
 
