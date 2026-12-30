@@ -7,7 +7,7 @@ flowchart LR
     I["Ảnh UAV thật<br/>RescueNet"] --> Y["YOLOv8n-seg<br/>đường thông, đường bị chặn"]
     Y --> H["Dữ kiện nguy cơ<br/>trên từng cạnh"]
     K["Kịch bản có seed<br/>ngập, sạt lở, vật cản, cầu"] --> H
-    H --> E["Hệ chuyên gia<br/>26 luật YAML"]
+    H --> E["Hệ chuyên gia<br/>28 luật YAML"]
     E --> R["G_road<br/>vector khả thông"]
     R --> O["Oracle<br/>Dijkstra / D* Lite"]
     O --> T["G_task<br/>ma trận chi phí"]
@@ -21,14 +21,14 @@ flowchart LR
 | Module | Trách nhiệm |
 |---|---|
 | `domain` | Khái niệm của bài toán; không import module nào khác |
-| `roadgraph` | Mạng đường thật (OSM), đồ thị tổng hợp cho kiểm thử, lớp khả thông |
+| `roadgraph` | Mạng đường thật (OSM), đồ thị tổng hợp cho kiểm thử, lớp khả thông; `survey.py` đo bề rộng và khoảng trống phía trên của từng lối đi |
 | `hazard` | Sinh kịch bản có cấu trúc, có seed |
 | `expert` | Suy diễn tiến trên luật YAML, có vết giải thích |
 | `oracle` | Dijkstra, D\* Lite, cache ma trận chi phí theo cặp bẩn |
 | `objectives` | Bài toán trên `G_task`, tập Pareto, hypervolume |
 | `mmas` | `PheromoneStore`, mô hình ảnh hưởng γ, bộ giải MMAS |
 | `baselines` | NSGA-II, thuật toán chính xác K = 1, Dijkstra chi phí gộp |
-| `uav` | YOLO, quy đổi điểm ảnh sang tọa độ, đổi mặt đường bị chặn thành dữ kiện cho hệ chuyên gia |
+| `uav` | YOLO, quy đổi điểm ảnh sang tọa độ, đổi mặt đường bị chặn thành dữ kiện cho hệ chuyên gia; `width.py` đo bề rộng mặt đường; `coverage.py` chia đường bay cho nhiều UAV |
 | `scripts/rescuenet` | Tải RescueNet, huấn luyện, đo và xuất mô hình |
 | `experiments` | Runner, kiểm định, artifact, báo cáo, dòng lệnh |
 | `scripts/area.py` | Dựng trọn một địa bàn bất kỳ (cảnh, mạng đường, kế hoạch); web chạy đúng file này bằng Pyodide |
@@ -52,6 +52,23 @@ flowchart LR
 - Trình duyệt chỉ có thư viện chuẩn, numpy, shapely và pyyaml. Mã nằm trên đường chạy của `scripts/area.py` không được dùng thư viện khác.
 - Ảnh không ghi GPS được đặt mô phỏng và ghi rõ như vậy; ảnh chụp ngoài khu thì bị loại, không tự dời vào.
 - Điểm người dùng nhập được đưa về giao lộ gần nhất, vì bài toán định tuyến giữa các nút.
+
+## Kiệt hẻm và đội UAV
+
+Khu Hàm Nghi và mọi địa bàn tự chọn có thêm kiệt, ngõ, hẻm (lớp đường `service` và `path`). Ba đồ thị thực nghiệm `danang-small`, `medium`, `large` giữ nguyên, nên số liệu n = 30 không đổi.
+
+| Thông số | Cách có | Độ tin cậy |
+|---|---|---|
+| Hẹp nhất giữa hai dãy nhà | Đo trên dấu nhà thật của Overture, dọc cả đoạn | Đo trên bản đồ, chưa đối chiếu ngoài thực địa |
+| Lòng đường xe đi được | Bằng số trên trừ 0,3 m mỗi bên; khi chỗ hẹp nhất vẫn rộng hơn mức của cấp đường thì dùng mức của cấp đường | Ước lượng, hoặc giả định theo cấp đường |
+| Khoảng trống phía trên (dây điện, mái hiên, cổng) | Sinh theo seed | **Giả định.** Chưa tìm được dữ liệu mở nào ghi lại |
+
+- Luật R27 cấm xe cao hơn khoảng trống, R28 bắt đi chậm khi chỉ còn sát nút. Chiều cao xe (`Capability.height_m`) là giả định: hạng nặng 3,2 m, bán tải 2,2 m, xe máy 1,9 m.
+- Ở Hàm Nghi có 326 đoạn cần bay thấp, dài 22,9 km. Khi không có sự cố, 189 đoạn cho mọi loại xe, 106 đoạn từ bán tải trở xuống, 30 đoạn từ xe máy trở xuống, 1 đoạn không xe nào vào được. Riêng bề rộng thì là 264, 32, 29 và 1: khoảng 75 đoạn cấm xe hạng nặng chỉ vì khoảng trống phía trên, tức vì một số giả định.
+- Khoảng hở giữa hai dãy nhà sai 0,5 m thì 24 đến 44 đoạn đổi loại xe; sai 1 m thì 52 đến 96 đoạn. Trước khi cho xe lớn vào kiệt hẹp phải có người kiểm tra tại chỗ.
+- `coverage.py` dựng một hành trình quét khu phố trên cao rồi bay dọc từng kiệt, sau đó chia cho 1 đến 6 UAV. Ở Hàm Nghi, thời gian bay thật ước tính là 101, 51, 37, 30, 22 và 19 phút, giả định bay cao 12 m/s, trong kiệt 7 m/s, mỗi viên pin 25 phút.
+- **Số UAV chỉ làm đổi thời gian quét, không làm đổi tuyến cứu hộ.** Kế hoạch vẫn dùng toàn bộ thông tin đường của mốc đó, chưa mô phỏng việc đội xe phải chờ UAV quét tới.
+- UAV phải bay dọc từng kiệt vì nhà che khuất: kiệt rộng w giữa hai dãy nhà cao h, bay ở độ cao H thì chỉ nhìn thấy mặt đường khi lệch khỏi tim đường không quá w·H/h.
 
 ## Phát biểu bài toán đang cài đặt
 
@@ -91,7 +108,7 @@ flowchart LR
 - **Số liệu so sánh thuật toán không dùng YOLO.** 30 kịch bản của bộ thực nghiệm vẫn do bộ sinh có seed tạo ra; chỉ tình huống Hàm Nghi trên web dùng kết quả YOLO.
 - **D\* Lite quy về LPA\*** vì một lần tìm kiếm phục vụ mọi đích, nên heuristic bằng 0.
 - **Đường coi là hai chiều**, không áp dụng quy định một chiều.
-- **Địa bàn tự chọn phụ thuộc dữ liệu mở của nơi đó.** Nhiều nơi ở Việt Nam thiếu chiều cao nhà, số tầng và kiệt hẻm; phần thiếu được ước lượng như ở Hàm Nghi. Kết quả ở địa bàn tự chọn không nằm trong số liệu thực nghiệm.
+- **Địa bàn tự chọn phụ thuộc dữ liệu mở của nơi đó.** Nhiều nơi ở Việt Nam thiếu chiều cao nhà, số tầng và kiệt hẻm; phần thiếu được ước lượng như ở Hàm Nghi. Kiệt nào không có trên bản đồ mở thì UAV mô phỏng cũng không quét tới. Kết quả ở địa bàn tự chọn không nằm trong số liệu thực nghiệm.
 - **Nhiệm vụ 3D chiếu lại một artifact, không chạy thuật toán.** Tình trạng đường, quá trình tìm và lịch từng đội lấy từ `ham-nghi.json`, giống hệt bản 2D. Việc quét của UAV là phần trình diễn: người chơi quét nhanh hay chậm không làm đổi phương án, và khung trên hình camera UAV mô phỏng vẽ từ dữ liệu kịch bản. Ảnh UAV thật hiện bên cạnh mới là kết quả YOLO; đoạn đường YOLO báo bị chặn có đất đá trong cảnh. Vị trí nhà, đường, hồ là dữ liệu thật; chiều cao nhà gần như đều là ước lượng, dấu nhà rộng được chia thành từng căn, mặt tiền và cây là hình minh họa. Mặt nước nội suy từ mức ngập trên từng đoạn đường, không phải mô phỏng thủy lực.
 - **Bảng cảnh báo khu vực (`lib/scene3d/report.ts`) chỉ đọc artifact.** Xe nào qua được và vì sao lấy từ trạng thái, luật đã kích hoạt của mốc hiện tại; mức "Nguy hiểm / Cần chú ý" và lời khuyên an toàn là quy ước trình bày, không phải kết quả của đề tài.
 - **Sự cố đô thị (cây đổ, sập công trình, cháy, rò điện) chỉ có trong tình huống minh họa.** Bộ sinh kịch bản thêm chúng khi `--incidents` lớn hơn 0; mặc định là 0 nên kịch bản và số liệu của bộ thực nghiệm không đổi. Luật R19 đến R26 quyết định xe nào qua được: ví dụ đường vừa ngập vừa có dây điện đứt thì mọi xe phải tránh. Vị trí chọn ngẫu nhiên có seed, mức độ và hệ số là giả định, không phải dữ liệu thật. UAV không tự nhận diện các sự cố này, trang 3D chỉ hiện chúng khi vùng đó đã được quét.

@@ -40,5 +40,8 @@ export function roadWidthPx(road: Uint8Array, w: number, h: number): number | nu
   for (const v of found) { left -= v * v; if (left <= 0) return v; }
   return found[found.length - 1];
 }
+/** Như trên, từ kết quả YOLO chạy trong trình duyệt. */
+export const liveWidthPx = (l: { mask: ArrayLike<number>; maskWidth: number; maskHeight: number; detections: { cls: string }[] }) =>
+  roadWidthPx(Uint8Array.from(l.mask, (id) => +(id > 0 && ["road_clear", "road_blocked", "vehicle"].includes(l.detections[id - 1].cls))), l.maskWidth, l.maskHeight);
 /** Bề ngang mặt đất thấy trong ảnh, mét. */
 export const groundWidth = (altitude: number, hfov: number) => 2 * altitude * Math.tan((hfov * Math.PI) / 360);

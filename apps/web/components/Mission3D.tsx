@@ -171,7 +171,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
 /** Ảnh UAV thật và kết luận của YOLO về mặt đường. */
 function Photo({ img }: { img: UavImage }) {
   const v = verdict(img.blocked);
-  return <div className="photo"><UavShot img={img} /><p><b data-state={v.state}>YOLO: {v.text.replace(/^Đ/, "đ").replace(/^K/, "k")}</b><small>{!img.src ? "Ảnh thật sau bão Michael, đặt vào phố mô phỏng" : img.pose.simulated ? "Ảnh của bạn, không có GPS nên chỗ đặt là mô phỏng" : "Ảnh của bạn, đặt theo GPS"}</small></p></div>;
+  return <div className="photo"><UavShot img={img} /><p><b data-state={v.state}>YOLO: {v.text.replace(/^Đ/, "đ").replace(/^K/, "k")}</b>{img.road_width_m != null && <span>Mặt đường trong ảnh rộng khoảng {num(img.road_width_m)} m</span>}<small>{!img.src ? "Ảnh thật sau bão Michael, đặt vào phố mô phỏng" : img.pose.simulated ? "Ảnh của bạn, không có GPS nên chỗ đặt là mô phỏng" : "Ảnh của bạn, đặt theo GPS"}</small></p></div>;
 }
 /** Một câu về tình hình lúc bắt đầu, theo đúng những gì có trong kịch bản. */
 function situation(run: Run) {

@@ -127,7 +127,8 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
         return zlib.crc32(f"{i}:{salt}".encode()) / 2**32
 
     window, world = box(*WINDOW), box(-FAR, -FAR, FAR, FAR)
-    lakes = [(name(r), geom(r).buffer(0)) for r in rows["water"]
+    # Cắt theo vùng trước khi làm việc khác: có con sông dài cả trăm km chỉ chạm một góc khu này.
+    lakes = [(name(r), shapely.clip_by_rect(geom(r), *world.bounds).buffer(0)) for r in rows["water"]
              if r["class"] in area.water and "Polygon" in geom(r).geom_type]
     water = unary_union([g for _, g in lakes]).intersection(world)
 
@@ -171,7 +172,7 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
 
     green = unary_union([geom(r).buffer(0) for r in rows["use"] if r["class"] in ("grass", "park", "pitch")
                          and "Polygon" in geom(r).geom_type]).intersection(world)
-    shore = unary_union([g for _, g in lakes]).buffer(9).intersection(window)  # dải cỏ quanh hồ, minh họa
+    shore = water.intersection(window.buffer(20)).buffer(9).intersection(window)  # dải cỏ quanh hồ, minh họa
     green = unary_union([green, shore]).difference(unary_union([water, road, walk]))
     for g in (water, window, road):
         shapely.prepare(g)  # hỏi đi hỏi lại nhiều lần

@@ -5,7 +5,7 @@ import { Status } from "@/components/ui";
 import { Legend, LiveShot, UavShot } from "@/components/UavShot";
 import { dataUrl, num, useJson } from "@/lib/data";
 import type { Evaluation, Graph, Observations } from "@/lib/types";
-import { groundWidth, roadWidthPx } from "@/lib/width";
+import { groundWidth, liveWidthPx } from "@/lib/width";
 import { CLASSES, detect, type Live, MIN_ROAD, verdict } from "@/lib/yolo";
 
 const UavMap = dynamic(() => import("@/components/UavMap"), { ssr: false, loading: () => <div className="mapwrap" /> });
@@ -69,7 +69,7 @@ function Try({ images, conf }: { images: string[]; conf: number }) {
   const sample = () => { const src = dataUrl(`/api/uav/images/${images[next.current++ % images.length]}`); void run(src, () => fetch(src).then((r) => r.blob()), false); };
   const open = (f?: File) => { if (!f) return; URL.revokeObjectURL(own.current); own.current = URL.createObjectURL(f); void run(own.current, async () => f, true); };
   const count = new Map<string, number>(); for (const d of live?.detections ?? []) count.set(d.cls, (count.get(d.cls) ?? 0) + 1);
-  const px = useMemo(() => live && live.road.seen >= MIN_ROAD ? roadWidthPx(Uint8Array.from(live.mask, (id) => +(id > 0 && ["road_clear", "road_blocked", "vehicle"].includes(live.detections[id - 1].cls))), live.maskWidth, live.maskHeight) : null, [live]);
+  const px = useMemo(() => live && live.road.seen >= MIN_ROAD ? liveWidthPx(live) : null, [live]);
   const alt = Number(high.replace(",", ".")), angle = Number(fov.replace(",", ".")), wide = live && px && alt > 0 && angle > 0 && angle < 170 ? (px * groundWidth(alt, angle)) / live.maskWidth : null;
   const said = live && verdict(live.road.seen >= MIN_ROAD ? live.road.blocked : null);
   return (

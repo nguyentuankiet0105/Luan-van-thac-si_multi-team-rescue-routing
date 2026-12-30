@@ -69,6 +69,13 @@ def test_tiny_holes_never_reach_the_browser():
     assert all(len(ring) >= 6 for layer in layers for p in layer for ring in p)
 
 
+def test_place_is_surveyed_like_ham_nghi(town):
+    assert all("clearance_m" in e and e["width_source"] in {"map", "class"} for e in town["graph"]["edges"])
+    assert not any(e.get("wall_m") for e in town["graph"]["edges"])  # nhà chỉ ở một bên đường thì không tự bịa số đo
+    run = area.make_plan(town["graph"], {"simulate": False, "vehicles": ["pickup"]})["run"]
+    assert run["access"] == {} and len(run["fleet"]["fleets"]) == 6  # đường rộng cả, không đoạn nào hạn chế xe
+
+
 def test_plan_uses_what_the_user_entered(town):
     out = area.make_plan(town["graph"], {
         "simulate": False, "vehicles": ["pickup", "motorbike"],

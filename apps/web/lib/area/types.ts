@@ -17,7 +17,7 @@ export interface Options {
 }
 /** Ảnh đã qua YOLO. Không có `lat` nghĩa là ảnh không ghi GPS. */
 export interface PhotoInput {
-  file: string; width: number; height: number; seen: number; blocked: number | null;
+  file: string; width: number; height: number; seen: number; blocked: number | null; road_width_m?: number | null;
   detections: (Omit<UavDetection, "lat" | "lon">)[]; lat?: number; lon?: number; altitude?: number; heading?: number;
 }
 export interface Place { scene: SceneData; graph: Graph }
