@@ -53,6 +53,22 @@ def test_place_without_lakes_shops_or_landmarks(town):
     json.dumps(town, allow_nan=False)
 
 
+def test_tiny_holes_never_reach_the_browser():
+    """Lỗ co lại còn một điểm sau khi làm tròn từng làm hỏng cả cảnh 3D ở một khu 2 km."""
+    from shapely import wkb
+    from shapely.geometry import Point
+
+    rows = _town()
+    lake = Point(LON + 0.0011, LAT + 0.0011).buffer(0.0006) - Point(LON + 0.0011, LAT + 0.0011).buffer(2e-7)
+    x0, y0, x1, y1 = lake.bounds
+    rows["water"] = [{"id": "ho", "geometry": wkb.dumps(lake), "names": None, "subtype": "lake", "class": "lake",
+                      "bbox": {"xmin": x0, "ymin": y0, "xmax": x1, "ymax": y1}}]
+    scene = area.make_place(rows, LAT, LON, 1200, "Khu thử", "thử", "khu-thu", area.GivenTiles({}))["scene"]
+    assert scene["water"]
+    layers = [scene[k] for k in ("road", "walk", "green", "land", "ground", "water")]
+    assert all(len(ring) >= 6 for layer in layers for p in layer for ring in p)
+
+
 def test_plan_uses_what_the_user_entered(town):
     out = area.make_plan(town["graph"], {
         "simulate": False, "vehicles": ["pickup", "motorbike"],

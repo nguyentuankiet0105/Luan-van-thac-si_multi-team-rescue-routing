@@ -29,7 +29,7 @@ export class Polyline {
 const path = (r: number[]) => Array.from({ length: r.length / 2 }, (_, i) => new THREE.Vector2(r[2 * i] / 10, r[2 * i + 1] / 10));
 
 function flat(polys: Rings[], y: number, material: THREE.Material, uv = 1) {
-  const shapes = polys.map(([outer, ...holes]) => { const s = new THREE.Shape(path(outer)); s.holes.push(...holes.map((h) => new THREE.Path(path(h)))); return s; });
+  const shapes = polys.map(([outer, ...holes]) => { const s = new THREE.Shape(path(outer)); s.holes.push(...holes.filter((h) => h.length >= 6).map((h) => new THREE.Path(path(h)))); return s; });
   const g = new THREE.ShapeGeometry(shapes);
   g.rotateX(-Math.PI / 2);
   const t = g.attributes.uv;

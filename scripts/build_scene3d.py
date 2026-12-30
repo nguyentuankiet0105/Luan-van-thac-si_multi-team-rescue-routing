@@ -114,7 +114,9 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
             return shapely.MultiPolygon([q for p in parts for q in polys(thin(p, tol))]) if len(parts) > 1 else g
 
     def pack(g, tol=0.15):
-        return [[ring(r.coords) for r in (p.exterior, *p.interiors)] for p in polys(thin(g, tol))]
+        # lỗ nhỏ có thể co lại còn một, hai điểm sau khi làm tròn: bỏ đi, vì bước chia tam giác của web sẽ lỗi
+        rings = ([ring(r.coords) for r in (p.exterior, *p.interiors)] for p in polys(thin(g, tol)))
+        return [[outer, *(h for h in holes if len(h) >= 6)] for outer, *holes in rings if len(outer) >= 6]
 
     def name(r):
         return (r["names"] or {}).get("primary") or ""

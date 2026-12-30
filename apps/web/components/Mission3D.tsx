@@ -19,7 +19,7 @@ const saved = (k: string) => { try { return localStorage.getItem(k); } catch { r
 export default function Mission3D({ scene, run, graph, photos }: { scene: SceneData; run: Run; graph: Graph; photos: UavImage[] }) {
   const stage = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), pip = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null);
   const engine = useRef<MissionEngine | null>(null), count = useRef(0);
-  const [load, setLoad] = useState(0), [failed, setFailed] = useState(false), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
+  const [load, setLoad] = useState(0), [failed, setFailed] = useState<"" | "gpu" | "scene">(""), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
   const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [tried, setTried] = useState(false), [best, setBest] = useState<number | null>(null);
   const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + s.people, 0), [run]);
   const name = scene.meta.name ?? "Đường Hàm Nghi, Đà Nẵng", bestKey = scene.meta.name ? `mission-best-${run.id}` : "mission-best";
@@ -31,7 +31,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
     let off = false;
     const toast = (t: Omit<Toast, "id">) => { const id = ++count.current; setToasts((l) => [...l.slice(-2), { ...t, id }]); setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 4200); };
     MissionEngine.create({ box: box.current!, pip: pip.current!, map: map.current! }, scene, run, graph, photos, { onHud: setHud, onToast: toast }, setLoad, () => off)
-      .then((e) => { if (off) e.dispose(); else { engine.current = e; if (location.hash === "#thu") Object.assign(window, { mission: e }); } }, () => { if (!off) setFailed(true); });
+      .then((e) => { if (off) e.dispose(); else { engine.current = e; if (location.hash === "#thu") Object.assign(window, { mission: e }); } }, (x) => { console.error(x); if (!off) setFailed(/webgl/i.test(String(x)) ? "gpu" : "scene"); });
     return () => { off = true; engine.current?.dispose(); engine.current = null; };
   }, [scene, run, graph, photos]);
   const ready = !!hud;
@@ -53,7 +53,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
   return (
     <div className="game" ref={stage} onClick={(e) => { if (e.detail && (e.target as HTMLElement).closest("button")) box.current?.querySelector("canvas")?.focus({ preventScroll: true }); /* để phím Space không bấm lại nút vừa bấm */ }}>
       <div className="world" ref={box}>
-        {failed && <div className="cover"><div className="card"><h1>Không bật được đồ họa 3D</h1><p>Trình duyệt này không chạy được WebGL. Hãy thử Chrome hoặc Edge bản mới, hoặc bật tăng tốc phần cứng.</p></div></div>}
+        {failed && <div className="cover"><div className="card"><h1>{failed === "gpu" ? "Không bật được đồ họa 3D" : "Không dựng được cảnh 3D"}</h1><p>{failed === "gpu" ? "Trình duyệt này không chạy được WebGL. Hãy thử Chrome hoặc Edge bản mới, hoặc bật tăng tốc phần cứng." : "Dữ liệu của địa bàn này có chỗ không vẽ được. Hãy dựng lại địa bàn, hoặc chọn khung nhỏ hơn."}</p></div></div>}
         {!failed && !hud && <div className="cover"><div className="card"><h1>Đang dựng {name}</h1><p>{scene.meta.buildings.toLocaleString("vi-VN")} căn nhà, chờ vài giây.</p><div className="meter"><i style={{ width: `${load * 100}%` }} /></div></div></div>}
 
         {phase === "ready" && (
