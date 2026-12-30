@@ -12,6 +12,7 @@ from pathlib import Path
 
 from research_core.domain.models import NO_HAZARD, Event, Hazard, Scenario
 from research_core.roadgraph.graph import RoadGraph, haversine_m
+from research_core.roadgraph.overture import ALLEYS
 
 from .detector import Detection, Detector
 from .georef import CameraPose, footprint, pixel_to_latlon
@@ -46,7 +47,8 @@ def simulate_poses(graph: RoadGraph, scenario: Scenario, count: int, seed: int,
     để trống (không ngập, không sự cố), đầu ảnh hướng theo trục đường. Seed quyết định ảnh nào ở đâu."""
     rng = random.Random(f"uav-{seed}")
     busy = {e for ev in scenario.events for e, h in ev.changes.items() if not h.is_clear()}
-    free = [i for i, e in enumerate(graph.edges) if i not in busy and e.length_m >= 40]
+    free = [i for i, e in enumerate(graph.edges) if i not in busy and e.length_m >= 40
+            and e.road_class not in ALLEYS]  # ảnh Florida chụp phố rộng, không đặt vào kiệt
     rng.shuffle(free)
     out: list[CameraPose] = []
     for e in free:

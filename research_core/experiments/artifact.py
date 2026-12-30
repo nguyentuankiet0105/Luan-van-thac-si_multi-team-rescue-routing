@@ -9,6 +9,8 @@ from research_core.domain.models import VEHICLES, Scenario
 from research_core.expert.engine import ExpertSystem
 from research_core.objectives.pareto import hypervolume
 from research_core.roadgraph.graph import RoadGraph
+from research_core.roadgraph.survey import access, narrow
+from research_core.uav.coverage import plan_fleet
 
 from .rolling import priority, run_rolling
 from .runner import SuiteConfig
@@ -43,6 +45,18 @@ def _compact(trace: list[dict], served: int, visits) -> list[dict]:
             row["best"] = visits(last)
         out.append(row)
     return out
+
+
+def _survey(graph: RoadGraph, sc: Scenario) -> dict:
+    """Xe nào vào được từng lối đi khi chưa tính sự cố, và phương án bay quét. Đồ thị chưa khảo sát thì không có."""
+    fits = access(graph)
+    if not fits:
+        return {}
+    return {
+        "access": {i: {v: {"s": d.state.value, "why": [f["name"] for f in d.trace]} for v, d in x.items()}
+                   for i, x in fits.items() if x},
+        "fleet": plan_fleet(graph, narrow(graph), sc.stations[0]),
+    }
 
 
 def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, graph: RoadGraph,
@@ -109,6 +123,7 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
         "sites": [{"id": s.id, "node": s.node, "people": s.people, "service": s.service_min, "source": s.source}
                   for s in sc.sites],
         "epochs": epochs,
+        **_survey(graph, sc),
     }
 
 
