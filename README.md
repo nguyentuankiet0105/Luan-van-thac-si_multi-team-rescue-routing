@@ -36,10 +36,22 @@ Hoặc dùng Docker: `docker compose up --build`.
 |---|---|
 | Mô phỏng | Trọn một chiến dịch: sự cố làm đường nào bị chặn, đàn kiến tìm phương án qua từng vòng lặp, rồi các xe đi tiếp từ chỗ đang đứng cho tới sự cố kế tiếp. Bấm vào đoạn đường để xem hệ chuyên gia kết luận thế nào; in được lịch trình các đội |
 | Nhiệm vụ 3D | Khu đường Hàm Nghi dựng bằng Three.js, chơi như một trò chơi: lái UAV (hoặc để tự bay) quét khu phố, chỗ quét tới đâu hiện ra tới đó; bấm vào một điểm có người, sự cố, đoạn đường hoặc bản đồ nhỏ để camera bay lại gần và xem cảnh báo của nơi đó; xem đàn kiến tìm tuyến; xem "đường huyết mạch", tức đoạn mà nếu mất thêm thì có người không còn xe đường bộ nào tới được; xem ảnh UAV thật mà YOLO vừa đọc ở từng đoạn đường; đi theo từng đội cứu hộ từ trạm chỉ huy, đón người, hết chỗ thì đưa về trạm rồi đi tiếp, qua các đợt nước lên, cây đổ, nhà sập, cháy và rò điện |
+| Địa bàn | Chọn một khu bất kỳ trên bản đồ, trang tải dữ liệu bản đồ mở, dựng phố 3D và tìm tuyến ngay trong trình duyệt. Thêm được ảnh UAV của bạn (đọc GPS trong ảnh, YOLO tìm đường bị chặn), tự đặt người cần cứu, trạm, đường có vấn đề và số đội xe; lưu thành file để mở ở máy khác |
 | Ảnh UAV | Ảnh UAV thật sau bão, YOLO tìm mặt đường bị chặn và đối chiếu với nhãn người gán; tự chạy YOLO trên ảnh của bạn ngay trong trình duyệt; bảng độ chính xác |
 | Kết quả nghiên cứu | Kết luận chính, biểu đồ hồi phục; bảng số liệu và kiểm định Wilcoxon nằm trong phần mở rộng |
 
 ![UAV quét khu phố Hàm Nghi trong Nhiệm vụ 3D](docs/hinh/nhiem-vu-3d.jpg)
+
+## Địa bàn và bộ dữ liệu khác
+
+Trên web: mở mục **Địa bàn**, chọn khu rồi bấm *Dựng khu này* (tải 30 đến 80 MB, chừng một phút). Không cần máy chủ: trình duyệt chạy nguyên mã Python của `research_core` bằng [Pyodide](https://pyodide.org). Địa bàn nằm trong trình duyệt của người dùng, ảnh UAV không được gửi đi đâu.
+
+Trên máy, dựng ra cùng loại file rồi mở bằng nút *Mở file*:
+
+```bash
+pip install -e ".[data]"
+python scripts/area.py 16.4637 107.5905 --name "Bờ nam sông Hương, Huế" --out hue.json
+```
 
 ## Lập kế hoạch cho tình huống mới
 
@@ -106,8 +118,9 @@ lint-imports
 - Mạng đường: © OpenStreetMap contributors, qua Overture Maps bản 2026-12-16.0, giấy phép ODbL 1.0. Dựng lại bằng `pip install -e ".[data]"` rồi `python scripts/build_graphs.py`.
 - Độ cao: AWS Terrain Tiles.
 - Nhiệm vụ 3D: dấu nhà của OpenStreetMap, Microsoft, Google và tên cửa hàng của Meta, Microsoft, Foursquare, AllThePlaces qua Overture Maps cùng bản trên. Dựng lại bằng `python scripts/build_scene3d.py`. Kịch bản và lịch chạy lấy từ `artifacts/runs/ham-nghi.json.gz`.
+- Trang Địa bàn: đọc thẳng cùng các lớp Overture Maps nói trên từ S3 công khai, luôn lấy bản phát hành mới nhất; tìm địa danh bằng Nominatim của OpenStreetMap.
 - Ảnh UAV và nhãn: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Bản phát hành gốc của tác giả trên [figshare](https://doi.org/10.6084/m9.figshare.c.6647354) ghi CC0; bản đóng gói lại dùng để tải ghi CC BY 4.0. Ảnh trong repo đã được thu về 1280 × 960.
 - Ultralytics YOLOv8: AGPL-3.0. Trọng số trong `models/` và `apps/web/public/yolo/` được tinh chỉnh từ trọng số của Ultralytics nên cũng theo AGPL-3.0.
-- ONNX Runtime Web: MIT.
+- ONNX Runtime Web: MIT. Pyodide: MPL-2.0. NumPy: BSD-3-Clause. Shapely: BSD-3-Clause, kèm GEOS: LGPL-2.1. PyYAML: MIT. hyparquet, exifr: MIT.
 
 Hệ số của luật và năng lực phương tiện là giả định mô phỏng. Không dùng cho cứu hộ thật khi chưa hiệu chỉnh.

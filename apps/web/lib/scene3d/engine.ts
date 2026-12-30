@@ -92,7 +92,7 @@ export class MissionEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.autoClear = false;
     const canvas = this.renderer.domElement;
-    canvas.tabIndex = 0; canvas.setAttribute("aria-label", "Cảnh 3D khu đường Hàm Nghi, Đà Nẵng");
+    canvas.tabIndex = 0; canvas.setAttribute("aria-label", `Cảnh 3D ${data.meta.name ?? "khu đường Hàm Nghi, Đà Nẵng"}`);
     box.prepend(canvas);
     this.field = new ScanField(data);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(4500, 32, 16), new THREE.ShaderMaterial({

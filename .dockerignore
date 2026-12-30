@@ -1,5 +1,10 @@
 .git
 .venv
 runs
-apps/web
 **/__pycache__
+**/node_modules
+apps/web/.next
+apps/web/out
+apps/web/public/data
+apps/web/public/ort
+apps/web/public/py

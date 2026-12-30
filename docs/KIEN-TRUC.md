@@ -31,9 +31,27 @@ flowchart LR
 | `uav` | YOLO, quy đổi điểm ảnh sang tọa độ, đổi mặt đường bị chặn thành dữ kiện cho hệ chuyên gia |
 | `scripts/rescuenet` | Tải RescueNet, huấn luyện, đo và xuất mô hình |
 | `experiments` | Runner, kiểm định, artifact, báo cáo, dòng lệnh |
-| `apps/api`, `apps/web` | Chỉ đọc artifact, không gọi thuật toán |
+| `scripts/area.py` | Dựng trọn một địa bàn bất kỳ (cảnh, mạng đường, kế hoạch); web chạy đúng file này bằng Pyodide |
+| `apps/api`, `apps/web` | Đọc artifact. Riêng trang Địa bàn gọi `scripts/area.py` trong trình duyệt |
 
 `lint-imports` kiểm tra bốn ràng buộc phụ thuộc giữa các module.
+
+## Địa bàn do người dùng chọn
+
+```mermaid
+flowchart LR
+    U["Người dùng chọn khu"] --> D["worker.ts<br/>đọc GeoParquet Overture trên S3"]
+    D --> P["python.js<br/>Pyodide chạy scripts/area.py"]
+    F["Ảnh UAV có GPS"] --> Y["YOLO trong trình duyệt"] --> P
+    M["Người, trạm, đường<br/>do người dùng đặt"] --> P
+    P --> S["Cảnh 3D, đồ thị, artifact<br/>lưu trong IndexedDB"]
+    S --> N["Nhiệm vụ 3D"]
+```
+
+- Không có máy chủ, nên giữ được GitHub Pages miễn phí và ảnh của người dùng không rời khỏi máy. Mã thuật toán chỉ có một bản, không viết lại bằng JavaScript.
+- Trình duyệt chỉ có thư viện chuẩn, numpy, shapely và pyyaml. Mã nằm trên đường chạy của `scripts/area.py` không được dùng thư viện khác.
+- Ảnh không ghi GPS được đặt mô phỏng và ghi rõ như vậy; ảnh chụp ngoài khu thì bị loại, không tự dời vào.
+- Điểm người dùng nhập được đưa về giao lộ gần nhất, vì bài toán định tuyến giữa các nút.
 
 ## Phát biểu bài toán đang cài đặt
 
@@ -73,6 +91,7 @@ flowchart LR
 - **Số liệu so sánh thuật toán không dùng YOLO.** 30 kịch bản của bộ thực nghiệm vẫn do bộ sinh có seed tạo ra; chỉ tình huống Hàm Nghi trên web dùng kết quả YOLO.
 - **D\* Lite quy về LPA\*** vì một lần tìm kiếm phục vụ mọi đích, nên heuristic bằng 0.
 - **Đường coi là hai chiều**, không áp dụng quy định một chiều.
+- **Địa bàn tự chọn phụ thuộc dữ liệu mở của nơi đó.** Nhiều nơi ở Việt Nam thiếu chiều cao nhà, số tầng và kiệt hẻm; phần thiếu được ước lượng như ở Hàm Nghi. Kết quả ở địa bàn tự chọn không nằm trong số liệu thực nghiệm.
 - **Nhiệm vụ 3D chiếu lại một artifact, không chạy thuật toán.** Tình trạng đường, quá trình tìm và lịch từng đội lấy từ `ham-nghi.json`, giống hệt bản 2D. Việc quét của UAV là phần trình diễn: người chơi quét nhanh hay chậm không làm đổi phương án, và khung trên hình camera UAV mô phỏng vẽ từ dữ liệu kịch bản. Ảnh UAV thật hiện bên cạnh mới là kết quả YOLO; đoạn đường YOLO báo bị chặn có đất đá trong cảnh. Vị trí nhà, đường, hồ là dữ liệu thật; chiều cao nhà gần như đều là ước lượng, dấu nhà rộng được chia thành từng căn, mặt tiền và cây là hình minh họa. Mặt nước nội suy từ mức ngập trên từng đoạn đường, không phải mô phỏng thủy lực.
 - **Bảng cảnh báo khu vực (`lib/scene3d/report.ts`) chỉ đọc artifact.** Xe nào qua được và vì sao lấy từ trạng thái, luật đã kích hoạt của mốc hiện tại; mức "Nguy hiểm / Cần chú ý" và lời khuyên an toàn là quy ước trình bày, không phải kết quả của đề tài.
 - **Sự cố đô thị (cây đổ, sập công trình, cháy, rò điện) chỉ có trong tình huống minh họa.** Bộ sinh kịch bản thêm chúng khi `--incidents` lớn hơn 0; mặc định là 0 nên kịch bản và số liệu của bộ thực nghiệm không đổi. Luật R19 đến R26 quyết định xe nào qua được: ví dụ đường vừa ngập vừa có dây điện đứt thì mọi xe phải tránh. Vị trí chọn ngẫu nhiên có seed, mức độ và hệ số là giả định, không phải dữ liệu thật. UAV không tự nhận diện các sự cố này, trang 3D chỉ hiện chúng khi vùng đó đã được quét.

@@ -8,7 +8,7 @@ type Pt = [number, number];
 /** Do scripts/build_scene3d.py tạo. Tọa độ tính bằng decimet, x hướng đông, y hướng bắc. */
 export interface SceneData {
   meta: {
-    street: string; origin: Pt; k: Pt; window: [number, number, number, number];
+    street: string; name?: string; origin: Pt; k: Pt; window: [number, number, number, number];
     buildings: number; known: number; signs: number; attribution: string;
   };
   street: Pt[];

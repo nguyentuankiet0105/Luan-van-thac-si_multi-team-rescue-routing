@@ -15,4 +15,5 @@ out/
 next-env.d.ts
 /apps/web/public/data/
 /apps/web/public/ort/
+/apps/web/public/py/
 /data/rescuenet/

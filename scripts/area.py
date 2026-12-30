@@ -54,6 +54,15 @@ class GivenTiles(TerrainTiles):
         return lambda i, j: px[(j * 256 + i) * 4:(j * 256 + i) * 4 + 3]
 
 
+def read_rows(path: str) -> dict[str, list[dict]]:
+    """Các dòng Overture do trình duyệt tải về; hình học là WKB viết dạng hex."""
+    with open(path, encoding="utf-8") as f:
+        rows = json.load(f)
+    for r in (r for layer in rows.values() for r in layer):
+        r["geometry"] = bytes.fromhex(r["geometry"])
+    return rows
+
+
 def spec_of(lat: float, lon: float, size_m: float) -> scene3d.Area:
     if not (-80 < lat < 80 and -180 <= lon <= 180):
         raise AreaError("Tọa độ không hợp lệ")

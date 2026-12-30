@@ -51,6 +51,7 @@ export interface UavDetection { cls: string; conf: number; bbox: [number, number
 export interface UavImage {
   file: string; width: number; height: number; footprint: [number, number][]; detections: UavDetection[];
   edge: number | null; road_seen: number; blocked: number | null; truth?: { blocked: number };
+  src?: string; // ảnh người dùng tự nạp, dạng data URL; không có thì lấy ảnh có sẵn của trang
   pose: { lat: number; lon: number; altitude_m: number; heading_deg: number; simulated: boolean };
 }
 export interface Observations { graph?: string; t_sim?: number; images?: UavImage[]; debris?: Record<string, number>; source?: string; model?: string }

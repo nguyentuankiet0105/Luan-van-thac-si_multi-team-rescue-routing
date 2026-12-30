@@ -13,7 +13,7 @@ export function UavShot({ img, plain = false }: { img: UavImage; plain?: boolean
   const s = img.width / 640, items = [...img.detections].sort((a, b) => ORDER.indexOf(a.cls) - ORDER.indexOf(b.cls));
   return (
     <div className="uavimg" style={{ aspectRatio: `${img.width} / ${img.height}` }}>
-      <img src={dataUrl(`/api/uav/images/${img.file}`)} alt="Ảnh chụp từ UAV sau bão" />
+      <img src={img.src ?? dataUrl(`/api/uav/images/${img.file}`)} alt={img.src ? "Ảnh UAV bạn đã thêm" : "Ảnh chụp từ UAV sau bão"} />
       {!plain && <svg viewBox={`0 0 ${img.width} ${img.height}`} aria-hidden="true">
         {items.map((d, k) => <path key={k} d={d.outline.map((r) => `M${r.join(" ")}Z`).join("")} fillRule="evenodd" fill={CLASSES[d.cls].color} fillOpacity={0.32} stroke={CLASSES[d.cls].color} strokeWidth={2 * s} strokeLinejoin="round" />)}
       </svg>}

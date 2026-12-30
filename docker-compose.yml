@@ -5,6 +5,6 @@ services:
       - ./artifacts:/app/artifacts:ro
     ports: ["8000:8000"]
   web:
-    build: {context: apps/web}
+    build: {context: ., dockerfile: apps/web/Dockerfile}
     ports: ["3000:3000"]
     depends_on: [api]

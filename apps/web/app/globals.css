@@ -153,3 +153,25 @@ button.tag3d { pointer-events: auto; cursor: pointer; } button.tag3d:hover, butt
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; stroke-opacity: .4; } }
 @media print { .topbar, .noprint { display: none !important; } .printonly { display: block; } .printonly section { break-inside: avoid; } body { background: #fff; } }
 .hazard { width: auto !important; height: auto !important; margin: 0 !important; white-space: nowrap; font: 600 11.5px/18px system-ui, sans-serif; padding: 0 7px; border-radius: 9px; transform-origin: 0 0; background: #23323b; color: #fff; border-left: 4px solid; } .h-tree { border-color: #5fd068; } .h-collapse { border-color: #d9a066; } .h-fire { border-color: #ff5a36; } .h-electric { border-color: #ffe03a; }
+
+/* Chọn địa bàn */
+.btn.primary, a.btn { text-decoration: none; } .btn[aria-pressed="true"] { background: #e3edf9; border-color: var(--accent); color: var(--accent); font-weight: 600; } .btn:disabled { opacity: .5; cursor: default; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; } .btn.big { padding: 11px 16px; font-size: 16px; }
+.arealist { list-style: none; margin: 0; padding: 0; } .arealist li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.arealist small, .finder small { display: block; color: var(--muted); font-size: 13px; } .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.form { display: grid; gap: 12px; } .form > * { margin: 0; min-width: 0; } .form label:not(.check), .lab { display: grid; gap: 4px; font-size: 14px; font-weight: 600; } .lab { margin-bottom: 4px; }
+input[type="text"], input[type="search"], input[type="number"] { font: inherit; font-weight: 400; color: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; width: 100%; min-width: 0; }
+.finder span { display: flex; gap: 6px; } .finder ul { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 260px; overflow: auto; }
+.finder li + li { border-top: 1px solid var(--line); } .finder li button { width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; } .finder li button:hover { background: var(--bg); }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; } .okay { color: var(--good); }
+.work ol { margin: 0 0 8px; padding: 0; list-style: none; } .work li { padding: 3px 0 3px 24px; position: relative; color: var(--muted); } .work li::before { content: "○"; position: absolute; left: 2px; }
+.work li[data-state="done"] { color: var(--good); } .work li[data-state="done"]::before { content: "✓"; } .work li[data-state="on"] { color: var(--ink); font-weight: 600; }
+.work li[data-state="on"]::before { content: ""; top: 8px; width: 12px; height: 12px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: areaspin 1s linear infinite; }
+@keyframes areaspin { to { transform: rotate(1turn); } } @media (prefers-reduced-motion: reduce) { .work li[data-state="on"]::before { animation-duration: 4s; } }
+.areamap { height: calc(100vh - 190px); } .areamap .map { cursor: crosshair; } .mapnote { position: absolute; left: 10px; bottom: 10px; z-index: 500; background: #fffffff2; border-radius: 8px; padding: 8px 12px; margin: 0; max-width: calc(100% - 20px); }
+.areapin { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--tone); color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px #0007; font: 700 13px/1 system-ui, sans-serif; }
+.tools { flex-wrap: wrap; } .tools label { display: inline-flex; gap: 6px; align-items: center; } .tools input[type="number"] { width: 74px; }
+.have { display: grid; gap: 2px; } .have div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 5px 0; } .have dt { color: var(--muted); } .have dd { margin: 0; text-align: right; }
+.drop { border: 1.5px dashed #b9c2ca; border-radius: 8px; padding: 12px; } .drop .btn { margin-right: 6px; } .drop .muted { margin: 8px 0 0; }
+.form fieldset { border: 0; padding: 0; } .form legend { font-size: 14px; font-weight: 600; padding: 0; } .count { display: flex; align-items: center; gap: 8px; padding: 3px 0; } .count span { flex: 1; } .count b { width: 18px; text-align: center; } .count .btn { width: 34px; padding: 3px 0; }
+@media (max-width: 900px) { .areamap { height: 56vh; min-height: 320px; } }
