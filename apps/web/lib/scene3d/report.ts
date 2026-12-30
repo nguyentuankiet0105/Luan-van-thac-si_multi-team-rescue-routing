@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import { num } from "../data";
+import { type Spec, fit, fitText, largest, specs, streetOf, surveyed } from "../passages";
 import { roadStatus } from "../sim";
 import type { EdgeInfo, EdgeState, Epoch, Graph, Run } from "../types";
 import type { Critical } from "./critical";
@@ -11,6 +12,7 @@ export interface Access { vehicles: string[]; state: EdgeState; why: string }
 export interface Report {
   title: string; place: string; tone: string; level: "danger" | "warn" | "ok"; verdict: string;
   alerts: string[]; status?: string; team?: number; roads: Access[]; roadsOf: string;
+  specs?: Spec[]; suits?: string; // thông số lối đi, và loại xe vào được khi không có sự cố
   shot?: number; // ảnh UAV thật chụp đoạn đường này
 }
 export interface Around { at: THREE.Vector3; waiting: number; spots: Spot[]; edges: { id: number; gap: number }[]; roof?: boolean; status?: string; team?: number; critical?: Critical }
@@ -18,16 +20,12 @@ export interface Around { at: THREE.Vector3; waiting: number; spots: Spot[]; edg
 const RANK: EdgeState[] = ["AVAILABLE", "CONDITIONAL", "BLOCKED"], NEAR = 90;
 // Dữ kiện trung gian và luật phụ, không phải lý do chính để kể với người xem.
 const MINOR = new Set(["Nước vượt khả năng lội", "Nước sâu nhưng còn lội được", "Nước nông", "Đủ nước cho xuồng", "Nước xiết trên đoạn dốc"]);
-const STOP = /cấm qua|chặn đường|chắn đường|lấp đường|vượt khả năng|quá dốc|quá hẹp|không chịu/; // luật cấm hẳn
+const STOP = /quá cao|cấm qua|chặn đường|chắn đường|lấp đường|vượt khả năng|quá dốc|quá hẹp|không chịu/; // luật cấm hẳn
 const CARRY = "Xuồng phải khiêng hoặc kéo trên cạn";
 
-const street = (graph: Graph, id: number): string => {
-  const e = graph.edges[id]; if (e.name) return e.name;
-  const n = graph.edges.find((x) => x.name && (x.u === e.u || x.v === e.u || x.u === e.v || x.v === e.v)); return n ? `Gần ${n.name.replace(/^Đường /, "đường ")}` : "Đường chưa có tên";
-};
 /** Xe này qua đoạn đường được không, và vì sao. Đoạn không có trong mốc là đường khô ráo, thông thoáng. */
-function pass(info: EdgeInfo | undefined, v: string): { state: EdgeState; why: string } {
-  if (!info) return v === "boat" ? { state: "CONDITIONAL", why: CARRY } : { state: "AVAILABLE", why: "" };
+function pass(run: Run, id: number, info: EdgeInfo | undefined, v: string): { state: EdgeState; why: string } {
+  if (!info) { if (v === "boat") return { state: "CONDITIONAL", why: CARRY }; const f = fit(run, id, v); return { state: f.state, why: f.why && f.guess ? `${f.why} (theo số giả định)` : f.why }; }
   const state = info.s[v] ?? "AVAILABLE", names = (info.why[v] ?? []).map((r) => r.name).filter((n) => !MINOR.has(n));
   const main = state === "BLOCKED" ? names.filter((n) => STOP.test(n)) : names.filter((n) => state === "AVAILABLE" || !["Lội nước nông", "Xuồng di chuyển trên nước"].includes(n));
   return { state, why: (main.length ? main : names).at(-1) ?? "" };
@@ -43,7 +41,7 @@ export function report(run: Run, graph: Graph, epoch: Epoch, t: Target, a: Aroun
   const deep = (id: number) => epoch.edges[id]?.h.flood_m ?? 0, metres = (x: number) => `${Math.max(10, Math.round(x / 10) * 10)} m`;
   const alerts: string[] = [], own = t.kind === "spot" ? t.s.edge : t.kind === "road" ? t.id : -1;
   let title = "", place = "", tone = "#7fdcee", roads: Access[] = [], roadsOf = "Đoạn đường này";
-  if (own >= 0) { place = street(graph, own); roads = group(run, (v) => pass(epoch.edges[own], v)); }
+  if (own >= 0) { place = streetOf(graph, own); roads = group(run, (v) => pass(run, own, epoch.edges[own], v)); }
   if (t.kind === "spot") {
     const k = t.s.kind, wet = deep(own) > 0; title = KINDS[k].name; tone = KINDS[k].color;
     alerts.push({
@@ -53,18 +51,18 @@ export function report(run: Run, graph: Graph, epoch: Epoch, t: Target, a: Aroun
     }[k]);
     if (wet) alerts.push(`Nước ngập ${num(deep(own))} m.`);
   } else if (t.kind === "road") {
-    const h = epoch.edges[own]?.h ?? {}; title = (h.flood_m ?? 0) > 0.05 ? `Ngập ${num(h.flood_m)} m` : (h.debris ?? 0) > 0.1 ? "Đất đá trên đường" : (h.obstruction ?? 0) > 0.1 ? "Vật cản trên đường" : (h.fire ?? 0) > 0.1 ? "Khói từ đám cháy" : "Đoạn đường";
+    const h = epoch.edges[own]?.h ?? {}; title = (h.flood_m ?? 0) > 0.05 ? `Ngập ${num(h.flood_m)} m` : (h.debris ?? 0) > 0.1 ? "Đất đá trên đường" : (h.obstruction ?? 0) > 0.1 ? "Vật cản trên đường" : (h.fire ?? 0) > 0.1 ? "Khói từ đám cháy" : graph.edges[own].cls === "service" ? "Kiệt hẻm" : "Đoạn đường";
     tone = (h.flood_m ?? 0) > 0.05 ? "#1d7dff" : "#ff5d52";
     if ((h.flood_m ?? 0) > 0.05) alerts.push(h.flood_m >= 1 ? "Nước sâu quá thắt lưng, không lội bộ." : h.flood_m >= 0.4 ? "Nước ngang đùi, đi bộ và xe máy đều nguy hiểm." : "Nước nông, đi chậm.");
     if (h.debris > 0.1 && title !== "Đất đá trên đường") alerts.push("Có đất đá trên mặt đường.");
     if (h.obstruction > 0.1 && title !== "Vật cản trên đường") alerts.push("Có vật cản trên mặt đường.");
   } else if (t.kind === "site") {
     const s = run.sites[t.i], by = graph.edges.flatMap((e, id) => (e.u === s.node || e.v === s.node ? [id] : [])); title = `${s.people} người chờ cứu`; tone = "#ff8a1f";
-    place = street(graph, by.find((id) => graph.edges[id].name) ?? by[0]); roadsOf = "Đường vào điểm này";
+    place = streetOf(graph, by.find((id) => graph.edges[id].name) ?? by[0]); roadsOf = "Đường vào điểm này";
     // Chỉ cần một lối vào được là đội tới được, nên lấy lối dễ nhất của từng loại xe.
-    roads = group(run, (v) => by.map((id) => pass(epoch.edges[id], v)).reduce((x, y) => (RANK.indexOf(y.state) < RANK.indexOf(x.state) ? y : x)));
+    roads = group(run, (v) => by.map((id) => pass(run, id, epoch.edges[id], v)).reduce((x, y) => (RANK.indexOf(y.state) < RANK.indexOf(x.state) ? y : x)));
     if (a.roof) alerts.push("Người kẹt đang ở trên mái nhà.");
-  } else if (t.kind === "base") { title = t.name; tone = "#5fe3ff"; place = street(graph, graph.edges.findIndex((e) => e.name && (e.u === t.node || e.v === t.node)));
+  } else if (t.kind === "base") { title = t.name; tone = "#5fe3ff"; place = streetOf(graph, graph.edges.findIndex((e) => e.name && (e.u === t.node || e.v === t.node)));
   } else { title = t.name; place = "Địa danh trong khu vực"; }
 
   const life = a.critical?.lifelines.find((l) => l.id === own);
@@ -81,5 +79,5 @@ export function report(run: Run, graph: Graph, epoch: Epoch, t: Target, a: Aroun
 
   const all = roads.length > 0 && roads.every((r) => r.state === "BLOCKED"), some = roads.some((r) => r.state !== "AVAILABLE" && r.why !== CARRY);
   const level = t.kind === "spot" || all || [...kinds.values()].some((d) => d < 60) || wet >= 1 ? "danger" : some || alerts.length ? "warn" : "ok";
-  return { title, place, tone, level, verdict: { danger: "Nguy hiểm", warn: "Cần chú ý", ok: "Chưa thấy nguy hiểm" }[level], alerts, status: a.status, team: a.team, roads, roadsOf };
+  return { title, place, tone, level, verdict: { danger: "Nguy hiểm", warn: "Cần chú ý", ok: "Chưa thấy nguy hiểm" }[level], alerts, status: a.status, team: a.team, roads, roadsOf, ...(own >= 0 && surveyed(graph, own) ? { specs: specs(graph, own), suits: fitText(largest(run, own)) } : {}) };
 }

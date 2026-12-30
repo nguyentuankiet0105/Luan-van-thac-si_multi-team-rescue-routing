@@ -1,4 +1,5 @@
 import type { Kind } from "./disasters";
+import type { Job } from "./fleet";
 import type { Report } from "./report";
 
 type Ring = number[]; // x0, y0, x1, y1, … (dm)
@@ -37,6 +38,7 @@ export interface Hud {
   minute: number; saved: number; teams: TeamHud[];
   home: number; // số người đã được đưa về trạm
   focus: Report | null; // nơi đang xem gần
+  fleet: { size: number; lead: number; jobs: Job[] }; lanes: { done: number; total: number; latest: number | null }; layer: boolean; // đội UAV; kiệt hẻm đã quét, đoạn vừa quét xong; có đang tô màu kiệt không
   shot: number | null; shots: number; // ảnh UAV thật đang hiện, và số ảnh đã chụp
 }
 export interface Toast { id: number; text: string; tone: "find" | "bad" | "good" | "warn" }
