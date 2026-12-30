@@ -146,7 +146,7 @@ const ROWS: [string, (m: Metrics) => string, (m: Metrics) => number][] = [
   ["Lần xe gặp đường chặn bất ngờ", (m) => `${m.surprises}`, (m) => -m.surprises],
 ];
 function Result({ done, view, onView, onBack, on3D, onMine }: { done: Partial<Record<Who, Field>>; view: Who; onView: (w: Who) => void; onBack: () => void; on3D: () => void; onMine?: () => void }) {
-  const cols = ([["mine", "Của bạn"], ["ants", "Đàn kiến"]] as const).filter(([w]) => done[w]), a = done.mine?.metrics, b = done.ants?.metrics, r = done.ants?.robust;
+  const cols = ([["mine", "Của bạn"], ["ants", "Đàn kiến"]] as const).filter(([w]) => done[w]), f = done[view]!, moved = f.notes.reduce((n, x) => n + (x.kind === "handover" ? x.people ?? 0 : 0), 0), a = done.mine?.metrics, b = done.ants?.metrics, r = done.ants?.robust;
   const verdict = !a || !b ? `Đàn kiến đón được ${b!.saved}/${b!.people} người` : a.saved !== b.saved ? (a.saved > b.saved ? `Bạn đón được nhiều hơn đàn kiến ${a.saved - b.saved} người` : `Đàn kiến đón được nhiều hơn bạn ${b.saved - a.saved} người`) : Math.round(a.wait) !== Math.round(b.wait) ? `Đón được số người như nhau, ${a.wait < b.wait ? "phương án của bạn" : "đàn kiến"} đón nhanh hơn` : "Hai phương án ngang nhau";
   return (
     <section className="panel" aria-live="polite">
@@ -155,6 +155,8 @@ function Result({ done, view, onView, onBack, on3D, onMine }: { done: Partial<Re
       <table className="versus"><thead><tr><th />{cols.map(([w, t]) => <th key={w}>{t}</th>)}</tr></thead>
         <tbody>{ROWS.map(([name, text, rank]) => { const best = Math.max(...cols.map(([w]) => rank(done[w]!.metrics))); return <tr key={name}><td>{name}</td>{cols.map(([w]) => <td key={w} data-best={cols.length > 1 && rank(done[w]!.metrics) === best && cols.some(([x]) => rank(done[x]!.metrics) !== best)}>{text(done[w]!.metrics)}</td>)}</tr>; })}</tbody></table>
       {r && <p className="muted">{r.changed ? `Đàn kiến đã đổi sang phương án khác. Trong những diễn biến xấu nhất, phương án này đón được ${num(r.robust.tail)} người, phương án thường đón được ${num(r.plain.tail)}.` : "Phương án thường cũng là phương án chịu bất ngờ tốt nhất."}</p>}
+      {f.drops.length > 0 && <p className="muted">UAV chở hàng đã tới {f.drops.length} điểm trước khi đội cứu hộ tới, sớm hơn trung bình {num(f.drops.reduce((n, d) => n + d.until - d.t, 0) / f.drops.length, 0)} phút.</p>}
+      {moved > 0 && <p className="muted">Xuồng đã chuyển {moved} người sang xe đường bộ ở mép nước.</p>}
       {done.ants && done.ants.sweep > 0 && <p className="muted">UAV cần {num(done.ants.sweep, 0)} phút để quét hết khu một vòng.</p>}
       <div className="row"><button className="btn primary" onClick={on3D}>Phát lại trong 3D</button>{onMine && !done.mine && <button className="btn" onClick={onMine}>Diễn tập phương án của tôi</button>}<button className="btn" onClick={onBack}>Giao việc lại</button></div>
     </section>
