@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { person } from "./actors";
 import { rng } from "./textures";
 
@@ -10,7 +11,7 @@ export function rescueVehicle(kind: string): THREE.Group {
   const beacon = mat("#2d7dff", { emissive: "#2d7dff", emissiveIntensity: 1 });
   const lamp = mat("#fff6dd", { emissive: "#fff0c8", emissiveIntensity: 0.9 });
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z = 0) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z = 0) => add(Math.min(w, h, d) < 0.2 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 3, Math.min(0.16, Math.min(w, h, d) * 0.28)), m, x, y, z);
   const wheels = (r: number, w: number, z: number, ...xs: number[]) => { for (const x of xs) for (const s of z ? [1, -1] : [0]) { add(new THREE.CylinderGeometry(r, r, w, 16).rotateX(Math.PI / 2), black, x, r, s * z); add(new THREE.CylinderGeometry(r * 0.45, r * 0.45, w + 0.03, 10).rotateX(Math.PI / 2), white, x, r, s * z); } };
 
   if (kind === "heavy") {

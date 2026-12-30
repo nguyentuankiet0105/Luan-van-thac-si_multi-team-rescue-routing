@@ -11,7 +11,8 @@ function lighter(m: THREE.Material): THREE.Material {
 type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 const HEAD = /* glsl */ `
-uniform sampler2D uScan; uniform sampler2D uShade; uniform vec4 uWin; uniform float uReveal; uniform vec4 uFocus;
+uniform sampler2D uScan; uniform sampler2D uShade; uniform vec4 uWin; uniform float uReveal; uniform vec4 uFocus; uniform vec3 uTop; uniform vec3 uLow;
+float grain(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float scanAt(vec2 p){
   vec2 q = (p - uWin.xy) / uWin.zw;
   float s = (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) ? 0. : texture2D(uScan, q).r;
@@ -61,7 +62,7 @@ export class ScanField {
     }
     const shade = new THREE.DataTexture(Uint8Array.from(a, (v) => 255 * (1 - 0.62 * v)), this.hx, this.hz, THREE.RedFormat);
     shade.unpackAlignment = 1; shade.magFilter = shade.minFilter = THREE.LinearFilter; shade.needsUpdate = true;
-    this.uniforms = { uScan: { value: this.map }, uShade: { value: shade }, uWin: { value: new THREE.Vector4(this.x0, this.z0, this.w, this.d) }, uReveal: { value: 0 }, uFocus: { value: new THREE.Vector4() } };
+    this.uniforms = { uScan: { value: this.map }, uShade: { value: shade }, uWin: { value: new THREE.Vector4(this.x0, this.z0, this.w, this.d) }, uReveal: { value: 0 }, uFocus: { value: new THREE.Vector4() }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() } };
   }
 
   /** Độ cao mái nhà tại một điểm, mét. */
@@ -123,8 +124,9 @@ export class ScanField {
     }
   }
 
-  /** Gắn bản đồ quét vào một vật liệu. rise: nhà, cây mọc lên từ mặt đất. shade: nhận bóng tiếp xúc. hide: chưa quét thì ẩn hẳn. */
-  wrap<T extends THREE.Material>(from: T, { rise = true, shade = false, hide = false } = {}): T {
+  /** Gắn bản đồ quét vào một vật liệu. rise: nhà, cây mọc lên từ mặt đất. shade: nhận bóng tiếp xúc. hide: chưa quét thì ẩn hẳn.
+   * wall: tường tối dần ở chân và trong kiệt hẹp, có vệt ố. glass: phần kính (chỗ bán trong suốt của hoa văn) phản chiếu trời. */
+  wrap<T extends THREE.Material>(from: T, { rise = true, shade = false, hide = false, wall = false, glass = false } = {}): T {
     const m = lighter(from) as T; // cùng các thuộc tính mà cảnh dùng tới
     m.onBeforeCompile = (s: Shader) => {
       Object.assign(s.uniforms, this.uniforms);
@@ -151,7 +153,10 @@ export class ScanField {
           }
           #endif`)
         .replace("#include <opaque_fragment>", /* glsl */ `#include <opaque_fragment>
-          ${shade ? "{ vec2 q = (vAt.xz - uWin.xy) / uWin.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) gl_FragColor.rgb *= texture2D(uShade, q).r; }" : ""}
+          ${shade ? "{ vec2 q = (vAt.xz - uWin.xy) / uWin.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) gl_FragColor.rgb *= texture2D(uShade, q).r; gl_FragColor.rgb *= .84 + .2 * grain(vAt.xz / 19.) + .12 * grain(vAt.xz / 4.3); }" : ""}
+          ${wall || glass ? "vec3 out3 = inverseTransformDirection(normal, viewMatrix);" : ""}
+          ${glass ? "{ vec3 eye = normalize(vAt - cameraPosition), r = reflect(eye, out3); float pane = 1. - smoothstep(.55, .95, sampledDiffuseColor.a), f = .16 + .84 * pow(1. - abs(dot(eye, out3)), 4.); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uLow, uTop, smoothstep(-.05, .6, r.y)) * (r.y < 0. ? .45 : 1.), pane * f); }" : ""}
+          ${wall ? "if (abs(out3.y) < .5) { float near = texture2D(uShade, (vAt.xz + out3.xz * 3.5 - uWin.xy) / uWin.zw).r; gl_FragColor.rgb *= mix(near, 1., smoothstep(0., 13., vAt.y)) * (.9 + .16 * grain(vec2((vAt.x + vAt.z) * 1.3, vAt.y * .22))); }" : ""}
           if (vScan < .999) {
             vec2 g = abs(fract(vAt.xz / 25.) - .5); float fw = fwidth(vAt.x) + fwidth(vAt.z);
             float grid = smoothstep(.5 - .025 - fw * .03, .5, max(g.x, g.y)) * exp(-fw * .6);
@@ -161,12 +166,12 @@ export class ScanField {
             gl_FragColor.rgb = mix(holo, gl_FragColor.rgb, seen) + vec3(.1, .85, 1.) * (smoothstep(.02, .3, vScan) * (1. - seen)) * .13;
           }`);
     };
-    m.customProgramCacheKey = () => `scan${+rise}${+shade}${+hide}`;
+    m.customProgramCacheKey = () => `scan${+rise}${+shade}${+hide}${+wall}${+glass}`;
     return m;
   }
   /** Bóng đổ phải mọc theo nhà. */
   readonly depth = this.wrap(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
-  dress(o: THREE.Object3D) { o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.castShadow) m.customDepthMaterial = this.depth; }); }
+  dress(o: THREE.Object3D) { o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh && m.castShadow) m.customDepthMaterial ??= this.depth; }); }
 }
 
 /** Đám mây điểm LiDAR: điểm mới sáng lên ở nơi tia quét chạm vào rồi mờ dần. */

@@ -157,26 +157,26 @@ export class Victims {
 
 /** Dải băng phát sáng nằm trên đường, có mũi tên chạy; phần đã đi qua thì mờ. Thấy được cả khi khuất sau nhà. */
 export function ribbon(lines: THREE.Vector3[][], color: string, width: number, y: number, dashed = false, through = 0.4): THREE.Group {
-  const pos: number[] = [], dist: number[] = [], side: number[] = [], idx: number[] = [];
+  const pos: number[] = [], off: number[] = [], dist: number[] = [], side: number[] = [], idx: number[] = [];
   for (const pts of lines) {
     let d = 0;
     pts.forEach((p, i) => {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (-(b.z - a.z) / l) * width * 0.5, nz = ((b.x - a.x) / l) * width * 0.5;
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (-(b.z - a.z) / l) * 0.5, nz = ((b.x - a.x) / l) * 0.5;
       if (i) d += p.distanceTo(pts[i - 1]);
-      const k = pos.length / 3; pos.push(p.x + nx, y, p.z + nz, p.x - nx, y, p.z - nz); dist.push(d, d); side.push(1, -1);
+      const k = pos.length / 3; pos.push(p.x, y, p.z, p.x, y, p.z); off.push(nx, nz, -nx, -nz); dist.push(d, d); side.push(1, -1);
       if (i) idx.push(k - 2, k, k - 1, k - 1, k, k + 1);
     });
   }
-  const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)).setAttribute("dist", new THREE.Float32BufferAttribute(dist, 1)).setAttribute("edge", new THREE.Float32BufferAttribute(side, 1));
+  const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)).setAttribute("off", new THREE.Float32BufferAttribute(off, 2)).setAttribute("dist", new THREE.Float32BufferAttribute(dist, 1)).setAttribute("edge", new THREE.Float32BufferAttribute(side, 1));
   g.setIndex(idx);
-  const uniforms = { c: { value: new THREE.Color(color) }, t: { value: 0 }, passed: { value: -1 } }, out = new THREE.Group();
-  for (const [ghost, o] of [[true, through], [false, 0.92]] as const) {
+  const uniforms = { c: { value: new THREE.Color(color) }, t: { value: 0 }, passed: { value: -1 }, wide: { value: width } }, out = new THREE.Group();
+  for (const [ghost, o] of [[true, through], [false, dashed ? 0.9 : 0.62]] as const) {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: { ...uniforms, o: { value: o } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, depthFunc: ghost ? THREE.GreaterDepth : THREE.LessEqualDepth,
-      vertexShader: "attribute float dist; attribute float edge; varying float d; varying float e; void main(){ d = dist; e = edge; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: `uniform vec3 c; uniform float t; uniform float o; uniform float passed; varying float d; varying float e;
-        void main(){ float w = fract((d + abs(e) * 5. - t * 26.) / 26.); float a = ${dashed ? "step(.45, fract(d / 16. - t * 1.6)) * .8" : ".55 + .45 * smoothstep(.55, .75, w) * (1. - smoothstep(.85, 1., w))"};
-          if (d < passed) a *= .18; gl_FragColor = vec4(c * 1.15, a * o * (1. - smoothstep(.8, 1., abs(e)) * .5)); #include <colorspace_fragment>
+      vertexShader: "attribute float dist; attribute float edge; attribute vec2 off; uniform float wide; varying float d; varying float e; varying float far; void main(){ d = dist; e = edge; far = distance(position, cameraPosition); vec3 p = position; p.xz += off * clamp(far * .02, min(1.2, wide), wide); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }",
+      fragmentShader: `uniform vec3 c; uniform float t; uniform float o; uniform float passed; varying float d; varying float e; varying float far;
+        void main(){ float w = fract((d + abs(e) * 5. - t * 26.) / 26.); float a = ${dashed ? "step(.45, fract(d / 16. - t * 1.6)) * .8" : "max(.3 + .7 * smoothstep(.55, .62, w) * (1. - smoothstep(.8, .87, w)), smoothstep(.72, .8, abs(e)))"};
+          if (d < passed) a *= .18; a *= smoothstep(3., 14., far); gl_FragColor = vec4(c * 1.15, a * o * (1. - smoothstep(.8, 1., abs(e)) * .5)); #include <colorspace_fragment>
         }`.replace("#include", "\n#include"),
     }));
     m.renderOrder = ghost ? 3 : 4; m.frustumCulled = false; out.add(m);

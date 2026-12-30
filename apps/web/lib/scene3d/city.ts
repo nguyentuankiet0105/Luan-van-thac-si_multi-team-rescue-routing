@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import type { ScanField } from "./scan";
-import { type Block, CELLS, FRONTS, FRONT_ROWS, SHOPS, SIGN_COLS, type Skin, asphalt, blockFront, foliage, halo, houseFront, lawn, paving, railing, rng, roofing, shopFront, sideWall, signSheet } from "./textures";
+import { type Block, CELLS, FRONTS, FRONT_ROWS, SHOPS, SIGN_COLS, type Skin, asphalt, blockFront, concrete, halo, houseFront, lawn, leaves, paving, railing, rng, roofing, shopFront, sideWall, signSheet } from "./textures";
 import type { Rings, SceneData } from "./types";
 
 const FLOOR = 3.4, KERB = 0.15, CHUNK = 300;
@@ -99,8 +99,7 @@ function buildingMaker(data: SceneData, field: ScanField) {
       vertexColors: true, side: THREE.DoubleSide, roughness: k === "office" ? 0.35 : 0.86, metalness: k === "office" ? 0.2 : 0,
       ...(s ? { map: s.map, emissiveMap: s.glow, emissive: "#fff", emissiveIntensity: 0 } : k === "roof" ? { map: roofing() } : k === "rail" ? { map: railing(), alphaTest: 0.4 } : {}),
     });
-    if (s) lit.push(m);
-    return [k, field.wrap(m)];
+    const out = field.wrap(m, { wall: !["roof", "rail", "sign", "detail"].includes(k), glass: !!s && k !== "sign" }); if (s) lit.push(out); return [k, out];
   })) as Record<Layer, THREE.MeshStandardMaterial>;
   const none: [number, number, number, number] = [0, 0, 0, 0], white = new THREE.Color("#fff"), dark = new THREE.Color("#50565a");
 
@@ -198,13 +197,13 @@ export function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, n: num
   return m;
 }
 
-/** Như instanced nhưng chia theo ô 370 m, để phần khuất tầm nhìn hoặc ở xa khỏi phải vẽ. */
-export function tiled(geo: THREE.BufferGeometry, mat: THREE.Material, at: { x: number; z: number }[], place: (i: number, o: THREE.Object3D) => void, { shadow = true, tint }: { shadow?: boolean; tint?: (i: number, c: THREE.Color) => void } = {}): THREE.InstancedMesh[] {
+/** Như instanced nhưng chia theo ô (mặc định 370 m), để phần khuất tầm nhìn hoặc ở xa khỏi phải vẽ. */
+export function tiled(geo: THREE.BufferGeometry, mat: THREE.Material, at: { x: number; z: number }[], place: (i: number, o: THREE.Object3D) => void, { shadow = true, cell = 370, tint }: { shadow?: boolean; cell?: number; tint?: (i: number, c: THREE.Color) => void } = {}): THREE.InstancedMesh[] {
   const cells = new Map<string, number[]>(), c = new THREE.Color();
-  at.forEach((p, i) => { const k = `${Math.floor(p.x / 370)},${Math.floor(p.z / 370)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(i); });
+  at.forEach((p, i) => { const k = `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k)!.push(i); });
   return [...cells].map(([key, ids]) => {
     const m = instanced(geo, mat, ids.length, (i, o) => place(ids[i], o), shadow); if (tint) ids.forEach((id, i) => { tint(id, c); m.setColorAt(i, c); });
-    const [cx, cz] = key.split(",").map((v) => (Number(v) + 0.5) * 370); m.userData = { cx, cz }; m.frustumCulled = true; m.receiveShadow = shadow; return m;
+    const [cx, cz] = key.split(",").map((v) => (Number(v) + 0.5) * cell); m.userData = { cx, cz }; m.frustumCulled = true; m.receiveShadow = shadow; return m;
   });
 }
 type Fine = { m: THREE.Object3D; x: number; z: number; far: number };
@@ -233,16 +232,30 @@ export function leafBall(turn: number) {
   const g = crown().rotateY(turn).toNonIndexed(), uv = new Float32Array(g.attributes.position.count * 2); leafUV(g, uv); return g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
 }
 
+/** Tán cây: lõi tối nhiều mặt, bên ngoài là các cành lá phẳng quay nhiều hướng. Pháp tuyến hướng ra từ tâm nên ánh sáng mềm như tán thật. */
+function canopy() {
+  const R = rng(91), lobes = [[0, 0, 0, 1], [0.66, 0.36, 0.2, 0.72], [-0.6, 0.26, -0.3, 0.7], [0.05, 0.62, -0.1, 0.62]], p: number[] = [], n: number[] = [], t: number[] = [], c: number[] = [], v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const put = (x: number, y: number, z: number, u: number, w: number, dim: number) => { p.push(x, y, z); v.set(x, y * 1.1 + 0.25, z).normalize(); n.push(v.x, v.y, v.z); t.push(u, w); const k = THREE.MathUtils.clamp(0.74 + y * 0.42, 0.4, 1.2) * dim; c.push(k, k, k); };
+  for (const [lx, ly, lz, r] of lobes) {
+    const core = new THREE.IcosahedronGeometry(r * 0.66, 0).attributes.position;
+    for (let i = 0; i < core.count; i++) put(core.getX(i) + lx, core.getY(i) * 0.8 + ly, core.getZ(i) + lz, 0.03 + [0, 0.4, 0.2][i % 3], [0.1, 0.1, 0.8][i % 3], 0.6);
+    for (let k = 0, count = Math.round(17 * r); k < count; k++) { // rải đều quanh cầu theo góc vàng
+      const y = 1 - (2 * (k + 0.5)) / count, a = k * 2.4 + r * 9, s = Math.sqrt(1 - y * y), d = r * (0.62 + R() * 0.2), w = r * (0.5 + R() * 0.16), o = new THREE.Vector3(Math.cos(a) * s * d + lx, y * d * 0.8 + ly, Math.sin(a) * s * d + lz);
+      q.setFromEuler(e.set(R() * 1.4 - 0.7 - y, a + 1.57 + (R() - 0.5) * 1.3, R() * 6.28, "YXZ"));
+      const at = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => new THREE.Vector3(i * w, j * w, 0).applyQuaternion(q).add(o));
+      for (const i of [0, 1, 2, 0, 2, 3]) put(at[i].x, at[i].y, at[i].z, [0.52, 0.98, 0.98, 0.52][i], [0.02, 0.02, 0.98, 0.98][i], 1);
+    }
+  }
+  const g = new THREE.BufferGeometry(); for (const [name, list, size] of [["position", p, 3], ["normal", n, 3], ["uv", t, 2], ["color", c, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  return g;
+}
+
 function greenery(data: SceneData, group: THREE.Group, wrap: <T extends THREE.Material>(m: T) => T, fine: Fine[]) {
   const R = rng(77), T = data.trees.map(([x, y]) => ({ x: x / 10, z: -y / 10, h: 4.6 + R() * 3, r: 1.7 + R() * 1.3, a: R() * 6.28 }));
-  const leaf = wrap(new THREE.MeshStandardMaterial({ map: foliage(), roughness: 1, vertexColors: true })), blob = crown();
-  // Ba chùm lá gộp thành một hình; phần dưới tối hơn như có bóng.
-  const tree = mergeGeometries([[1, 0, 0, 0], [0.74, 0.62, 0.42, 1], [0.66, -0.66, 0.3, 2]].map(([k, side, up, turn]) => blob.clone().rotateY(turn).scale(k, k * 0.82, k).translate(side, up, 0)))!.toNonIndexed(), p = tree.attributes.position, uv = new Float32Array(p.count * 2), shade = new Float32Array(p.count * 3);
-  leafUV(tree, uv);
-  for (let i = 0; i < p.count; i++) { shade.fill(THREE.MathUtils.clamp(0.72 + p.getY(i) * 0.42, 0.42, 1.15), 3 * i, 3 * i + 3); }
-  tree.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); tree.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+  const map = leaves(), leaf = wrap(new THREE.MeshStandardMaterial({ map, roughness: 1, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide })), tree = canopy();
+  const cut = wrap(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42, side: THREE.DoubleSide }));
   group.add(...near(tiled(new THREE.CylinderGeometry(0.12, 0.22, 1, 6).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ color: "#6d5a47", roughness: 1 })), T, (i, o) => { o.position.set(T[i].x, KERB, T[i].z); o.scale.y = T[i].h - 0.6; }, { shadow: false }), 700, fine),
-    ...tiled(tree, leaf, T, (i, o) => { const t = T[i]; o.position.set(t.x, t.h, t.z); o.rotation.y = t.a; o.scale.setScalar(t.r); }, { tint: (i, c) => c.setHSL(0.23 + (T[i].a / 6.28) * 0.07, 0.5, 0.42 + ((T[i].r - 1.7) / 1.3) * 0.12) }));
+    ...tiled(tree, leaf, T, (i, o) => { const t = T[i]; o.position.set(t.x, t.h, t.z); o.rotation.y = t.a; o.scale.setScalar(t.r); }, { tint: (i, c) => c.setHSL(0.23 + (T[i].a / 6.28) * 0.07, 0.5, 0.42 + ((T[i].r - 1.7) / 1.3) * 0.12) }).map((m) => { m.customDepthMaterial = cut; return m; }));
 }
 
 export interface Junction { x: number; z: number; arms: { yaw: number; width: number }[] }
@@ -271,9 +284,9 @@ function furniture(data: SceneData, field: ScanField, group: THREE.Group, wrap: 
   const tone = ["#b3261e", "#1f2a33", "#e8eaeb", "#24507a", "#2d6b4f", "#9aa1a6"];
   const put = (at: [number, number, number][], y: number, bodies: THREE.BufferGeometry[], trims: THREE.BufferGeometry[]) => {
     const spots = at.map(([x, z]) => ({ x, z })), place = (i: number, o: THREE.Object3D) => { o.position.set(at[i][0], y, at[i][1]); o.rotation.y = at[i][2]; };
-    group.add(...near([...tiled(mergeGeometries(bodies)!, wrap(new THREE.MeshStandardMaterial({ roughness: 0.4 })), spots, place, { tint: (i, c) => c.set(tone[(i * 7) % 6]) }), ...tiled(mergeGeometries(trims)!, wrap(new THREE.MeshStandardMaterial({ color: "#1b2024", roughness: 0.5 })), spots, place, { shadow: false })], 480, fine));
+    group.add(...near([...tiled(mergeGeometries(bodies)!, wrap(new THREE.MeshStandardMaterial({ roughness: 0.4 })), spots, place, { cell: 150, tint: (i, c) => c.set(tone[(i * 7) % 6]) }), ...tiled(mergeGeometries(trims)!, wrap(new THREE.MeshStandardMaterial({ color: "#1b2024", roughness: 0.5 })), spots, place, { cell: 150, shadow: false })], 300, fine));
   };
-  const box = (w: number, h: number, d: number, x: number, y: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0), wheel = (r: number, w: number, x: number) => new THREE.CylinderGeometry(r, r, w, 14).rotateX(Math.PI / 2).translate(x, r, 0);
+  const box = (w: number, h: number, d: number, x: number, y: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0), wheel = (r: number, w: number, x: number) => new THREE.CylinderGeometry(r, r, w, 12).rotateX(Math.PI / 2).translate(x, r, 0);
   const lean = (g: THREE.BufferGeometry, x: number, y: number) => g.rotateZ(0.38).translate(x, y, 0); // càng trước và yếm xe ngả về sau
   put(bikes, KERB, [box(0.72, 0.24, 0.24, -0.38, 0.66), box(0.46, 0.09, 0.26, 0.12, 0.42), lean(new THREE.BoxGeometry(0.09, 0.56, 0.36), 0.42, 0.68), box(0.3, 0.05, 0.13, 0.64, 0.62)],
     [wheel(0.29, 0.09, -0.6), wheel(0.29, 0.09, 0.64), box(0.5, 0.24, 0.2, -0.16, 0.42), box(0.66, 0.1, 0.27, -0.3, 0.83), lean(new THREE.BoxGeometry(0.06, 0.8, 0.07), 0.5, 0.68), box(0.06, 0.05, 0.62, 0.34, 1.05), box(0.12, 0.14, 0.18, 0.42, 0.98)]);
@@ -282,13 +295,13 @@ function furniture(data: SceneData, field: ScanField, group: THREE.Group, wrap: 
   // Đèn đường và dây điện
   const L = data.lamps.map(([x, y]) => [x / 10, -y / 10]), std = (color: string, o = {}) => wrap(new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o }));
   const bulb = std("#e9ecee", { emissive: "#ffd9a0", emissiveIntensity: 0 });
-  group.add(instanced(new THREE.CylinderGeometry(0.09, 0.14, 8, 6).translate(0, 4, 0), std("#8b9093"), L.length, (i, o) => o.position.set(L[i][0], KERB, L[i][1])), instanced(new THREE.SphereGeometry(0.28, 8, 6), bulb, L.length, (i, o) => o.position.set(L[i][0], 8.1, L[i][1]), false));
+  group.add(instanced(new THREE.CylinderGeometry(0.09, 0.14, 8, 6).translate(0, 4, 0), std("#8b9093"), L.length, (i, o) => o.position.set(L[i][0], KERB, L[i][1])), instanced(new THREE.IcosahedronGeometry(0.3, 1), bulb, L.length, (i, o) => o.position.set(L[i][0], 8.1, L[i][1]), false));
   const wire: number[] = [];
   L.forEach(([x, z], i) => { const q = L[i + 1], d = q && Math.hypot(q[0] - x, q[1] - z); if (!q || d > 45 || d < 8) return; for (const dy of [0, 0.35, 0.8]) for (let k = 0; k < 5; k++) for (const f of [k / 5, (k + 1) / 5]) wire.push(x + (q[0] - x) * f, 7.6 - dy - Math.sin(Math.PI * f) * 0.9, z + (q[1] - z) * f); });
   group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wire, 3)), wrap(new THREE.LineBasicMaterial({ color: "#23282b" }))));
-  const glow = { map: halo(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-  const pools = instanced(new THREE.PlaneGeometry(19, 19).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...glow, opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), L.length, (i, o) => o.position.set(L[i][0], KERB + 0.04, L[i][1]), false);
-  const halos = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(L.flatMap(([x, z]) => [x, 8.1, z]), 3)), new THREE.PointsMaterial({ ...glow, size: 7 }));
+  const lampOnly = { rise: false, hide: true }, glow = { map: halo(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+  const pools = instanced(new THREE.PlaneGeometry(19, 19).rotateX(-Math.PI / 2), wrap(new THREE.MeshBasicMaterial({ ...glow, opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), lampOnly), L.length, (i, o) => o.position.set(L[i][0], KERB + 0.04, L[i][1]), false);
+  const halos = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(L.flatMap(([x, z]) => [x, 8.1, z]), 3)), wrap(new THREE.PointsMaterial({ ...glow, size: 7 }), lampOnly));
   halos.frustumCulled = false; group.add(pools, halos);
   return (on: boolean) => { bulb.emissiveIntensity = on ? 3 : 0; pools.visible = halos.visible = on; };
 }
@@ -299,8 +312,8 @@ export interface City { group: THREE.Group; /** Cho một tòa nhà sập xuốn
 export async function buildCity(data: SceneData, field: ScanField, junctions: Junction[], progress: (f: number) => Promise<void>): Promise<City> {
   const group = new THREE.Group(), wrap: ScanField["wrap"] = (m, o) => field.wrap(m, o);
   const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => wrap(new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...o }), { rise: false, shade: true });
-  group.add(flat(data.ground, -0.12, std("#aaa598")));
-  group.add(flat(data.land, KERB, std("#b9b2a3")), flat(data.green, KERB, std("#ffffff", { map: lawn() }), 14),
+  group.add(flat(data.ground, -0.12, std("#ffffff", { map: concrete() }), 23));
+  group.add(flat(data.land, KERB, std("#ffffff", { map: concrete() }), 11), flat(data.green, KERB, std("#ffffff", { map: lawn() }), 14),
     flat(data.walk, KERB, std("#ffffff", { map: paving() }), 3.2), flat(data.road, 0, std("#ffffff", { map: asphalt() }), 14));
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), std("#46544f")); bed.position.y = -5; group.add(bed);
 
@@ -326,7 +339,12 @@ export async function buildCity(data: SceneData, field: ScanField, junctions: Ju
   group.add(instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ roughness: 0.95 })), data.ring.length, (i, o) => { const [x, y, w, d, a, h] = data.ring[i]; o.position.set(x, 0, -y); o.rotation.y = (a * Math.PI) / 180; o.scale.set(w, h, d); }, false));
   const far = group.children[group.children.length - 1] as THREE.InstancedMesh, tone = new THREE.Color(), R = rng(5);
   data.ring.forEach((_, i) => far.setColorAt(i, tone.set(PAINT[Math.floor(R() * PAINT.length)]).lerp(new THREE.Color("#b5b0a6"), 0.5)));
-  const water = instanced(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 10).rotateZ(Math.PI / 2).translate(0, 1.05, 0), wrap(new THREE.MeshStandardMaterial({ color: "#dfe4e8", metalness: 0.75, roughness: 0.3 })), tanks.length, (i, o) => { o.position.set(...tanks[i]); o.rotation.y = i; }); group.add(water);
+  const drum = wrap(new THREE.MeshStandardMaterial({ color: "#dfe4e8", metalness: 0.75, roughness: 0.3 })), slot = new Map<number, [THREE.InstancedMesh, number]>(), seen = new Map<string, number[]>();
+  tanks.forEach(([x, , z], i) => { const k = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`; seen.set(k, [...(seen.get(k) ?? []), i]); });
+  for (const [key, ids] of seen) {
+    const m = instanced(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 9).rotateZ(Math.PI / 2).translate(0, 1.05, 0), drum, ids.length, (i, o) => { o.position.set(...tanks[ids[i]]); o.rotation.y = ids[i]; }), [x, z] = key.split(",").map((v) => (Number(v) + 0.5) * CHUNK);
+    ids.forEach((id, i) => slot.set(id, [m, i])); m.frustumCulled = true; group.add(m); fine.push({ m, x, z, far: 650 });
+  }
 
   greenery(data, group, wrap, fine);
   const lamps = furniture(data, field, group, wrap, junctions, fine);
@@ -341,7 +359,7 @@ export async function buildCity(data: SceneData, field: ScanField, junctions: Ju
       for (let i = q.from; i < q.to; i++) { const y = q.y[i - q.from], left = 0.1 + 0.14 * (1 + Math.sin(a.getX(i) * 0.9 + a.getZ(i) * 1.7)); a.setY(i, y * (1 - (1 - left) * k)); }
       a.needsUpdate = true;
     }
-    const t = tankOf.get(id); if (t) { for (let i = t[0]; i < t[1]; i++) water.setMatrixAt(i, k > 0 ? M.makeScale(0, 0, 0) : M.makeRotationY(i).setPosition(...tanks[i])); water.instanceMatrix.needsUpdate = true; }
+    const t = tankOf.get(id); if (t) { for (let i = t[0]; i < t[1]; i++) { const [m, at] = slot.get(i)!; m.setMatrixAt(at, k > 0 ? M.makeScale(0, 0, 0) : M.makeRotationY(i).setPosition(...tanks[i])); m.instanceMatrix.needsUpdate = true; } }
   };
   return { group, sink, setNight, cull: (cam) => fine.forEach((f) => { f.m.visible = Math.hypot(f.x - cam.x, f.z - cam.z, cam.y) < f.far; }) };
 }

@@ -29,6 +29,7 @@ export interface Skin { map: THREE.Texture; glow: THREE.Texture }
 /** Hai lớp vẽ song song: ban ngày và phần phát sáng ban đêm. */
 class Painter {
   readonly d: G; readonly n: G;
+  private panes: [number, number, number, number][] = [];
   private day; private night;
   constructor(w: number, h: number, readonly R: () => number, base = "#fff") {
     this.day = sheet(w, h); this.night = sheet(w, h); this.d = this.day.g; this.n = this.night.g;
@@ -39,7 +40,7 @@ class Painter {
   /** Ô kính có phản chiếu bầu trời, khung và bóng đổ của gờ trên. */
   glass(x: number, y: number, w: number, h: number, lit: number, frame = "#f6f4ee", bars = 1) {
     const { d, n, R } = this, k = R() * 26;
-    this.box(x - 5, y - 5, w + 10, h + 10, frame);
+    this.box(x - 5, y - 5, w + 10, h + 10, frame); this.panes.push([x, y, w, h]);
     const s = d.createLinearGradient(x, y, x + w * 0.4, y + h);
     s.addColorStop(0, `rgb(${120 + k},${156 + k},${178 + k})`); s.addColorStop(0.45, `rgb(${62 + k},${86 + k},${104 + k})`); s.addColorStop(1, `rgb(${34 + k},${46 + k},${58 + k})`);
     d.fillStyle = s; d.fillRect(x, y, w, h);
@@ -55,7 +56,13 @@ class Painter {
   grime(w: number, h: number, count: number) {
     for (let i = 0; i < count; i++) this.box(this.R() * w, this.R() * h, 1 + this.R() * 4, 6 + this.R() * 46, `rgba(80,72,56,${this.R() * 0.045})`);
   }
-  done(): Skin { return { map: texture(this.day.c), glow: texture(this.night.c) }; }
+  /** Kính được đánh dấu bằng độ trong suốt của hoa văn, để lúc vẽ phản chiếu bầu trời. */
+  done(): Skin {
+    const { d } = this; d.save(); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = "destination-out"; d.fillStyle = "rgba(0,0,0,.45)";
+    for (const p of this.panes) d.fillRect(...p);
+    d.restore();
+    return { map: texture(this.day.c), glow: texture(this.night.c) };
+  }
 }
 
 export const FRONTS = 8, FRONT_ROWS = 4; // 8 kiểu mặt tiền, mỗi kiểu 4 tầng khác nhau đôi chút
@@ -202,6 +209,39 @@ export function lawn() {
   const { c, g } = sheet(256, 256), R = rng(15);
   g.fillStyle = "#6f9650"; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 9000; i++) { g.fillStyle = `hsla(${84 + R() * 26},${36 + R() * 18}%,${26 + R() * 26}%,.5)`; g.fillRect(R() * 256, R() * 256, 1.5, 2 + R() * 4); }
+  return texture(c);
+}
+
+/** Nền đất, sân xi măng: loang màu, vết nứt, khe giữa các tấm. */
+export function concrete() {
+  const { c, g } = sheet(512, 512), R = rng(27);
+  g.fillStyle = "#b9b2a3"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) { const k = 130 + R() * 90; g.fillStyle = `rgba(${k},${k - 4},${k - 14},.22)`; g.fillRect(R() * 512, R() * 512, 2 + R() * 2, 2); }
+  g.strokeStyle = "rgba(70,64,54,.35)"; g.lineWidth = 1.2;
+  for (let i = 0; i < 9; i++) { let x = R() * 512, y = R() * 512; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (R() - 0.5) * 60; y += (R() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); }
+  g.fillStyle = "rgba(60,56,48,.3)"; for (let k = 0; k < 512; k += 128) { g.fillRect(k, 0, 2, 512); g.fillRect(0, k, 512, 2); }
+  return texture(c);
+}
+
+/** Mây vẽ sẵn thành ảnh trải quanh chân trời, chỉ dùng độ đậm. */
+export function clouds() {
+  const W = 1024, H = 256, { c, g } = sheet(W, H), img = g.createImageData(W, H), R = rng(64), N = 64, grid = Float32Array.from({ length: N * N }, R);
+  const at = (x: number, y: number, per: number) => { const i = Math.floor(x), j = Math.floor(y), s = (v: number) => v * v * (3 - 2 * v), fx = s(x - i), fy = s(y - j), q = (a: number, b: number) => grid[((b % N) + N) % N * N + (((a % per) + per) % per)]; return (q(i, j) * (1 - fx) + q(i + 1, j) * fx) * (1 - fy) + (q(i, j + 1) * (1 - fx) + q(i + 1, j + 1) * fx) * fy; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let v = 0, a = 0.5; for (let o = 0, per = 8; o < 4; o++, per *= 2, a /= 2) v += a * at((x / W) * per, (y / H) * per * 0.9 + o * 7, per);
+    const k = Math.max(0, Math.min(1, (v - 0.44) * 3.4)); img.data.set([255, 255, 255, 255 * k], (y * W + x) * 4);
+  }
+  g.putImageData(img, 0, 0);
+  const t = texture(c, false); t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+
+/** Nửa trái là lá dày kín cho lõi tán, nửa phải là một cành lá thưa có nền trong suốt. */
+export function leaves() {
+  const { c, g } = sheet(512, 256), R = rng(23);
+  g.fillStyle = "#4f4f4f"; g.fillRect(0, 0, 250, 256);
+  const leaf = (x: number, y: number, s: number, k: number) => { g.fillStyle = `rgb(${k},${k},${k * 0.88})`; g.beginPath(); g.ellipse(x, y, s, s * 0.42, R() * 6.28, 0, 7); g.fill(); };
+  for (let i = 0; i < 1500; i++) leaf(R() * 244, R() * 256, 4 + R() * 6, 60 + R() * 120);
+  for (let i = 0; i < 420; i++) { const a = R() * 6.28, r = Math.sqrt(R()) * 108, edge = r / 108; leaf(384 + Math.cos(a) * r, 128 + Math.sin(a) * r, 7 + R() * 9, 100 + R() * 90 + edge * 55); }
   return texture(c);
 }
 
