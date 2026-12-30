@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import { num } from "../data";
 import { roadStatus } from "../sim";
 import type { EdgeInfo, EdgeState, Epoch, Graph, Run } from "../types";
+import type { Critical } from "./critical";
 import { KINDS, type Kind, type Spot } from "./disasters";
 
 /** Nơi người xem bấm vào: điểm có người, sự cố, đoạn đường, hoặc một địa danh. */
@@ -12,7 +13,7 @@ export interface Report {
   alerts: string[]; status?: string; team?: number; roads: Access[]; roadsOf: string;
   shot?: number; // ảnh UAV thật chụp đoạn đường này
 }
-export interface Around { at: THREE.Vector3; waiting: number; spots: Spot[]; edges: { id: number; gap: number }[]; roof?: boolean; status?: string; team?: number }
+export interface Around { at: THREE.Vector3; waiting: number; spots: Spot[]; edges: { id: number; gap: number }[]; roof?: boolean; status?: string; team?: number; critical?: Critical }
 
 const RANK: EdgeState[] = ["AVAILABLE", "CONDITIONAL", "BLOCKED"], NEAR = 90;
 // Dữ kiện trung gian và luật phụ, không phải lý do chính để kể với người xem.
@@ -66,6 +67,9 @@ export function report(run: Run, graph: Graph, epoch: Epoch, t: Target, a: Aroun
   } else if (t.kind === "base") { title = t.name; tone = "#5fe3ff"; place = street(graph, graph.edges.findIndex((e) => e.name && (e.u === t.node || e.v === t.node)));
   } else { title = t.name; place = "Địa danh trong khu vực"; }
 
+  const life = a.critical?.lifelines.find((l) => l.id === own);
+  if (life) alerts.unshift(`Đường huyết mạch: mất đoạn này thì ${life.people} người ở ${life.sites} điểm không còn xe đường bộ nào tới được.`);
+  if (t.kind === "site" && a.critical?.cut[t.i]) alerts.unshift("Không còn đường bộ nào từ trạm vào điểm này, phải tiếp cận bằng xuồng, đi bộ hoặc chờ thông đường.");
   if (a.waiting && t.kind !== "site") alerts.push(`${a.waiting} người đang chờ cứu trong vòng 100 m.`);
   const wet = Math.max(0, ...a.edges.filter((e) => e.gap < NEAR && e.id !== own).map((e) => deep(e.id)));
   if (wet > 0.05 && t.kind !== "road") alerts.push(`Đường xung quanh ngập tới ${num(wet)} m.`);
