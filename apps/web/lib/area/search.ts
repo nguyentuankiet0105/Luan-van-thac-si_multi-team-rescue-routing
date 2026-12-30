@@ -9,5 +9,6 @@ export function readCoords(q: string): LatLon | null {
 /** Tìm địa danh qua Nominatim của OpenStreetMap. Chỉ gọi khi người dùng bấm Tìm, đúng quy định sử dụng của dịch vụ. */
 export async function search(q: string): Promise<Found[]> {
   const r = await fetch(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "6", "accept-language": "vi" })}`); if (!r.ok) throw new Error(String(r.status));
-  return ((await r.json()) as { lat: string; lon: string; name: string; display_name: string }[]).map((x) => ({ lat: +x.lat, lon: +x.lon, name: x.name || x.display_name.split(",")[0], detail: x.display_name }));
+  return ((await r.json()) as { lat: string; lon: string; name: string; display_name: string }[]).map((x) => ({ lat: +x.lat, lon: +x.lon, name: x.name || x.display_name.split(",")[0], detail: x.display_name }))
+    .filter((x, i, all) => all.findIndex((y) => y.detail === x.detail) === i); // cùng một địa chỉ thì chỉ hiện một lần
 }

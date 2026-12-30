@@ -79,9 +79,9 @@ def survey(graph: RoadGraph, footprints: list, seed: int = 0) -> RoadGraph:
     def project(a):
         import numpy as np
 
-        return np.array([xy(lat, lon) for lon, lat in a]).reshape(-1, 2)
+        return np.column_stack(xy(a[:, 1], a[:, 0]))
 
-    shapes = [shapely.transform(f, project).buffer(0) for f in footprints]
+    shapes = shapely.buffer(shapely.transform(footprints, project), 0) if len(footprints) else []
     shapes = [s for s in shapes if s.area >= 12]  # nhỏ hơn thường là lỗi nhận dạng
     tree, edges = STRtree(shapes), []
     for e in graph.edges:

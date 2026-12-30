@@ -89,9 +89,9 @@ def make_place(rows: dict[str, list[dict]], lat: float, lon: float, size_m: floa
         raise AreaError(f"Khu này chỉ có {len(graph.nodes)} giao lộ, quá ít để tìm tuyến. Hãy chọn chỗ khác "
                         "hoặc vùng rộng hơn.")
     x0, y0, x1, y1 = box[0] - .001, box[1] - .001, box[2] + .001, box[3] + .001
-    homes = [from_wkb(r["geometry"]) for r in rows["building"]
+    homes = [r["geometry"] for r in rows["building"]
              if r["bbox"]["xmax"] > x0 and r["bbox"]["xmin"] < x1 and r["bbox"]["ymax"] > y0 and r["bbox"]["ymin"] < y1]
-    graph = survey(graph, homes)
+    graph = survey(graph, list(from_wkb(homes)))
     scene = scene3d.build(rows, area, release, graph)
     scene["meta"]["name"] = name
     return {"scene": scene, "graph": graph.to_dict()}

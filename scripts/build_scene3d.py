@@ -84,16 +84,22 @@ def main_street(roads: list[tuple[str, int, object]], window) -> str:
 def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = RELEASE,
           graph: RoadGraph | None = None) -> dict:
     """`graph`: đồ thị đã khảo sát của cùng vùng, để kiệt trong cảnh rộng đúng như số đo dùng khi tìm tuyến."""
+    import numpy as np
     import shapely
-    from shapely import wkb
     from shapely.geometry import LineString, Point, Polygon, box
     from shapely.ops import linemerge, unary_union
     from shapely.strtree import STRtree
 
     ORIGIN, WINDOW, (KX, KY) = area.origin, area.window, area.k
 
+    # Đọc hình một lượt cho cả lớp: trong trình duyệt nhanh hơn hẳn đọc từng dòng.
+    flat_geom = {}
+    for layer in rows.values():
+        shapes_ = shapely.transform(shapely.from_wkb([r["geometry"] for r in layer]), lambda a: (a - ORIGIN) * (KX, KY))
+        flat_geom.update(zip(map(id, layer), shapes_))
+
     def geom(r):
-        return shapely.transform(wkb.loads(r["geometry"]), lambda a: (a - ORIGIN) * (KX, KY))
+        return flat_geom[id(r)]
 
     def polys(g):
         return [p for p in getattr(g, "geoms", [g]) if isinstance(p, Polygon) and p.area > 0.5]
@@ -180,24 +186,28 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
     walk, green = walk.intersection(near), green.intersection(near)
     land = near.difference(unary_union([water, road, walk, green]))
 
-    axis_tree = STRtree(axes)
+    axis_tree, axis_arr = STRtree(axes), np.array(axes, dtype=object)
+    half, weight = np.array([w / 2 for _, w in ranks]), np.array([(1.6, 1.25, 1.0)[k] for k, _ in ranks])
 
     def front(poly) -> tuple[int, int]:
         """Cạnh mặt tiền: cạnh quay ra con đường gần nhất, ưu tiên đường lớn. Trả về (chỉ số cạnh, hạng đường)."""
-        pts, best = list(poly.exterior.coords), (1e9, 0, 0)
-        c = poly.centroid
-        near = [int(k) for k in axis_tree.query(c.buffer(45 + math.sqrt(poly.area)))]
-        for i, (a, b) in enumerate(zip(pts, pts[1:])):
-            ln = math.dist(a, b)
-            if ln < 2.4:
-                continue
-            m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            out = Point(m.x + (b[1] - a[1]) / ln * 2, m.y - (b[0] - a[0]) / ln * 2)
-            for k in near:
-                d = axes[k].distance(m)
-                if axes[k].distance(out) < d - 1.2:
-                    best = min(best, ((d - ranks[k][1] / 2) * (1.6, 1.25, 1.0)[ranks[k][0]], i, ranks[k][0]))
-        return (best[1], best[2]) if best[0] < 60 else (-1, 0)
+        pts = shapely.get_coordinates(poly.exterior)
+        c, reach = poly.centroid, 45 + math.sqrt(poly.area)
+        near = axis_tree.query(box(c.x - reach, c.y - reach, c.x + reach, c.y + reach))
+        step = np.diff(pts, axis=0)
+        ln = np.hypot(step[:, 0], step[:, 1])
+        sides = np.flatnonzero(ln >= 2.4)
+        if not len(near) or not len(sides):
+            return -1, 0
+        mid = (pts[sides] + pts[sides + 1]) / 2
+        out = mid + step[sides][:, ::-1] * (2, -2) / ln[sides, None]
+        lines = axis_arr[near][:, None]
+        d = shapely.distance(lines, shapely.points(mid))
+        faces = shapely.distance(lines, shapely.points(out)) < d - 1.2
+        score = np.where(faces, (d - half[near, None]) * weight[near, None], np.inf)
+        if not score.min() < 60:
+            return -1, 0
+        return min((int(sides[j]), ranks[near[k]][0]) for k, j in np.argwhere(score == score.min()))
 
     def row_houses(poly, i):
         """Chia dấu nhà rộng theo mặt phố thành các căn nhà ống bề ngang chừng 4,6 m."""
@@ -206,13 +216,12 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
         ln = math.dist(a, b)
         n = round(ln / 4.6)
         ux, uy = (b[0] - a[0]) / ln, (b[1] - a[1]) / ln
-        out = []
+        strips = []
         for k in range(n):
             s0, s1 = (-60 if k == 0 else ln * k / n), (ln + 60 if k == n - 1 else ln * (k + 1) / n)
-            strip = Polygon([(a[0] + ux * s + uy * t, a[1] + uy * s - ux * t) for s, t in
-                             ((s0, 5), (s1, 5), (s1, -90), (s0, -90))])
-            out += [p for p in polys(poly.intersection(strip)) if p.area > 9]
-        return out
+            strips.append([(a[0] + ux * s + uy * t, a[1] + uy * s - ux * t) for s, t in
+                           ((s0, 5), (s1, 5), (s1, -90), (s0, -90))])
+        return [p for g in shapely.intersection(poly, shapely.polygons(strips)) for p in polys(g) if p.area > 9]
 
     # Công trình được ghi tên: do địa bàn chỉ định, hoặc các nhà có tên lớn nhất trong vùng quét
     titles = area.landmarks
@@ -264,15 +273,16 @@ def build(rows: dict[str, list[dict]], area: Area = HAM_NGHI, release: str = REL
             pieces[*cell, reach] = road.intersection(box(x - 1, y - 1, x + reach + 1, y + reach + 1))
         return pieces[*cell, reach]
 
-    for r in sorted(rows["building"], key=lambda r: r["id"]):
-        if far_off(r["bbox"]):
+    homes = [r for r in sorted(rows["building"], key=lambda r: r["id"]) if not far_off(r["bbox"])]
+    homes = [(r, g) for r, g in zip(homes, map(biggest, shapely.buffer([geom(r) for r in homes], 0))) if g is not None]
+    solid = np.array([g for _, g in homes], dtype=object)
+    middle, sizes = shapely.centroid(solid), shapely.area(solid)
+    keep, inside = (sizes >= 12) & ~shapely.contains(water, middle), shapely.contains(window, middle)
+    for (r, g), c, size_, ok, near_ in zip(homes, middle, sizes, keep, inside):
+        if not ok:
             continue
-        g = biggest(geom(r).buffer(0))
-        if g is None or g.area < 12 or water.contains(g.centroid):
-            continue
-        if not window.contains(g.centroid):
-            c = g.centroid
-            if g.area > 60 and max(abs(c.x), abs(c.y)) < RING:
+        if not near_:
+            if size_ > 60 and max(abs(c.x), abs(c.y)) < RING:
                 q = list(g.minimum_rotated_rectangle.exterior.coords)
                 w, d = math.dist(q[0], q[1]), math.dist(q[1], q[2])
                 ring_boxes.append([round(c.x), round(c.y), round(w), round(d),

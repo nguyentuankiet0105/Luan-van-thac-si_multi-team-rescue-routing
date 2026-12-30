@@ -81,7 +81,7 @@ export default function Areas() {
             <label>Tên địa bàn<input type="text" value={at.name} maxLength={60} placeholder="Địa bàn mới" onChange={(e) => setAt({ ...at, name: e.target.value })} /></label>
             <div><span className="lab">Cạnh khung</span><div className="seg" role="group" aria-label="Cạnh khung">{SIZES.map(([m, t]) => <button key={m} aria-pressed={size === m} disabled={!!step} onClick={() => setSize(m)}>{t}</button>)}</div></div>
             {step ? <Progress step={step} steps={STEPS.slice(0, 3)} onStop={stop} /> : <button className="btn primary big" onClick={() => void build()}>Dựng khu này</button>}
-            <p className="muted">Tải khoảng 30 đến 80 MB và mất chừng một phút. Khung càng rộng, cảnh 3D càng nặng.</p>
+            <p className="muted">Tải khoảng 30 đến 80 MB và mất chừng một phút, máy yếu thì lâu hơn. Khung càng rộng, cảnh 3D càng nặng.</p>
             <Notes note={note} failed={failed} />
           </section>
         </aside>
