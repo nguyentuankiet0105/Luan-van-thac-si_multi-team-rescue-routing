@@ -64,7 +64,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
             <p className="eyebrow">{name}</p>
             <h1>Nhiệm vụ cứu hộ</h1>
             <p>{state} Điều khiển UAV quét để tìm {total} người đang kẹt và các đoạn đường bị chặn, rồi xem các đội cứu hộ lên đường đón người và đưa về trạm.</p>
-            {hud && <FleetPick run={run} size={hud.fleet.size} onSize={(n) => engine.current?.setFleet(n)} />}
+            {hud && <FleetPick run={run} size={hud.fleet.size} onSize={(n) => engine.current?.setFleet(n)} smart={hud.fleet.smart} onSmart={(on) => engine.current?.setSmart(on)} />}
             <div className="row"><button className="go" onClick={act((e) => e.begin(false))}>Tự lái UAV</button><button className="go ghost" onClick={act((e) => e.begin(true))}>Để UAV tự bay</button></div>
             <p className="keys"><span><kbd>W</kbd><kbd>S</kbd> tiến, lùi</span><span><kbd>A</kbd><kbd>D</kbd> xoay</span><span><kbd>E</kbd><kbd>Q</kbd> lên, xuống</span><span><kbd>Shift</kbd> tăng tốc</span></p>
           </div></div>)}
@@ -182,13 +182,16 @@ function situation(run: Run) {
 const JOB = { sweep: "bay cao", alley: "quét kiệt", idle: "chờ" } as const;
 
 /** Chọn số UAV trước khi bay, kèm thời gian bay thật ước tính. */
-function FleetPick({ run, size, onSize }: { run: Run; size: number; onSize: (n: number) => void }) {
+function FleetPick({ run, size, onSize, smart, onSmart }: { run: Run; size: number; onSize: (n: number) => void; smart: boolean; onSmart: (on: boolean) => void }) {
   const f = run.fleet?.fleets[size - 1], one = run.fleet?.fleets[0];
   return (
     <div className="fleet">
       <span id="uavs">Số UAV</span>
       <div className="seg" role="group" aria-labelledby="uavs">{Array.from({ length: MOST }, (_, i) => <button key={i} aria-pressed={size === i + 1} onClick={() => onSize(i + 1)}>{i + 1}</button>)}</div>
       {f && one && <p>Bay thật ước chừng <b>{num(f.minutes, 0)} phút</b>{size > 1 && ` (một UAV mất ${num(one.minutes, 0)} phút)`}, dùng {f.uavs.reduce((n, u) => n + u.batteries, 0)} viên pin, để quét khu phố và {num(run.fleet!.alley_km, 0)} km kiệt hẻm.</p>}
+      <span id="order">Cách quét</span>
+      <div className="seg" role="group" aria-labelledby="order">{([[false, "Quét đều"], [true, "Ưu tiên (thử nghiệm)"]] as const).map(([on, name]) => <button key={name} aria-pressed={smart === on} onClick={() => onSmart(on)}>{name}</button>)}</div>
+      {smart && <p>UAV tới trước những đoạn đường có thể làm đổi tuyến cứu hộ, đổi lại quét kín cả khu lâu hơn.</p>}
     </div>
   );
 }

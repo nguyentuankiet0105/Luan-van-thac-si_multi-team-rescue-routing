@@ -9,6 +9,7 @@ import { rescueVehicle } from "./cars";
 import { type City, LAKE, Polyline, buildCity } from "./city";
 import { Lidar, ScanField } from "./scan";
 import { Fleet, MOST } from "./fleet";
+import { scout, type Known } from "./scout";
 import { Passages } from "./passages";
 import { largest, tone } from "../passages";
 import { Disasters, KINDS, type Kind } from "./disasters";
@@ -222,6 +223,17 @@ export class MissionEngine {
   }
   begin(auto: boolean) { this.showcase(false); this.auto = auto; this.byHand = !auto; this.sound.start(); this.phase = "scan"; this.clock = 0; this.warned = -9; this.setCam("uav"); this.renderer.domElement.focus({ preventScroll: true }); this.tell(); if (!auto) this.toast({ text: "Vòng cam nhấp nháy trên bản đồ nhỏ là tín hiệu kêu cứu gần nhất.", tone: "find" }); }
   /** Số UAV, đổi được cả khi đang quét. */
+  /** Bật hoặc tắt quét ưu tiên. UAV chỉ biết bản đồ đường, trạm và những gì đã quét. */
+  setSmart(on: boolean) {
+    const at = (x: number, z: number) => this.field.at(x, z) > 0.05, nodes = this.graph.nodes.map(([lat, lon]) => this.vec([lat, lon])), p = new THREE.Vector3();
+    const roads = this.graph.edges.map((e, id) => { this.lines[id].pose(this.lines[id].length / 2, 0, p); return { u: e.u, v: e.v, len: e.len, x: p.x, z: p.z }; });
+    const known: Known = {
+      roads, nodes, stations: this.run.stations, seenRoad: (id) => at(roads[id].x, roads[id].z), seenNode: (n) => at(nodes[n].x, nodes[n].z),
+      shut: (id) => Object.entries(this.now.edges[id]?.s ?? {}).some(([v]) => v !== "boat") && Object.entries(this.now.edges[id].s).every(([v, s]) => v === "boat" || s === "BLOCKED"),
+      people: (n) => this.victims.reduce((sum, v, i) => sum + (v.found && this.run.sites[i].node === n ? v.left : 0), 0),
+    };
+    this.fleet.guide = on ? (from, taken) => scout(known, [from], 120, taken)[0] : undefined; this.tell();
+  }
   setFleet(n: number) { this.fleet.resize(n, this.phase !== "ready"); if (this.phase === "ready") this.jump(); this.tell(); }
   /** Chọn UAV để theo dõi và lái. */
   setLead(i: number) { if (i >= this.fleet.size) return; if (!this.auto && this.phase === "scan") this.fleet.release(i); this.fleet.lead = i; this.setCam("uav"); }
@@ -726,7 +738,7 @@ export class MissionEngine {
       phase: this.phase, epoch: this.epoch, cam: this.cam, auto: this.auto, scanned: this.reveal >= 0 ? 1 : this.field.done, sites: found.length, people: people(found), hazards: Object.fromEntries((Object.keys(KINDS) as Kind[]).map((k) => [k, this.disasters.spots.filter((s) => s.kind === k && s.seen).length])) as Record<Kind, number>,
       alt: this.drone.alt, iter: Math.max(0, this.iter), iters: (this.result.trace?.length ?? 1) - 1, kept: this.kept[Math.max(0, this.iter)] ?? 0,
       playing: this.playing, time: this.time, byHand: this.byHand, minute: e.t + this.minute, saved: this.victims.reduce((n, v) => n + v.count - v.left, 0), teams, home: this.home, focus: this.brief(), shot: this.shot, shots: this.shots.filter((s) => s.seen).length,
-      fleet: { size: this.fleet.size, lead: this.fleet.lead, jobs: this.fleet.active.map((_, i) => this.fleet.job(i)) }, lanes: { done: this.passages.done.size, total: this.passages.ids.length, latest: this.latest && this.time - this.latest.t < 6 ? this.latest.id : null }, layer: this.layer,
+      fleet: { smart: !!this.fleet.guide, size: this.fleet.size, lead: this.fleet.lead, jobs: this.fleet.active.map((_, i) => this.fleet.job(i)) }, lanes: { done: this.passages.done.size, total: this.passages.ids.length, latest: this.latest && this.time - this.latest.t < 6 ? this.latest.id : null }, layer: this.layer,
     });
   }
 }
