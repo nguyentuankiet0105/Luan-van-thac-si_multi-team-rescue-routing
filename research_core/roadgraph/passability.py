@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from research_core.domain.models import NO_HAZARD, VEHICLES, EdgeState, Hazard, VehicleType
+from research_core.domain.models import NO_HAZARD, TOW, VEHICLES, EdgeState, Hazard, VehicleType
 from research_core.expert.engine import ExpertSystem, Verdict
 
 from .graph import RoadGraph
@@ -19,6 +19,8 @@ class PassabilityLayer:
 
     def __init__(self, graph: RoadGraph, vehicles: list[VehicleType], expert: ExpertSystem | None = None,
                  risk_weight: float = 0.0):
+        if any(VEHICLES[v].floats for v in vehicles) and TOW not in vehicles:
+            vehicles = [*vehicles, TOW]  # cần biết xe kéo xuồng đi được ở đâu
         self.graph, self.vehicles, self.expert = graph, vehicles, expert or ExpertSystem()
         self.risk_weight = risk_weight
         self.hazard: dict[int, Hazard] = {}
@@ -32,9 +34,9 @@ class PassabilityLayer:
             for e in range(n):
                 self._refresh(v, e)
 
-    def verdict(self, v: VehicleType, eid: int) -> Verdict:
+    def verdict(self, v: VehicleType, eid: int, h: Hazard | None = None) -> Verdict:
         e = self.graph.edges[eid]
-        return self.expert.evaluate(self.hazard.get(eid, NO_HAZARD), VEHICLES[v], e.width_m, e.slope,
+        return self.expert.evaluate(h or self.hazard.get(eid, NO_HAZARD), VEHICLES[v], e.width_m, e.slope,
                                     e.clearance_m)
 
     def _refresh(self, v: VehicleType, eid: int) -> tuple[float, float]:

@@ -19,6 +19,7 @@ from research_core.oracle.routers import DijkstraRouter
 from research_core.roadgraph.graph import RoadGraph
 from research_core.roadgraph.passability import PassabilityLayer
 
+from .artifact import SCHEMA, HubNames
 from .field import DEADLINES, FieldOptions, Outcome, rehearse, supplies, with_urgency
 from .robust import candidates, choose, futures
 
@@ -28,6 +29,7 @@ WALK_MIN = 12.0  # đi bộ tới chỗ cao trong ngần này phút là cùng
 def scenario_of(run: dict) -> Scenario:
     """Kịch bản đã dùng để tạo ra artifact `run`."""
     events = []
+    run = run | {"sites": [s for s in run["sites"] if s["source"] != "handover"]}
     for ep in run["epochs"]:
         changes = {e: Hazard(**ep["edges"][str(e)]["h"]) if str(e) in ep["edges"] else NO_HAZARD
                    for e in ep["changed_edges"]}
@@ -84,7 +86,9 @@ def to_run(graph: RoadGraph, out: Outcome, base: dict, title: str = "") -> dict:
     sc = out.sc
     vehicles = sorted({t.vehicle for t in sc.teams})
     layer = PassabilityLayer(graph, vehicles, ExpertSystem())
-    K, n = len(sc.teams), len(sc.sites)
+    n = sum(s.source != "handover" for s in sc.sites)
+    n += sum(s.node != sc.stations[0] or s.people > 0 for s in sc.sites[n:])  # bỏ các chỗ dành sẵn không dùng tới
+    sc, K, names = replace(sc, sites=sc.sites[:n]), len(sc.teams), HubNames()
     end = max([c.log[-1].t1 for c in out.crews if c.log], default=0.0)
     epochs, times = [], [e.t_sim for e in sc.events if e.t_sim < end or not e.t_sim]
     for i, t0 in enumerate(times):
@@ -107,17 +111,17 @@ def to_run(graph: RoadGraph, out: Outcome, base: dict, title: str = "") -> dict:
         teams, routes, visits, stops = [], [], [], []
         for k, c in enumerate(out.crews):
             state, seq, load = {"node": sc.teams[k].depot_node, "ready": 0.0}, [], 0
-            leg, clock, last = [], 0.0, None
+            leg, clock, last, tow, afloat, there = [], 0.0, None, False, False, 0.0
             for m in c.log:
                 if m.t0 < t0:
                     if m.kind == "go":
                         state["node"] = m.node
-                    elif m.kind == "serve":
-                        load += m.count
+                    elif m.kind == "launch":
+                        afloat = m.code > 0
                     else:
-                        load -= m.count
+                        load += m.count if m.kind == "serve" else -m.count
                     if m.t1 > t0:  # việc dở lúc sang mốc
-                        clock = m.t1 - t0
+                        clock = there = m.t1 - t0
                         state["ready"] = round(clock, 3)
                         if m.kind == "go":
                             state["move"] = [m.code, round((t0 - m.t0) / (m.t1 - m.t0), 4)]
@@ -127,46 +131,60 @@ def to_run(graph: RoadGraph, out: Outcome, base: dict, title: str = "") -> dict:
                 if last is not None and last >= stop:
                     break  # đã tới chỗ dừng đầu tiên sau mốc kế tiếp
                 if m.kind == "go":
+                    if not leg:
+                        clock = max(clock, m.t0 - t0)
                     leg.append(m.code)
+                    tow, there = m.tow, m.t1 - t0
                     continue
-                arrive, leave = m.t0 - t0, m.t1 - t0
-                load += m.count if m.kind == "serve" else -m.count
-                s = {"leg": {"p": leg, "t": round(max(arrive - clock, 0.0), 3), "r": 0, "f": 0},
-                     "arrive": round(arrive, 3), "leave": round(leave, 3),
-                     "took": m.count if m.kind == "serve" else -m.count, "load": load}
-                if m.kind == "serve":
+                begin, leave = m.t0 - t0, m.t1 - t0
+                arrive = min(there, begin) if leg else min(max(clock, 0.0), begin)
+                load += {"serve": m.count, "drop": -m.count}.get(m.kind, 0)
+                s = {"node": m.node, "leg": {"p": leg, "t": round(max(arrive - clock, 0.0), 3), "r": 0, "f": 0}
+                     | ({"tow": True} if tow else {}), "arrive": round(arrive, 3), "leave": round(leave, 3),
+                     "took": {"serve": m.count, "drop": -m.count}.get(m.kind, 0), "load": load}
+                if begin > arrive + 1e-3:
+                    s["begin"] = round(begin, 3)
+                if m.kind == "launch":
+                    s["launch"] = "down" if m.code > 0 else "up"
+                elif m.kind == "serve":
                     s["site"] = m.site
                     if any(x.get("site") == m.site for x in seq):
                         s["again"] = True
                 elif m.site >= 0:
                     s["handover"] = m.site
                 seq.append(s)
-                leg, clock, last = [], leave, m.t0
+                leg, clock, last, tow, there = [], leave, m.t0, False, leave
             if leg:  # xe chạy nhưng chưa tới đâu thì bị chặn hoặc hết giờ
                 goes = [m for m in c.log if m.kind == "go" and m.t0 >= t0]
                 arrive = goes[-1].t1 - t0
-                seq.append({"leg": {"p": leg, "t": round(arrive - clock, 3), "r": 0, "f": 0},
+                seq.append({"node": goes[-1].node, "leg": {"p": leg, "t": round(arrive - clock, 3), "r": 0, "f": 0}
+                            | ({"tow": True} if tow else {}),
                             "arrive": round(arrive, 3), "leave": round(arrive, 3), "took": 0, "load": load})
-            carried = sum(m.count * (1 if m.kind == "serve" else -1) for m in c.log if m.t0 < t0 and m.kind != "go")
+            carried = sum(m.count * {"serve": 1, "drop": -1}.get(m.kind, 0) for m in c.log if m.t0 < t0)
             if carried:
                 state["load"] = carried
+            if afloat:
+                state["afloat"] = True
             teams.append(state)
             stops.append(seq)
             routes.append(list(dict.fromkeys(s["site"] for s in seq if "site" in s)))
-            visits.append([K + s["site"] if "site" in s else K + n for s in seq])
+            visits.append([K + s["site"] if "site" in s else K + n for s in seq if "launch" not in s])
+        guides, landings = next((g, x) for t, g, x in reversed(out.guides) if t <= t0 + 1e-6)
         plan = {"obj": [0, 0, sum(x > 0 for x in left)], "routes": routes, "visits": visits, "stops": stops}
         epochs.append({"t": ev.t_sim, "label": ev.label, "source": ev.source, "changed": len(ev.changes),
                        "changed_edges": sorted(ev.changes), "edges": _epoch_edges(graph, layer, vehicles), "legs": {},
                        "algorithms": {"field": {"hv": 0, "ms": 0, "plans": [plan], "info": {}, "history": {"hv": []}}},
-                       "done": done, "left": left, "teams": teams})
+                       "done": done, "left": left, "teams": teams, "landings": list(landings),
+                       **names.of(guides, landings)})
     sites = []
     for s in sc.sites:
-        x = {"id": s.id, "node": s.node, "people": s.people, "service": s.service_min, "source": s.source}
+        x = {"id": s.id, "node": s.node, "people": 0 if s.source == "handover" else s.people,
+             "service": s.service_min, "source": s.source}
         if s.urgency:
             x |= {"urgency": s.urgency, "deadline": s.deadline_min}
         sites.append(x)
-    return {**{k: base[k] for k in ("schema", "note", "graph", "scenario", "scenario_seed", "algo_seed", "iterations",
-                                    "intensity")},
+    return {"schema": SCHEMA, **{k: base[k] for k in ("note", "graph", "scenario", "scenario_seed", "algo_seed",
+                                                      "iterations", "intensity")},
             "id": f"{base['id']}-dien-tap", "title": title or base["title"], "algorithms": ["field"],
             "vehicles": {v.value: VEHICLES[v].label for v in vehicles},
             "teams": [{"id": t.id, "vehicle": t.vehicle.value, "node": t.depot_node, "time_budget": t.time_budget_min,
@@ -201,8 +219,8 @@ def rehearse_run(graph: RoadGraph, run: dict, o: dict) -> dict:
         opt = replace(opt, routes=tuple(tuple(r) for r in o["mine"]), rethink=bool(o.get("rethink")))
     fleet = run.get("fleet") or None
     out = rehearse(graph, sc, opt, fleet=fleet)
-    crews = [[[m.kind, round(m.t0, 3), round(m.t1, 3), m.code, m.site, m.count, m.node] for m in c.log]
-             for c in out.crews]
+    crews = [[["tow" if m.tow else m.kind, round(m.t0, 3), round(m.t1, 3), m.code, m.site, m.count, m.node]
+              for m in c.log] for c in out.crews]
     return {
         "run": to_run(graph, out, run), "metrics": _tidy(out.metrics()), "crews": crews,
         "notes": [n for n in out.notes if n["kind"] != "plan"] + [

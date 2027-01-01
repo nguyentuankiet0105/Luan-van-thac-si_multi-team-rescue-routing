@@ -37,8 +37,6 @@ STUDIES: dict[str, tuple[tuple[str, ...], str, dict[str, FieldOptions]]] = {
     "chua-biet-ngap": (SQUAD, "0 UAV", {
         "0 UAV": FieldOptions(info="none", prior="blank"), **{f"{k} UAV": _uav(k, prior="blank") for k in (1, 3, 6)}}),
     "nguy-cap": (SQUAD, "đếm điểm", {"đếm điểm": FieldOptions(), "ưu tiên người nguy cấp": FieldOptions(urgent=True)}),
-    "trung-chuyen": (SQUAD, "không trung chuyển", {
-        "không trung chuyển": FieldOptions(), "có trung chuyển": FieldOptions(handover=True)}),
     "tim-nguoi": (SQUAD, "3 UAV, camera", {
         "3 UAV, camera": _uav(3, find="camera"), "3 UAV, camera và điện thoại": _uav(3, find="phone"),
         "biết sẵn vị trí": _uav(3)}),
@@ -82,8 +80,7 @@ def _fleet_one(seed: int) -> dict:
     fleet = plan_fleet(graph, narrow(graph), sc.stations[0])
     tries = {"đội hiện có": (sc, _uav(1)), "thêm 1 UAV": (sc, _uav(2)),
              **{f"thêm 1 {VEHICLES[VehicleType(v)].label.lower()}": (add_team(sc, v), _uav(1))
-                for v in ("heavy", "pickup", "motorbike", "boat")},
-             "thêm điểm trung chuyển": (sc, _uav(1, handover=True))}
+                for v in ("heavy", "pickup", "motorbike", "boat")}}
     h = max(t.time_budget_min for t in sc.teams)
     return {"seed": seed, "conditions": {
         name: _mean([rehearse(graph, s, replace(o, algo_seed=r), fleet=fleet).metrics(h) for r in RUNS])

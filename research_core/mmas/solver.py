@@ -135,8 +135,11 @@ class MMASSolver:
                 break
             k = np.where(active, t, np.inf).argmin(axis=1)
             c, on = cur[a, k], load[a, k][:, None]
-            full = (on > 0) & (on + x.people > x.seats[k][:, None])
+            full = (on > 0) & ((on + x.people > x.seats[k][:, None]) | ~x.direct[k, c])
             nt = t[a, k][:, None] + np.where(full, x.T[1][k, c], x.T[0][k, c]) + x.service
+            if x.there is not None:  # tới sớm hơn người đi bộ thì phải chờ
+                there = t[a, k][:, None] + np.where(full, x.first[1][k, c], x.first[0][k, c])
+                nt = nt + np.clip(x.there[k] - there, 0.0, None)
             nf = f[a, k][:, None] + np.where(full, x.F[1][k, c], x.F[0][k, c])
             ok = (free & alive[:, None] & (nt + x.home_t[k] <= x.tb[k][:, None])
                   & (nf + x.home_f[k] <= x.fb[k][:, None]))
@@ -207,6 +210,12 @@ class _Tensors:
             return direct + extra[:, None, :] * trip, via + extra[:, None, :] * trip
 
         self.T, risk, self.F = legs(0), legs(1), legs(2)
+        self.direct = np.isfinite(self.T[0]) if inst.people else np.ones_like(self.T[0], bool)
+        self.there = self.first = None
+        if inst.there:
+            self.there = np.array(inst.there)[None, :] - np.array([inst.free(k) for k in teams])[:, None]  # [đội, điểm]
+            self.first = [np.array([m[v] for v in inst.vehicles])[:, :, K:]
+                          for m in (inst.time, {v: inst.via[v][0] for v in inst.vehicles})]
         back = [[inst.back(k, K + s) for s in range(n)] for k in teams]
         self.home_t = np.array([[b[0] for b in row] for row in back])
         self.home_f = np.array([[b[2] for b in row] for row in back])

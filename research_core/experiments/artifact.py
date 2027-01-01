@@ -12,10 +12,11 @@ from research_core.roadgraph.graph import RoadGraph
 from research_core.roadgraph.survey import access, narrow
 from research_core.uav.coverage import plan_fleet
 
-from .rolling import priority, run_rolling
+from .relay import Stop
+from .rolling import Step, run_rolling
 from .runner import SuiteConfig
 
-SCHEMA = 3
+SCHEMA = 4
 
 
 def write_json(path: Path, data) -> None:
@@ -32,6 +33,51 @@ def _path_nodes(graph: RoadGraph, start: int, path: list[int]) -> list[int]:
         out.append(e + 1 if edge.u == cur else -(e + 1))
         cur = edge.v if edge.u == cur else edge.u
     return out
+
+
+def _stops(graph: RoadGraph, start: int, stops: list[Stop]) -> list[dict]:
+    """Từng lần dừng của một đội để web phát lại đúng như lõi đã tính, không phải suy ra từ thứ tự ghé."""
+    out = []
+    for x in stops:
+        leg = {"p": _path_nodes(graph, start, x.leg.edges), "t": round(x.leg.minutes, 2), "r": round(x.leg.risk, 4),
+               "f": round(x.leg.fuel, 3)}
+        row = {"node": x.node, "leg": leg | ({"tow": True} if x.leg.towed else {}), "arrive": round(x.arrive, 3),
+               "leave": round(x.leave, 3), "took": x.took, "load": x.load}
+        if x.begin > x.arrive + 1e-6:
+            row["begin"] = round(x.begin, 3)
+        if x.kind == "launch":
+            row["launch"] = "down" if x.afloat else "up"
+        elif x.site >= 0:
+            row["site" if x.kind == "site" else "handover"] = x.site
+        if x.again:
+            row["again"] = True
+        out.append(row)
+        start = x.node
+    return out
+
+
+class HubNames:
+    """Mỗi điểm tập kết giữ nguyên một chữ cái suốt lượt diễn tập, để không ai bị gọi tới nhầm chỗ."""
+
+    def __init__(self):
+        self.names: dict[int, str] = {}
+
+    def __getitem__(self, node: int) -> str:
+        i = len(self.names)
+        return self.names.setdefault(node, chr(65 + i % 26) + (str(i // 26) if i >= 26 else ""))
+
+    def of(self, guides, landings) -> dict:
+        """Phần `hubs` và `guides` của một mốc trong artifact."""
+        walk = dict.fromkeys(g.node for g in guides if g.hub)
+        hubs = [{"node": n, "name": self[n], **({"water": True} if n in landings else {})}
+                for n in [*walk, *(n for n in landings if n not in walk)]]
+        rows = []
+        for g in guides:
+            row: dict = {"node": g.node}
+            if g.path:
+                row |= {"p": list(g.path), "t": round(g.minutes, 2)} | ({"at": round(g.at, 4)} if g.at else {})
+            rows.append(row | ({"hub": self[g.node]} if g.hub else {"why": g.why} if g.why else {}))
+        return {"hubs": hubs, "guides": rows}
 
 
 def _compact(trace: list[dict], served: int, visits) -> list[dict]:
@@ -63,29 +109,35 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
                    algorithms: tuple[str, ...], note: str = "") -> dict:
     """Diễn tập trọn một kịch bản và gom mọi thứ web cần để phát lại."""
     vehicles = sorted({t.vehicle for t in sc.teams})
-    epochs = []
-    for now in run_rolling(cfg, sc, graph, algorithms, ExpertSystem(**cfg.expert)):
+    epochs, names = [], HubNames()
+    steps: list[Step] = list(run_rolling(cfg, sc, graph, algorithms, ExpertSystem(**cfg.expert)))
+    real = len(sc.sites)
+    used = real + len(steps[-1].slots)  # bỏ các chỗ dành sẵn cho điểm tập kết mà không dùng tới
+    for now in steps:
         ev, inst, cache, layer = now.event, now.inst, now.cache, now.cache.layer
         legs: dict[str, dict] = {}
 
         def visits(routes, inst=inst):
-            return [inst.visits(k, x) for k, x in enumerate(routes)]
+            return [[shift(j) for j in inst.visits(k, x)] for k, x in enumerate(routes)]
+
+        def shift(j, inst=inst):
+            return j - (inst.n - used if j >= inst.K + inst.n else 0)
 
         algos = {}
         # Trục thứ ba trong artifact chỉ đếm điểm còn phải cứu, không tính điểm đã xong.
-        served = len(now.done)
+        served = sum(not p for p in now.left)
         for name, r in now.results.items():
-            plans = sorted(r.archive, key=priority(inst))  # đầu danh sách là phương án các đội sẽ đi theo
+            plans = sorted(r.archive, key=now.rank)  # đầu danh sách là phương án các đội sẽ đi theo
             if r.trace:
                 r.trace[-1]["best"] = plans[0].routes  # chiếu xong thì dừng đúng ở phương án được chọn
             shown = [p.routes for p in plans]
             for step in r.trace:
                 shown += [*step["tried"], *([step["best"]] if step["best"] else [])]
             for routes in shown:
-                for k, stops in enumerate(visits(routes)):
+                for k, route in enumerate(routes):
                     v, prev = sc.teams[k].vehicle, k
-                    for j in stops:
-                        key = f"{v.value}:{prev}:{j}"
+                    for j in inst.visits(k, route):
+                        key = f"{v.value}:{shift(prev)}:{shift(j)}"
                         if key not in legs:
                             path, t, risk, fuel = cache.leg(v, prev, j)
                             legs[key] = {"p": _path_nodes(graph, cache.terminals[prev], path),
@@ -96,12 +148,14 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
                 "hv": round(hypervolume(r.archive, inst), 5), "ms": round(r.history["ms"][-1], 1),
                 "info": r.info,
                 "plans": [{"obj": [round(p.objectives[0], 2), round(p.objectives[1], 4), int(p.objectives[2]) - served],
-                           "routes": [list(x) for x in p.routes], "visits": visits(p.routes)} for p in plans],
+                           "routes": [list(x) for x in p.routes], "visits": visits(p.routes),
+                           "stops": [_stops(graph, now.teams[k].node, x) for k, x in enumerate(now.line(p).stops)],
+                           **({"stranded": now.line(p).stranded} if now.line(p).stranded else {})} for p in plans],
                 "history": {h: [round(x, 5) for x in r.history[h]] for h in ("hv", "diversity") if h in r.history},
             }
         edges = {}
-        for eid, h in sorted(layer.hazard.items()):
-            verdicts = {v: layer.verdict(v, eid) for v in vehicles}
+        for eid, h in sorted(now.hazard.items()):
+            verdicts = {v: layer.verdict(v, eid, h) for v in vehicles}
             edges[eid] = {
                 "h": {k: x for k, x in h.as_dict().items() if x},
                 "s": {v.value: d.state.value for v, d in verdicts.items()},
@@ -111,7 +165,11 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
         epochs.append({"t": ev.t_sim, "label": ev.label, "source": ev.source, "changed": len(ev.changes),
                        "changed_edges": sorted(ev.changes), "edges": edges, "legs": legs, "algorithms": algos,
                        "done": {str(s): k for s, k in sorted(now.done.items())},
-                       "left": list(now.left), "teams": [t.as_dict() for t in now.teams]})
+                       "left": list(now.left[:used]), "teams": [t.as_dict() for t in now.teams],
+                       "landings": list(now.cache.landings),
+                       **names.of(now.guides, now.cache.landings)})
+    spots = [{"id": f"TK{i + 1}", "node": n, "people": 0, "service": 0, "source": "handover"}
+             for i, n in enumerate(steps[-1].slots)]
     return {
         "schema": SCHEMA, "id": run_id, "title": title, "note": note, "graph": graph.id, "scenario": sc.id,
         "scenario_seed": sc.scenario_seed, "algo_seed": cfg.algo_seed, "iterations": cfg.iterations,
@@ -121,7 +179,8 @@ def build_artifact(run_id: str, title: str, cfg: SuiteConfig, sc: Scenario, grap
                    "fuel_budget": t.fuel_budget, "seats": VEHICLES[t.vehicle].seats} for t in sc.teams],
         "stations": list(sc.stations),
         "sites": [{"id": s.id, "node": s.node, "people": s.people, "service": s.service_min, "source": s.source,
-                   **({"urgency": s.urgency, "deadline": s.deadline_min} if s.urgency else {})} for s in sc.sites],
+                   **({"urgency": s.urgency, "deadline": s.deadline_min} if s.urgency else {})} for s in sc.sites]
+        + spots,
         "epochs": epochs,
         **_survey(graph, sc),
     }
@@ -132,7 +191,8 @@ def summary_of(art: dict) -> dict:
     keys = ("id", "title", "note", "graph", "scenario_seed", "algo_seed", "iterations", "intensity", "algorithms")
     main = art["algorithms"][0]
     return {k: art[k] for k in keys} | {
-        "teams": len(art["teams"]), "sites": len(art["sites"]), "epochs": len(art["epochs"]),
+        "teams": len(art["teams"]), "sites": sum(s["source"] != "handover" for s in art["sites"]),
+        "epochs": len(art["epochs"]),
         "uav": any(e["source"] == "uav" for e in art["epochs"]),
         "hv": [e["algorithms"][main]["hv"] for e in art["epochs"]],
         "pareto_size": len(art["epochs"][-1]["algorithms"][main]["plans"]),

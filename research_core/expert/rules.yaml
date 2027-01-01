@@ -47,9 +47,9 @@ rules:
     when: [[water, "==", navigable]]
     conclude: {state: AVAILABLE, speed: 1.0, risk: 0.10}
   - id: R09
-    name: Xuồng phải khiêng hoặc kéo trên cạn
+    name: Không đủ nước cho xuồng
     when: [[floats, "==", true], [flood_m, "<", draft_m]]
-    conclude: {state: CONDITIONAL, speed: 0.30, risk: 0.03}
+    conclude: {state: BLOCKED}
   - id: R10
     name: Đất đá vượt khả năng
     when: [[debris, ">", debris_tolerance]]

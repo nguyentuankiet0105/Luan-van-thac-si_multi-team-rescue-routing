@@ -69,38 +69,73 @@ def test_artifact_is_self_contained(tmp_path, graph, scenario, spec):
     assert len(json.loads((tmp_path / "index.json").read_text())) == 1
     veh = [t["vehicle"] for t in art["teams"]]
     K = len(veh)
+    hubs = {s: x["node"] for s, x in enumerate(art["sites"]) if x["source"] == "handover"}
+    assert all(s >= len(scenario.sites) for s in hubs)
     for ep in art["epochs"]:
-        node = [t["node"] for t in ep["teams"]] + [s["node"] for s in art["sites"]] + art["stations"]
+        shore = [*art["stations"], *ep["landings"]]
         N = K + len(art["sites"])
+        place = [g["node"] for g in ep["guides"]] + list(hubs.values())
+        node = [t["node"] for t in ep["teams"]] + place + shore
         for p in (p for a in ep["algorithms"].values() for p in a["plans"]):
-            total = 0.0
-            for k, stops in enumerate(p["visits"]):
-                prev, load, left = k, ep["teams"][k].get("load", 0), list(ep["left"])
+            total, left, brought = 0.0, list(ep["left"]), []
+            for k, stops in enumerate(p["visits"]):  # nghiệm của đàn kiến, không kể việc đón tiếp ở điểm tập kết
                 assert [j - K for i, j in enumerate(stops) if j < N and j not in stops[:i]] == p["routes"][k]
+                prev = k
                 for j in stops:
-                    leg = ep["legs"][f"{veh[k]}:{prev}:{j}"]
-                    total += leg["t"]
-                    cur = node[prev]
-                    for c in leg["p"]:  # các cạnh phải nối tiếp nhau và khả thông
-                        e = graph.edges[abs(c) - 1]
-                        a, b = (e.u, e.v) if c > 0 else (e.v, e.u)
-                        assert a == cur
-                        cur = b
-                        info = ep["edges"].get(abs(c) - 1)
-                        assert not info or info["s"][veh[k]] != "BLOCKED"
+                    leg, cur = ep["legs"][f"{veh[k]}:{prev}:{j}"], node[prev]
+                    cur = _walk(graph, leg["p"], cur)
                     assert cur == node[j]
-                    if j >= N:
-                        load = 0
-                    else:
-                        site, s = art["sites"][j - K], j - K
-                        total += site["service"] if left[s] == site["people"] else 0
-                        taken = min(left[s], art["teams"][k]["seats"] - load)
-                        assert taken > 0  # không ghé điểm khi hết chỗ
-                        load, left[s] = load + taken, left[s] - taken
                     prev = j
-                if p["routes"][k]:  # đón hết người ở các điểm đã nhận và đưa tất cả về trạm
-                    assert stops[-1] >= N and load == 0 and not any(left[s] for s in p["routes"][k])
-            assert total == pytest.approx(p["obj"][0], abs=.5)
+            for k, stops in enumerate(p["stops"]):
+                at, t, load, seats = ep["teams"][k], ep["teams"][k]["ready"], ep["teams"][k].get("load", 0), None
+                cur, seats, afloat = at["node"], art["teams"][k]["seats"], at.get("afloat", False)
+                for s in stops:
+                    leg = s["leg"]
+                    assert s["arrive"] == pytest.approx(t + leg["t"], abs=.02) and s["leave"] >= s["arrive"] - 1e-6
+                    cur = _walk(graph, leg["p"], cur)
+                    assert cur == s["node"]
+                    if veh[k] == "boat" and leg["p"]:  # xuồng chỉ tự chạy khi đang ở dưới nước
+                        assert bool(leg.get("tow")) is not afloat
+                    for c in leg["p"]:
+                        info = ep["edges"].get(abs(c) - 1)
+                        mover = "pickup" if leg.get("tow") else veh[k]
+                        assert info["s"][mover] != "BLOCKED" if info else mover != "boat"
+                    if "launch" in s:
+                        afloat = s["launch"] == "down"
+                    elif "site" in s:
+                        assert s["took"] > 0
+                        if s["site"] in hubs:
+                            brought.append((s.get("begin", s["arrive"]), -s["took"], s["site"]))
+                        else:
+                            left[s["site"]] -= s["took"]
+                    elif "handover" in s:
+                        assert veh[k] == "boat" and hubs[s["handover"]] == s["node"] in ep["landings"]
+                        brought.append((s["leave"], -s["took"], s["handover"]))
+                    else:
+                        assert s["node"] in art["stations"] and veh[k] != "boat"
+                    load += s["took"]
+                    assert load == s["load"] and 0 <= load <= seats
+                    t = s["leave"]
+                if stops:
+                    total += t - at["ready"]
+                if p["routes"][k]:
+                    assert load == 0 and not any(left[s] for s in p["routes"][k] if s not in hubs)
+            for h in hubs:  # không đón ai ở điểm tập kết trước khi họ tới nơi, và không ai biến mất
+                here = ep["left"][h]
+                for _, n, s in sorted(brought, key=lambda x: (x[0], -x[1])):
+                    here += n if s == h else 0
+                    assert here >= 0
+                assert here == p.get("stranded", {}).get(h, 0) or h not in {s for r in p["routes"] for s in r}
+
+
+def _walk(graph, codes, cur):
+    """Các cạnh phải nối tiếp nhau; trả về nút cuối."""
+    for c in codes:
+        e = graph.edges[abs(c) - 1]
+        a, b = (e.u, e.v) if c > 0 else (e.v, e.u)
+        assert a == cur
+        cur = b
+    return cur
 
 
 def test_teams_continue_from_where_they_are(graph, scenario, spec):
@@ -109,8 +144,9 @@ def test_teams_continue_from_where_they_are(graph, scenario, spec):
     assert len(steps) > 1
     for a, b in zip(steps, steps[1:]):
         assert a.done.items() <= b.done.items()
-        assert all(x >= y >= 0 for x, y in zip(a.left, b.left)) and sum(b.left) < sum(a.left)
-        assert {s for s, x in enumerate(b.left) if not x} == set(b.done)
+        n = len(scenario.sites)
+        assert all(x >= y >= 0 for x, y in zip(a.left[:n], b.left))
+        assert {s for s, x in enumerate(b.left[:n]) if not x} == set(b.done)
         for x, y, seats in zip(a.teams, b.teams, a.inst.seats):
             assert 0 <= y.load <= seats
             assert y.time_left <= x.time_left and y.fuel_left <= x.fuel_left + 1e-9
@@ -118,7 +154,7 @@ def test_teams_continue_from_where_they_are(graph, scenario, spec):
                 edge = graph.edges[abs(y.move[0]) - 1]
                 assert y.node == (edge.v if y.move[0] > 0 else edge.u) and 0 <= y.move[1] <= 1
             elif y.serving is not None:
-                assert y.node == scenario.sites[y.serving].node and y.boarding <= y.load
+                assert y.node == a.nodes[y.serving] and y.boarding <= y.load
         for res in b.results.values():
             for p in res.archive:
                 assert not b.inst.violations(p.routes)

@@ -19,7 +19,7 @@ def ev(h, v, width=6.0, slope=0.0):
     (Hazard(flood_m=.4), V.HEAVY, OK),
     (Hazard(flood_m=1.5), V.HEAVY, BLOCK),
     (Hazard(flood_m=1.5), V.BOAT, OK),
-    (NO_HAZARD, V.BOAT, COND),  # phải khiêng xuồng
+    (NO_HAZARD, V.BOAT, BLOCK),  # phải khiêng xuồng
     (Hazard(debris=.6), V.PICKUP, BLOCK),
     (Hazard(debris=.6), V.FOOT, COND),
     (Hazard(bridge_damage=.3), V.HEAVY, BLOCK),

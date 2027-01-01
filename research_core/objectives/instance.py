@@ -18,7 +18,9 @@ class TaskInstance:
     Mỗi đội đi theo thứ tự các điểm được giao và tuân theo một quy tắc cố định về chỗ trên xe:
     không đủ chỗ cho cả nhóm ở điểm kế tiếp thì về trạm trả người trước; nhóm đông hơn sức chứa thì chạy
     thêm chuyến đi về giữa điểm đó và trạm; xong điểm cuối thì về trạm. Vì vậy nghiệm vẫn chỉ là thứ tự
-    các điểm, còn các chuyến về được suy ra. Bỏ trống `people` là bài toán không giới hạn chỗ, không về trạm.
+    các điểm, còn các chuyến về được suy ra. Với xuồng, "trạm" là điểm tập kết ở mép nước: xuồng trả người ở đó, còn
+    chặng ghé trạm (`via`) có thể gồm đoạn nằm trên xe kéo. Đang chở người mà không có đường nước thẳng tới điểm kế
+    tiếp thì xuồng cũng phải trả người trước. Bỏ trống `people` là bài toán không giới hạn chỗ, không về trạm.
     """
 
     vehicles: tuple[str, ...]
@@ -42,6 +44,7 @@ class TaskInstance:
     weight: tuple[int, ...] = ()
     deadline: tuple[float, ...] = ()  # phút, tính từ lúc lập kế hoạch
     ready: tuple[float, ...] = ()  # đội còn bận bao nhiêu phút trước khi đi được
+    there: tuple[float, ...] = ()  # phút người ở mỗi điểm đi bộ tới nơi chờ xe; trống là đã có mặt sẵn
 
     @property
     def K(self) -> int:
@@ -60,12 +63,16 @@ class TaskInstance:
         """Đội k đi `route` thì trục thứ ba giảm bao nhiêu."""
         if not self.weight:
             return len(route)
-        t, cur, load, out = self.ready[k] if self.ready else 0.0, k, self.start_load(k), 0
+        t, cur, load, out = self.free(k), k, self.start_load(k), 0
         for s in route:
-            dt, _, _, load = self.extend(k, cur, load, s)
+            dt, _, _, load = self.extend(k, cur, load, s, t - self.free(k))
             t, cur = t + dt, self.K + s
             out += self.weight[s] * (2 if t - self.service[s] <= self.deadline[s] else 1)
         return out
+
+    def free(self, k: int) -> float:
+        """Phút đội k bắt đầu đi được, tính từ lúc lập kế hoạch."""
+        return self.ready[k] if self.ready else 0.0
 
     def start_load(self, k: int) -> int:
         return self.load[k] if self.load else 0
@@ -74,17 +81,30 @@ class TaskInstance:
         """Số chuyến đi về phải chạy thêm vì nhóm ở điểm s đông hơn sức chứa."""
         return max(-(-self.people[s] // self.seats[k]) - 1, 0) if self.people else 0
 
-    def extend(self, k: int, cur: int, load: int, s: int) -> tuple[float, float, float, int]:
-        """Đội k từ đỉnh `cur`, đang chở `load` người, tới đón hết điểm s: (phút, rủi ro, nhiên liệu, tải mới)."""
+    def unload_first(self, k: int, cur: int, load: int, s: int) -> bool:
+        """Phải trả người đang chở rồi mới tới được điểm s: hết chỗ, hoặc xuồng không có đường nước đi thẳng."""
+        return bool(load) and (load + self.people[s] > self.seats[k]
+                               or self.time[self.vehicles[k]][cur][self.K + s] == INF)
+
+    def wait(self, k: int, s: int, t: float) -> float:
+        """Đội k tới điểm s ở phút t (tính từ lúc đội xuất phát) thì phải chờ người đi bộ tới bao lâu."""
+        return max(self.there[s] - self.free(k) - t, 0.0) if self.there else 0.0
+
+    def extend(self, k: int, cur: int, load: int, s: int, now: float = 0.0) -> tuple[float, float, float, int]:
+        """Đội k từ đỉnh `cur` ở phút `now`, đang chở `load` người, tới đón hết điểm s.
+
+        Trả về (phút, rủi ro, nhiên liệu, tải mới).
+        """
         v, j = self.vehicles[k], self.K + s
         if not self.people:
             return self.time[v][cur][j] + self.service[s], self.risk[v][cur][j], self.fuel[v][cur][j], 0
         p, seats = self.people[s], self.seats[k]
-        if load and load + p > seats:
+        if self.unload_first(k, cur, load, s):
             t, r, f = (m[cur][j] for m in self.via[v])
             load = 0
         else:
             t, r, f = self.time[v][cur][j], self.risk[v][cur][j], self.fuel[v][cur][j]
+        t += self.wait(k, s, now + t)
         extra = self.shuttles(k, s)
         if extra:
             dt, dr, df = (m[j][j] for m in self.via[v])
@@ -108,7 +128,7 @@ class TaskInstance:
         base = self.base.get(self.vehicles[k], [])
         for s in route:
             j = self.K + s
-            if base and load and load + self.people[s] > self.seats[k]:
+            if base and self.unload_first(k, cur, load, s):
                 out.append(N + base[cur])
             out.append(j)
             for _ in range(self.shuttles(k, s)):
@@ -129,7 +149,7 @@ class TaskInstance:
         cur, load = k, self.start_load(k)
         worst = self.risk_mode == "max"
         for s in route:
-            dt, dr, df, load = self.extend(k, cur, load, s)
+            dt, dr, df, load = self.extend(k, cur, load, s, t)
             t, f, r = t + dt, f + df, max(r, dr) if worst else r + dr
             cur = self.K + s
         dt, dr, df = self.back(k, cur)
@@ -140,7 +160,7 @@ class TaskInstance:
         t = f = 0.0
         cur, load, keep = k, self.start_load(k), 0
         for i, s in enumerate(route):
-            dt, _, df, load = self.extend(k, cur, load, s)
+            dt, _, df, load = self.extend(k, cur, load, s, t)
             t, f, cur = t + dt, f + df, self.K + s
             if t > self.time_budget[k] or f > self.fuel_budget[k]:
                 break
@@ -194,7 +214,7 @@ class TaskInstance:
             k = min(active, key=lambda a: (t[a], a))
             best = None
             for s in left:
-                dt, dr, df, new = self.extend(k, cur[k], load[k], s)
+                dt, dr, df, new = self.extend(k, cur[k], load[k], s, t[k])
                 if self.fits(k, K + s, t[k] + dt, f[k] + df):
                     cand = (cost(k, cur[k], s, dt, dr), s, t[k] + dt, f[k] + df, new)
                     best = cand if best is None or cand < best else best

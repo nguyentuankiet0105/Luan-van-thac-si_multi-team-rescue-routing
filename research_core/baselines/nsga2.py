@@ -68,7 +68,7 @@ class NSGA2Solver:
         load = [inst.start_load(k) for k in range(K)]
         for s in perm:
             k = assign[s]
-            dt, _, df, new = inst.extend(k, cur[k], load[k], s)
+            dt, _, df, new = inst.extend(k, cur[k], load[k], s, t[k])
             if inst.fits(k, K + s, t[k] + dt, f[k] + df):
                 routes[k].append(s)
                 t[k], f[k], cur[k], load[k] = t[k] + dt, f[k] + df, K + s, new

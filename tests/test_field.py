@@ -19,7 +19,7 @@ MODES = {
     "chưa biết ngập": FieldOptions(info="none", prior="blank"),
     "camera": FieldOptions(info="uav", uavs=2, find="camera"),
     "điện thoại": FieldOptions(info="uav", uavs=2, find="phone"), "nguy cấp": FieldOptions(urgent=True),
-    "trung chuyển": FieldOptions(handover=True),
+    "đội giao sẵn": FieldOptions(routes=((0, 1), (2,), (3,), (4, 5))),
 }
 
 
@@ -109,9 +109,32 @@ def test_robust_choice_is_never_worse_on_the_worlds_it_saw(graph, field_sc):
 def test_replay_artifact_is_consistent_and_default_has_no_urgency(graph, artifact):
     assert all("urgency" not in s for s in artifact["sites"])
     assert scenario_of(artifact).teams
-    base = {"info": "full", "uavs": 2, "find": "known", "urgent": False, "handover": True, "supply": True,
+    base = {"info": "full", "uavs": 2, "find": "known", "urgent": False, "supply": True,
             "robust": False, "extra": ["boat"]}
     got = rehearse_run(graph, artifact, base)
     run = got["run"]
     assert len(run["teams"]) == len(artifact["teams"]) + 1 == len(got["crews"])
     assert got["metrics"]["saved"] <= got["metrics"]["people"]
+
+
+@pytest.mark.parametrize("mode", ["biết hết", "UAV", "không ai báo"])
+def test_boat_floats_only_on_water_and_people_walk_only_when_roads_are_known(graph, field_sc, mode):
+    out = rehearse(graph, field_sc, replace(MODES[mode], iterations=15))
+    k = next(i for i, t in enumerate(field_sc.teams) if t.vehicle == "boat")
+    afloat = False
+    for m in out.crews[k].log:
+        if m.kind == "launch":
+            afloat = m.code > 0
+        elif m.kind == "go":
+            hazard = {}
+            for ev in field_sc.events:
+                if ev.t_sim <= m.t0 + 1e-6:
+                    hazard |= ev.changes
+            wet = hazard.get(abs(m.code) - 1)
+            assert m.tow is not afloat
+            if afloat:
+                assert wet and wet.flood_m >= VEHICLES["boat"].draft_m
+        elif m.kind == "drop":  # xuồng không bao giờ tự về trạm
+            assert m.site >= len(field_sc.sites) and m.node not in field_sc.stations
+    for _, guides, _ in out.guides:
+        assert mode == "biết hết" or not any(g.path for g in guides)

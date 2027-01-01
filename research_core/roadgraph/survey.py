@@ -103,7 +103,7 @@ def narrow(graph: RoadGraph) -> list[int]:
 def access(graph: RoadGraph, vehicles: tuple[VehicleType, ...] = tuple(VehicleType),
            expert: ExpertSystem | None = None) -> dict[int, dict[str, Verdict]]:
     """Khi không có sự cố, xe nào KHÔNG đi bình thường được trên từng đoạn đã khảo sát, và vì sao.
-    Xuồng không tính vì trên cạn đoạn nào cũng phải khiêng."""
+    Xuồng không tính vì trên cạn nó không đi được đoạn nào."""
     es, out = expert or ExpertSystem(), {}
     for i, e in enumerate(graph.edges):
         if e.clearance_m is None:

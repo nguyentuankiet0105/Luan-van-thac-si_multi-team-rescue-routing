@@ -3,7 +3,10 @@
 Khác với `rolling`, ở đây có hai lớp bản đồ: lớp THẬT quyết định xe có qua được hay không, lớp ĐÃ BIẾT là thứ duy nhất
 đàn kiến được nhìn. Lớp đã biết đổi khi UAV quét tới một đoạn, hoặc khi một đội đi tới nơi và thấy tận mắt.
 Dùng chung cho các câu hỏi: thêm UAV thì cứu nhanh hơn bao nhiêu, nên xin thêm xe gì, ưu tiên người nguy cấp
-thì được mất gì, trung chuyển có lợi không, và phương án của người chỉ huy so với đàn kiến ra sao.
+thì được mất gì, và phương án của người chỉ huy so với đàn kiến ra sao.
+
+Xuồng trả người ở điểm tập kết bên mép nước rồi xe đường bộ chở tiếp, như trong `rolling`. Người chờ chỉ được hướng dẫn
+đi bộ khi sở chỉ huy biết hết tình trạng đường (`info = "full"`); còn đoạn chưa ai xác nhận thì mọi nhóm ở yên tại chỗ.
 
 Mọi tùy chọn đều nằm trong `FieldOptions`; bộ thực nghiệm n = 30 của luận văn không gọi tới file này.
 """
@@ -14,10 +17,12 @@ import random
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
-from research_core.domain.models import NO_HAZARD, VEHICLES, Hazard, Scenario, VictimSite
+from research_core.domain.models import NO_HAZARD, TOW, VEHICLES, Hazard, Scenario, VictimSite
 from research_core.expert.engine import ExpertSystem
 from research_core.mmas.solver import MMASConfig, MMASSolver
-from research_core.oracle.cache import HANDOVER_MIN, CostMatrixCache
+from research_core.oracle.assembly import Guide, Walkers
+from research_core.oracle.boats import LAUNCH_MIN, UNLOAD_MIN, BoatNetwork, Leg, carriers
+from research_core.oracle.cache import CostMatrixCache
 from research_core.oracle.routers import DijkstraRouter
 from research_core.roadgraph.graph import RoadGraph, haversine_m
 from research_core.roadgraph.passability import PassabilityLayer
@@ -25,7 +30,7 @@ from research_core.roadgraph.survey import narrow
 from research_core.uav.coverage import plan_fleet
 from research_core.uav.schedule import looks
 
-from .rolling import priority
+from .rolling import SLOTS, priority
 from .runner import PRESETS, make_rng
 
 INF = math.inf
@@ -33,7 +38,6 @@ TICK = 2.0  # phút: tin từ UAV về sở chỉ huy theo từng đợt
 WEIGHTS = (1, 2, 4)  # trọng số một người theo mức cấp cứu 0, 1, 2; quy ước, cần y tế và thầy/cô cho ý kiến
 DEADLINES = (None, 45.0, 25.0)  # nên được đón trước phút này; quy ước như trên
 KEEP = 0.01  # phương án mới phải hơn chừng này (theo hàm vô hướng) mới đáng đổi
-SLOTS = 3  # số điểm trung chuyển tối đa
 SEEN_OUTSIDE = 0.6  # phần điểm có người ở chỗ UAV nhìn thấy được, còn lại ở trong nhà; giả định
 PHONE_ON = 0.8  # phần điểm có ít nhất một máy còn pin; giả định
 PHONE_M = 150.0  # bắt được tín hiệu trong bán kính này; giả định
@@ -48,7 +52,6 @@ class FieldOptions:
     recall: float = 1.0  # xác suất UAV nhận ra một vật chắn đường (đất đá, cây, nhà sập, vật cản) ở mỗi lần bay qua
     hold: bool = False  # các đội chờ UAV quét xong vòng đầu rồi mới xuất phát
     urgent: bool = False  # đàn kiến tính theo mức cấp cứu và hạn chót thay vì số điểm
-    handover: bool = False  # xuồng trả người ở mép nước cho xe chở tiếp
     find: str = "known"  # known: biết sẵn mọi điểm | camera: UAV phải nhìn thấy | phone: thêm dò tín hiệu điện thoại
     routes: tuple[tuple[int, ...], ...] | None = None  # người chỉ huy giao sẵn; None là để đàn kiến lo
     rethink: bool = False  # có `routes` thì chỉ dùng cho lượt đầu, các lần sau để đàn kiến lập lại
@@ -58,7 +61,10 @@ class FieldOptions:
 
 @dataclass
 class Move:
-    """Một việc của một đội, từ phút t0 tới t1. kind: go | serve | drop; `code` là ±(mã cạnh + 1)."""
+    """Một việc của một đội, từ phút t0 tới t1. kind: go | serve | drop | launch; `code` là ±(mã cạnh + 1).
+
+    `launch` là hạ xuồng xuống nước (code 1) hoặc đưa lên xe kéo (code -1); `tow` là xuồng đang nằm trên xe kéo.
+    """
 
     kind: str
     t0: float
@@ -67,6 +73,7 @@ class Move:
     site: int = -1
     count: int = 0
     node: int = -1
+    tow: bool = False
 
 
 @dataclass
@@ -79,12 +86,13 @@ class Crew:
     fuel: float = 0.0
     waiting: bool = False
     skipped: list[int] = field(default_factory=list)
-    way: tuple = (None, 0, 0, [])  # (việc đang đi, phiên bản bản đồ, đích, các đoạn còn lại)
+    afloat: bool = False  # xuồng đang ở dưới nước
+    way: tuple = (None, 0, 0, [])  # (việc đang đi, phiên bản bản đồ, đích, các bước còn lại)
 
 
 @dataclass
 class Outcome:
-    sc: Scenario  # gồm cả các điểm trung chuyển ở cuối danh sách điểm
+    sc: Scenario  # gồm cả các điểm tập kết ở mép nước, ở cuối danh sách điểm
     options: FieldOptions
     crews: list[Crew]
     picked: list[tuple[float, int, int, int]]  # (phút, đội, điểm, số người) lên xe lần đầu
@@ -94,6 +102,7 @@ class Outcome:
     sweep_min: float
     known_site: list[float]
     replans: int
+    guides: list[tuple[float, tuple[Guide, ...], tuple[int, ...]]]  # (phút ban hành, chỉ dẫn từng nhóm, các bến)
 
     def metrics(self, horizon: float | None = None) -> dict:
         """Người chưa được đón bị tính là chờ tới hết `horizon` (mặc định là quỹ thời gian dài nhất của các đội)."""
@@ -154,12 +163,19 @@ class FieldRun:
         self.truth = PassabilityLayer(graph, self.vehicles, expert)
         self.belief = self.truth if opt.info == "full" else PassabilityLayer(graph, self.vehicles, expert)
         self.n = len(sc.sites)
-        self.slots: list[int] = []
-        if opt.handover:  # chỗ dành sẵn, vị trí được chọn khi đã thấy mép nước
+        self.slots: dict[int, int] = {}  # nút điểm tập kết ở mép nước -> số thứ tự điểm
+        self.landings: tuple[int, ...] = ()
+        self.boat = next((v for v in self.vehicles if VEHICLES[v].floats), None)
+        self.land = carriers(self.vehicles)
+        if self.boat:  # chỗ dành sẵn, vị trí được chọn khi đã thấy mép nước
             home = sc.stations[0]
-            sc = replace(sc, sites=sc.sites + tuple(VictimSite(f"TC{i + 1}", home, 0, 0.0, "handover")
+            sc = replace(sc, sites=sc.sites + tuple(VictimSite(f"TK{i + 1}", home, 0, 0.0, "handover")
                                                     for i in range(SLOTS)))
         self.sc = replace(sc, bases=sc.stations)
+        self.at = [s.node for s in sc.sites]  # nơi đón người hiện tại của từng điểm
+        self.there = [0.0] * len(sc.sites)  # phút người có mặt ở đó
+        self.walkers, self.guides = Walkers(graph, self.at[: self.n]), []
+        self._net: tuple[int, BoatNetwork] | None = None
         self.left = [s.people for s in sc.sites]
         self.touched = [False] * len(sc.sites)  # đã sơ cứu xong lượt đầu
         self.crews = [Crew(t.depot_node, 0.0) for t in sc.teams]
@@ -171,7 +187,7 @@ class FieldRun:
         self.solver = MMASSolver(conf, make_rng(opt.algo_seed, sc.scenario_seed))
         self.rng = random.Random(f"field-{sc.scenario_seed}-{opt.algo_seed}")
         self.horizon = max(t.time_budget_min for t in sc.teams)
-        self.known = [0.0 if opt.find == "known" else INF] * self.n + [0.0] * len(self.slots_sites)
+        self.known = [0.0 if opt.find == "known" else INF] * self.n + [0.0] * (len(self.sc.sites) - self.n)
         self.scans: list[tuple[float, int]] = []
         if opt.info == "uav" or opt.find != "known":
             self._plan_scans(fleet or plan_fleet(graph, narrow(graph), sc.stations[0]))
@@ -185,10 +201,6 @@ class FieldRun:
     @property
     def fixed(self) -> bool:
         return self.opt.routes is not None and not self.opt.rethink
-
-    @property
-    def slots_sites(self) -> list[VictimSite]:
-        return [s for s in self.sc.sites if s.source == "handover"]
 
     # ------------------------------------------------------------ UAV
     def _plan_scans(self, fleet: dict) -> None:
@@ -257,6 +269,7 @@ class FieldRun:
                 self.version += self.opt.info == "full"
                 self.notes.append({"t": ev.t_sim, "kind": "event", "edges": len(ev.changes)})
                 stale |= self.opt.info == "full"
+                self._guide(t)
             if self.opt.info == "uav":
                 batch = {}
                 while si < len(scans) and scans[si][0] <= t + 1e-9:
@@ -293,7 +306,17 @@ class FieldRun:
                 break
             t = min(nxt)
         return Outcome(self.sc, self.opt, self.crews, self.picked, self.home, self.notes, self.seen, self.sweep,
-                       self.known, self.replans)
+                       self.known, self.replans, self.guides)
+
+    def _guide(self, t: float) -> None:
+        """Chỉ định điểm tập kết cho từng nhóm. Chưa biết chắc tình trạng đường thì không bảo ai rời chỗ."""
+        if self.opt.info == "full":
+            self.walkers.refresh(self.truth, t, self.left[: self.n], self.land, self.sc.stations)
+            for i, g in enumerate(self.walkers.guides):
+                self.at[i], self.there[i] = g.node, t + g.minutes
+            self.guides.append((t, tuple(self.walkers.guides), ()))
+        elif not self.guides:
+            self.guides.append((t, tuple(Guide(n, False, why="unsure") for n in self.at[: self.n]), ()))
 
     def _arrivals(self, t: float) -> None:
         for c in self.crews:
@@ -308,28 +331,31 @@ class FieldRun:
         while True:
             c.route = [s for s in c.route if self.left[s]]
             goal, site, path = None, None, None
-            if c.route and not (c.load and c.load + self.left[c.route[0]] > seats):
+            if c.route and not (c.load and self._unload_first(v, c, c.route[0], seats)):
                 site = c.route[0]
-                goal = self.sc.sites[site].node
+                goal = self.at[site]
             job = site if site is not None else "base"
-            if c.way[:2] == (job, self.version) and c.way[3]:
+            if c.way[:2] == (job, self.version) and c.way[3] and goal in (None, c.way[2]):
                 goal, path = c.way[2:]
             elif site is None and c.load:
                 goal = self._base(v, c.node)
             if goal is None:
                 c.waiting = True  # hết việc, hoặc chở người mà chưa có lối về
                 return False
-            if goal == c.node:
+            if goal == c.node and (v != self.boat or c.afloat):
                 if site is not None:
+                    if self.there[site] > t + 1e-9:  # tới sớm: chờ người đi bộ hoặc xuồng tới nơi
+                        c.free = self.there[site]
+                        return False
                     self._board(k, c, site, t)
                     return False
                 if self._unload(k, c, t):
-                    return True  # vừa có người chờ ở điểm trung chuyển
+                    return True  # vừa có người chờ ở điểm tập kết
                 if c.free > t:
                     return False
                 continue
             fresh = path is None
-            path = path or self._path(v, c.node, goal)
+            path = path or self._path(v, c.node, goal, c.afloat, not c.load)
             if path is None or (fresh and site is not None and self.fixed
                                 and not self._affordable(k, c, path, site, t)):
                 if site is not None:  # chưa tới được: để điểm này lại, thử điểm sau
@@ -337,8 +363,14 @@ class FieldRun:
                     continue
                 c.waiting = True
                 return False
-            e = path[0]
-            if self.truth.cost[v][e] == INF:  # tới nơi mới thấy đường bị chặn
+            e, by = path[0]
+            if e < 0:  # ở bến: hạ xuồng xuống nước hoặc đưa lên xe kéo
+                c.afloat = by == v
+                c.free = t + LAUNCH_MIN
+                c.log.append(Move("launch", t, c.free, 1 if c.afloat else -1, node=c.node))
+                c.way = (job, self.version, goal, path[1:])
+                return False
+            if self.truth.cost[by][e] == INF:  # tới nơi mới thấy đường bị chặn
                 self._learn({e: self._real(e)}, t)
                 self.notes.append({"t": t, "kind": "surprise", "team": k, "edge": e})
                 if not self.fixed:
@@ -348,11 +380,15 @@ class FieldRun:
             c.way = (job, self.version, goal, path[1:])
             edge = self.graph.edges[e]
             code, node = (e + 1, edge.v) if edge.u == c.node else (-(e + 1), edge.u)
-            c.free = t + self.truth.time[v][e]
-            c.fuel += self.truth.fuel[v][e]
-            c.log.append(Move("go", t, c.free, code, node=node))
+            c.free = t + self.truth.time[by][e]
+            c.fuel += self.truth.fuel[by][e] if by == v else 0.0  # xe kéo dùng nhiên liệu của nó
+            c.log.append(Move("go", t, c.free, code, node=node, tow=by != v))
             c.node = node
             return False
+
+    def _unload_first(self, v, c: Crew, s: int, seats: int) -> bool:
+        """Hết chỗ cho nhóm kế tiếp, hoặc xuồng đang chở người mà không có đường nước đi thẳng."""
+        return c.load + self.left[s] > seats or v == self.boat and self._path(v, c.node, self.at[s]) is None
 
     def _board(self, k: int, c: Crew, s: int, t: float) -> None:
         site, seats = self.sc.sites[s], VEHICLES[self.sc.teams[k].vehicle].seats
@@ -373,12 +409,12 @@ class FieldRun:
         if not n:
             c.waiting = True
             return False
-        slot = next((i for i in self.slots if self.sc.sites[i].node == c.node), None)
-        if slot is None or c.node in self.sc.stations:
+        if self.sc.teams[k].vehicle != self.boat:
             self.home.append((t, k, n))
             c.log.append(Move("drop", t, t, count=n, node=c.node))
             return False
-        c.free = t + HANDOVER_MIN
+        slot = self.slots[c.node]
+        c.free = self.there[slot] = t + UNLOAD_MIN
         c.log.append(Move("drop", t, c.free, site=slot, count=n, node=c.node))
         self.left[slot] += n
         self.sc = replace(self.sc, sites=tuple(replace(s, people=s.people + n) if i == slot else s
@@ -386,32 +422,53 @@ class FieldRun:
         self.notes.append({"t": t, "kind": "handover", "team": k, "site": slot, "people": n})
         return True
 
-    def _path(self, v, a: int, b: int) -> list[int] | None:
-        return self.routers[v].paths(a, {b})[b]
+    @property
+    def net(self) -> BoatNetwork:
+        """Mạng đi lại của xuồng theo hiểu biết hiện tại."""
+        if self._net is None or self._net[0] != self.version:
+            self._net = self.version, BoatNetwork(self.belief, self.boat, self.sc.stations, {}, self.vehicles,
+                                                  landings=self.landings)
+        return self._net[1]
+
+    def _path(self, v, a: int, b: int, afloat: bool = True, empty: bool = False) -> list[tuple] | None:
+        """Các bước [(đoạn, đi bằng xe nào)]; đoạn -1 là hạ xuồng hoặc đưa xuồng lên xe kéo."""
+        if v != self.boat:
+            path = self.routers[v].paths(a, {b})[b]
+            return None if path is None else [(e, v) for e in path]
+        leg: Leg | None = (self.net.travel(a, {b}, afloat) if empty else self.net.sail(a, {b}))[b]
+        if leg is None:
+            return None
+        out: list[tuple] = []
+        for i, p in enumerate(leg.parts):
+            by = TOW if p.towed else v
+            out += [(-1, by)] * bool(i) + [(e, by) for e in p.edges]
+        return out
+
+    def _length(self, path: list[tuple]) -> float:
+        return sum(LAUNCH_MIN if e < 0 else self.belief.time[by][e] for e, by in path)
 
     def _base(self, v, node: int) -> int | None:
-        """Trạm gần nhất theo hiểu biết hiện tại; xuồng có thêm các điểm trung chuyển."""
-        ends = {n: 0.0 for n in self.sc.stations}
-        if VEHICLES[v].floats:
-            for i in self.slots:
-                ends.setdefault(self.sc.sites[i].node, HANDOVER_MIN)
-        paths = self.routers[v].paths(node, set(ends))
-        cost = {n: sum(self.belief.time[v][e] for e in p) + ends[n] for n, p in paths.items() if p is not None}
+        """Nơi trả người gần nhất theo hiểu biết hiện tại: trạm, còn với xuồng là điểm tập kết ở mép nước."""
+        if v == self.boat:
+            cost = {n: x.minutes for n, x in self.net.sail(node, set(self.landings)).items() if x}
+        else:
+            paths = self.routers[v].paths(node, set(self.sc.stations))
+            cost = {n: sum(self.belief.time[v][e] for e in p) for n, p in paths.items() if p is not None}
         return min(cost, key=lambda n: (cost[n], n)) if cost else None
 
     def _affordable(self, k: int, c: Crew, path: list[int], s: int, t: float) -> bool:
         """Người chỉ huy giao gì cũng phải còn đủ thời gian để đưa người về."""
         v, site = self.sc.teams[k].vehicle, self.sc.sites[s]
-        back = self._base(v, site.node)
-        home = self._path(v, site.node, back) if back is not None else None
+        back = self._base(v, self.at[s])
+        home = self._path(v, self.at[s], back) if back is not None else None
         if home is None:
             return False
-        spent = sum(self.belief.time[v][e] for e in path) + sum(self.belief.time[v][e] for e in home)
+        spent = max(self._length(path), self.there[s] - t) + self._length(home)
         return t + spent + site.service_min <= self.sc.teams[k].time_budget_min
 
     # ------------------------------------------------------------ sở chỉ huy lập lại kế hoạch
     def _replan(self, t: float) -> None:
-        self._place_slots()
+        self._place_landings()
         for c in self.crews:
             c.route += [s for s in c.skipped if s not in c.route]
             c.skipped = []
@@ -432,26 +489,21 @@ class FieldRun:
             return
         ready = [max(c.free - t, 0.0) for c in self.crews]
         now = replace(
-            self.sc, handover=tuple(self.sc.sites[i].node for i in self.slots),
-            sites=tuple(replace(s, people=p, service_min=0.0 if self.touched[i] else s.service_min)
+            self.sc,
+            sites=tuple(replace(s, node=self.at[i], people=p, service_min=0.0 if self.touched[i] else s.service_min)
                         for i, (s, p) in enumerate(zip(self.sc.sites, self.left))),
-            teams=tuple(replace(x, depot_node=c.node, load=c.load,
+            teams=tuple(replace(x, depot_node=c.node, load=c.load, afloat=c.afloat,
                                 time_budget_min=max(x.time_budget_min - t - r, 0.0),
                                 fuel_budget=max(x.fuel_budget - c.fuel, 0.0))
                         for x, c, r in zip(self.sc.teams, self.crews, ready)))
-        cache = CostMatrixCache(self.belief, now)
+        cache = CostMatrixCache(self.belief, now, landings=self.landings)
         inst = cache.instance()
-        for v in self.vehicles if self.slots else ():
-            if VEHICLES[v].floats:  # xuồng vừa trả người ở mép nước thì không đón lại
-                for m in (*(x[v.value] for x in (inst.time, inst.risk, inst.fuel)), *inst.via[v.value]):
-                    for row in m:
-                        for i in self.slots:
-                            row[inst.K + i] = INF
-        inst = replace(inst, service=[INF if s in done else x for s, x in enumerate(inst.service)])
+        inst = replace(inst, service=[INF if s in done else x for s, x in enumerate(inst.service)], ready=tuple(ready),
+                       there=tuple(max(x - t, 0.0) for x in self.there))
         if self.opt.urgent:
             w = [0 if s in done else x.people * WEIGHTS[x.urgency] for s, x in enumerate(now.sites)]
             due = [(x.deadline_min if x.deadline_min is not None else self.horizon) - t for x in now.sites]
-            inst = replace(inst, weight=tuple(w), deadline=tuple(due), ready=tuple(ready))
+            inst = replace(inst, weight=tuple(w), deadline=tuple(due))
         self.solver.drop_sites(done)
         result = self.solver.solve(inst, self.opt.iterations)
         plan = min(result.archive, key=priority(inst)) if result.archive else None
@@ -465,53 +517,36 @@ class FieldRun:
         for k, c in enumerate(self.crews):
             v, prev = self.sc.teams[k].vehicle, k
             for j in inst.visits(k, c.route):
-                self.used |= {(v, e) for e in cache.leg(v, prev, j)[0] or ()}
+                if v == self.boat:
+                    leg = cache.boat_leg[v, prev, j]
+                    self.used |= {(TOW if p.towed else v, e) for p in leg.parts for e in p.edges}
+                else:
+                    self.used |= {(v, e) for e in cache.leg(v, prev, j)[0] or ()}
                 prev = j
         self.replans += 1
         self.notes.append({"t": t, "kind": "plan", "routes": [list(c.route) for c in self.crews]})
 
-    def _place_slots(self) -> None:
-        """Chọn điểm trung chuyển một lần, khi đã biết nơi vừa có lối cho xe vừa có nước cho xuồng."""
-        if not self.opt.handover or self.slots:
+    def _place_landings(self) -> None:
+        """Chọn điểm tập kết ở mép nước theo nơi người đang chờ; điểm nào còn dùng được thì giữ nguyên."""
+        if not self.boat:
             return
-        boats = [k for k, x in enumerate(self.sc.teams) if VEHICLES[x.vehicle].floats]
-        roads = [v for v in self.vehicles if not VEHICLES[v].floats and VEHICLES[v].seats > 1]
-        if not boats or not roads:
-            return
-        everywhere = set(range(len(self.graph.nodes)))
-        land = {}
-        for v in roads:
-            for n, p in self.routers[v].paths(self.sc.stations[0], everywhere).items():
-                if p is not None:
-                    land[n] = min(land.get(n, INF), sum(self.belief.time[v][e] for e in p))
-        boat = self.sc.teams[boats[0]].vehicle
-        water = self.routers[boat].paths(self.crews[boats[0]].node, everywhere)
-        both = [n for n in land if water[n] is not None and n not in self.sc.stations]
-        # Điểm xe đường bộ không tới được là nơi xuồng phải lo; đặt bến gần những điểm đó.
-        need = [s for i, s in enumerate(self.sc.sites[: self.n])
-                if self.left[i] and s.node not in land and water[s.node] is not None]
-        trips = []
-        for s in need:
-            p = self.routers[boat].paths(s.node, set(both) | set(self.sc.stations))
-            time = {n: sum(self.belief.time[boat][e] for e in x) for n, x in p.items() if x is not None}
-            now = min((time[n] for n in self.sc.stations if n in time), default=self.horizon)
-            trips.append((s.people, now, time))
-        chosen: list[int] = []
-        while len(chosen) < SLOTS and trips:
-            def total(nodes):
-                return sum(p * min([now, *(x[n] + HANDOVER_MIN for n in nodes if n in x)]) for p, now, x in trips)
-
-            best = min(both, key=lambda n: (total([*chosen, n]) + .02 * land[n], n), default=None)
-            if best is None or total([*chosen, best]) > total(chosen) - 1:
-                break
-            chosen.append(best)
-        if not chosen:
-            return
-        sites = list(self.sc.sites)
-        for i, n in enumerate(chosen):
-            sites[self.n + i] = replace(sites[self.n + i], node=n)
-            self.slots.append(self.n + i)
-        self.sc = replace(self.sc, sites=tuple(sites))
+        need: dict[int, int] = {}
+        riding = [(c.node, c.load) for c, x in zip(self.crews, self.sc.teams) if x.vehicle == self.boat]
+        for n, p in [*zip(self.at, self.left), *riding]:
+            need[n] = need.get(n, 0) + p
+        found = BoatNetwork(self.belief, self.boat, self.sc.stations, need, [x.vehicle for x in self.sc.teams],
+                            self.landings).landings
+        for n in found:
+            if n not in self.slots and len(self.slots) < SLOTS:
+                i = self.slots[n] = self.n + len(self.slots)
+                self.at[i] = n
+                self.sc = replace(self.sc, sites=tuple(replace(s, node=n) if j == i else s
+                                                       for j, s in enumerate(self.sc.sites)))
+        found = tuple(n for n in found if n in self.slots)
+        if found != self.landings:
+            self.landings, self._net = found, None
+        t, guides, _ = self.guides[-1]
+        self.guides[-1] = t, guides, tuple(dict.fromkeys((*self.guides[-1][2], *found)))
 
 
 def rehearse(graph: RoadGraph, sc: Scenario, opt: FieldOptions = FieldOptions(), expert: ExpertSystem | None = None,

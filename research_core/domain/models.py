@@ -45,6 +45,10 @@ VEHICLES: dict[VehicleType, Capability] = {
 }
 
 
+# Xuồng không tự đi trên cạn: một xe kéo chở nó tới điểm tập kết ở mép nước. Xe kéo đi được ở đâu thì lấy theo loại này.
+TOW = VehicleType.PICKUP
+
+
 class EdgeState(StrEnum):
     AVAILABLE = "AVAILABLE"
     CONDITIONAL = "CONDITIONAL"
@@ -101,6 +105,7 @@ class Team:
     time_budget_min: float
     fuel_budget: float
     load: int = 0  # số người đang có trên xe
+    afloat: bool = False  # xuồng đã ở dưới nước; False là đang nằm trên xe kéo
 
 
 @dataclass(frozen=True)
@@ -124,7 +129,6 @@ class Scenario:
     sites: tuple[VictimSite, ...]
     events: tuple[Event, ...]  # events[0] là tình trạng ban đầu
     bases: tuple[int, ...] = ()  # các trạm nhận người; để trống thì là nơi các đội xuất phát
-    handover: tuple[int, ...] = ()  # điểm trung chuyển ở mép nước: chỉ xuồng được trả người ở đây
 
     @property
     def stations(self) -> tuple[int, ...]:

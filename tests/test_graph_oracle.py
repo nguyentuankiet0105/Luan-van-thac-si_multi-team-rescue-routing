@@ -69,7 +69,7 @@ def test_dirty_pairs_equal_full_recompute(graph, reopen):
         cache = CostMatrixCache(layer, sc, router)
         for ev in sc.events[1:]:
             cache.update(ev.changes)
-            fresh, inc = CostMatrixCache(layer, sc).instance(), cache.instance()
+            fresh, inc = CostMatrixCache(layer, sc, landings=cache.landings).instance(), cache.instance()
             for v in fresh.time:
                 for ra, rb in zip(inc.time[v], fresh.time[v]):
                     assert ra == pytest.approx(rb)

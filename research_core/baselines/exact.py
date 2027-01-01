@@ -32,6 +32,8 @@ def exact_front(inst: TaskInstance) -> list[Plan]:
                 dt, dr, df, new = inst.extend(0, cur, load, s)
                 key = (mask | 1 << s, s + 1, new)
                 for t, r, f, route in labels:
+                    if inst.ready:  # thời gian chờ tùy thuộc lúc tới
+                        dt = inst.extend(0, cur, load, s, t)[0]
                     nt, nf = t + dt, f + df
                     if nt > inst.time_budget[0] or nf > inst.fuel_budget[0]:
                         continue
