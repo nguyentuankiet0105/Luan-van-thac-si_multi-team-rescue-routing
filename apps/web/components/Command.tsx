@@ -16,7 +16,9 @@ type Who = "mine" | "ants";
 const NONE: Shelter[] = [];
 
 /** Phòng chỉ huy: người chơi giao điểm cho từng đội, đổi tình huống, rồi so với phương án của đàn kiến. */
-export default function Command({ run, graph, name, area, scene }: { run: Run; graph: Graph; name: string; area?: string; scene?: SceneData }) {
+export default function Command({ run: full, graph, name, area, scene }: { run: Run; graph: Graph; name: string; area?: string; scene?: SceneData }) {
+  // Bỏ các chỗ dành sẵn cho bến của xuồng: mỗi lần diễn tập tự tìm bến riêng.
+  const run = useMemo(() => ({ ...full, sites: full.sites.filter((s) => s.source !== "handover") }), [full]);
   const router = useRouter(), [o, setO] = useState<FieldOptions>(START), [rethink, setRethink] = useState(false);
   const [team, setTeam] = useState(0), [mine, setMine] = useState<number[][]>(() => run.teams.map(() => []));
   const [done, setDone] = useState<Partial<Record<Who, Field>>>({}), [view, setView] = useState<Who | null>(null), [busy, setBusy] = useState(""), [failed, setFailed] = useState("");
@@ -60,7 +62,7 @@ export default function Command({ run, graph, name, area, scene }: { run: Run; g
   useEffect(() => { if (play && field && minute >= end) setPlay(false); }, [play, field, minute, end]);
 
   const toggle = useCallback((i: number) => { if (view || busy) return; setMine((m) => { const had = m[team]?.includes(i); return m.map((r, k) => (k === team && !had ? [...r, i] : r.filter((s) => s !== i))); }); setDone((d) => ({ ants: d.ants })); }, [team, view, busy]);
-  const given = mine.reduce((n, r) => n + r.length, 0), log = useMemo(() => (field ? story(field, graph, places.concat(field.run.sites.slice(places.length).map(() => "điểm trung chuyển"))) : []), [field, graph, places]);
+  const given = mine.reduce((n, r) => n + r.length, 0), log = useMemo(() => (field ? story(field, graph, placeNames(field.run, graph)) : []), [field, graph]);
   const high = async () => {
     if (shelters.length) { setShelters(NONE); return; }
     setFailed("");
@@ -69,7 +71,6 @@ export default function Command({ run, graph, name, area, scene }: { run: Run; g
       const got = findShelters(s, graph, reach); setShelters(got); if (!got.length) setFailed("Không thấy nhà cao nào đi bộ tới được từ các điểm này.");
     } catch (e) { console.error(e); setFailed("Chưa tìm được nhà cao. Hãy thử lại."); } setBusy("");
   };
-  const boats = base.teams.some((t) => t.vehicle === "boat");
 
   return (
     <div className="stack commandroom">
@@ -106,7 +107,6 @@ export default function Command({ run, graph, name, area, scene }: { run: Run; g
               {o.info === "uav" && <Pick label="Số UAV" value={o.uavs} onPick={(uavs) => change({ uavs })} list={[1, 2, 3, 4, 5, 6].map((n) => [n, String(n)])} />}
               {o.info === "uav" && <Pick label="Vị trí người kẹt" value={o.find} onPick={(find) => change({ find })} list={[["known", "Đã có tin báo"], ["camera", "UAV phải nhìn thấy"], ["phone", "Dò thêm điện thoại"]]} />}
               <Check on={o.urgent} set={(urgent) => change({ urgent })} text="Ưu tiên người nguy cấp" note="Đàn kiến tính theo số người, mức cấp cứu và hạn nên đón, thay vì đếm điểm." />
-              <Check on={o.handover} off={!boats} set={(handover) => change({ handover })} text="Xuồng trả người ở mép nước" note={boats ? "Xe đường bộ chở tiếp về trạm, xuồng quay lại ngay." : "Cần có ít nhất một xuồng."} />
               <Check on={o.supply} set={(supply) => change({ supply })} text="Một UAV chở thuốc và nước" note="Thả cho nơi còn phải chờ lâu." />
               <Check on={o.robust} set={(robust) => change({ robust })} text="Chọn phương án chịu được bất ngờ" note="Thử mỗi phương án trên 8 diễn biến nước lên khác nhau rồi mới chọn. Lâu hơn vài giây." />
               <div><span className="lab">Xin thêm phương tiện</span><div className="picks">{EXTRA.map(([v, t]) => <button type="button" key={v} className="btn" disabled={base.teams.length >= MOST_TEAMS} onClick={() => change({ extra: [...o.extra, v] })}>+ {t}</button>)}{o.extra.length > 0 && <button type="button" className="btn" onClick={() => { setTeam(0); change({ extra: o.extra.slice(0, -1) }); }}>Bớt {base.vehicles[o.extra.at(-1)!].toLowerCase()}</button>}</div></div>
@@ -122,6 +122,8 @@ export default function Command({ run, graph, name, area, scene }: { run: Run; g
       <details className="panel about"><summary>Phần nào là giả định?</summary><ul>
         <li>Đường và nhà lấy từ bản đồ mở. Nước ngập, sự cố{run.sites.some((s) => s.source === "user") ? "" : ", người gặp nạn"} và mức cấp cứu{run.sites.some((s) => s.urgency) ? " (trừ mức bạn đã nhập)" : ""} là mô phỏng.</li>
         <li>Lúc bắt đầu, chỉ huy đã có bản đồ ngập. Cây đổ, nhà sập, vật cản và nước lên thêm chỉ biết khi UAV hoặc xe tới nơi.</li>
+        <li>Xuồng chỉ tự đi ở nơi nước sâu từ 35 cm; trên đường khô có xe kéo chở, hạ xuồng mất 3 phút. Xuồng trả người ở điểm tập kết sát mép nước để xe đường bộ đón về trạm.</li>
+        <li>Người chờ cứu chỉ được hướng dẫn đi bộ (60 m mỗi phút, tối đa 400 m) theo lối đã xác nhận an toàn tới điểm tập kết được chỉ định. Chưa có lối như vậy thì ở yên chờ đón.</li>
         <li>Mức cấp cứu: một người nguy kịch được tính bằng 4 người chờ được, người cần sớm bằng 2; nên đón trước phút 25 và 45. Đây là quy ước của trang, cần ngành y tế góp ý.</li>
         <li>Dò điện thoại: 8 trong 10 điểm còn máy có pin, bắt được trong 150 m, mất 3 phút mỗi máy. Làm thật cần thiết bị riêng và sự cho phép của cơ quan quản lý.</li>
         <li>UAV chở hàng: một chiếc bay riêng, 12 m/s, mỗi chuyến một điểm. Giờ đội tới nơi coi như biết trước.</li>
@@ -156,7 +158,7 @@ function Result({ done, view, onView, onBack, on3D, onMine }: { done: Partial<Re
         <tbody>{ROWS.map(([name, text, rank]) => { const best = Math.max(...cols.map(([w]) => rank(done[w]!.metrics))); return <tr key={name}><td>{name}</td>{cols.map(([w]) => <td key={w} data-best={cols.length > 1 && rank(done[w]!.metrics) === best && cols.some(([x]) => rank(done[x]!.metrics) !== best)}>{text(done[w]!.metrics)}</td>)}</tr>; })}</tbody></table>
       {r && <p className="muted">{r.changed ? `Đàn kiến đã đổi sang phương án khác. Trong những diễn biến xấu nhất, phương án này đón được ${num(r.robust.tail)} người, phương án thường đón được ${num(r.plain.tail)}.` : "Phương án thường cũng là phương án chịu bất ngờ tốt nhất."}</p>}
       {f.drops.length > 0 && <p className="muted">UAV chở hàng đã tới {f.drops.length} điểm trước khi đội cứu hộ tới, sớm hơn trung bình {num(f.drops.reduce((n, d) => n + d.until - d.t, 0) / f.drops.length, 0)} phút.</p>}
-      {moved > 0 && <p className="muted">Xuồng đã chuyển {moved} người sang xe đường bộ ở mép nước.</p>}
+      {moved > 0 && <p className="muted">Xuồng đã đưa {moved} người tới điểm tập kết để xe đường bộ đón tiếp.</p>}
       {done.ants && done.ants.sweep > 0 && <p className="muted">UAV cần {num(done.ants.sweep, 0)} phút để quét hết khu một vòng.</p>}
       <div className="row"><button className="btn primary" onClick={on3D}>Phát lại trong 3D</button>{onMine && !done.mine && <button className="btn" onClick={onMine}>Diễn tập phương án của tôi</button>}<button className="btn" onClick={onBack}>Giao việc lại</button></div>
     </section>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TEAM_COLORS, hazardText, num, placeNames, useJson, waiting } from "@/lib/data";
 import { type Track, buildTracks, impactOf, planOptions, poseAt } from "@/lib/sim";
 import type { Epoch, Graph, Plan, Run, RunSummary, TraceStep } from "@/lib/types";
+import { meeting } from "@/lib/hubs";
 import { LineChart, PlanCloud } from "./charts";
 import { RoadCard, Status, VehicleBadge } from "./ui";
 
@@ -40,8 +41,9 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
 
   const epoch = run.epochs[ei], prev = ei ? run.epochs[ei - 1] : undefined;
   const result = epoch.algorithms[run.algorithms[0]], trace = result.trace;
-  const remaining = run.sites.length - Object.keys(epoch.done).length, next = run.epochs[ei + 1] as Epoch | undefined;
+  const real = run.sites.filter((s) => s.source !== "handover").length, remaining = real - Object.keys(epoch.done).filter((s) => +s < real).length, next = run.epochs[ei + 1] as Epoch | undefined;
   const places = useMemo(() => placeNames(run, graph), [run, graph]);
+  const spots = useMemo(() => meeting(run, epoch, places), [run, epoch, places]);
   const options = useMemo(() => planOptions(result.plans, remaining), [result, remaining]);
   const plan = typeof pick === "number" ? options[pick].plan : pick;
   const tracks = useMemo(() => buildTracks(run, graph, epoch, plan), [run, graph, epoch, plan]);
@@ -144,7 +146,7 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
           {phase === "event" && prev && <EventPanel run={run} prev={prev} now={epoch} />}
           {searching && trace && <SearchPanel sites={remaining} epoch={epoch} trace={trace} iter={Math.max(iter, 0)} compare={ei > 0} />}
           {phase === "drive" && <>
-            <DrivePanel run={run} epoch={epoch} places={places} tracks={tracks} t={Math.min(t, longest)} left={plan.obj[2]} most={pick === 0} team={team} onTeam={onTeam} />
+            <DrivePanel run={run} epoch={epoch} places={spots} tracks={tracks} t={Math.min(t, longest)} left={plan.obj[2]} most={pick === 0} team={team} onTeam={onTeam} />
             {over && next && !chained && <button className="next" onClick={() => goEpoch(ei + 1)}>Quay về phương án cứu nhiều nhất, tới sự cố kế tiếp</button>}
             {over && !next && run.epochs.length > 1 && <button className="next" onClick={() => goEpoch(0)}>Đã hết diễn biến. Xem lại từ đầu</button>}
             {options.length > 1 && <section className="panel">
@@ -162,7 +164,7 @@ function Player({ run, graph, list }: { run: Run; graph: Graph; list: RunSummary
             </section>}
           </>}
         </aside>
-        <Itineraries run={run} graph={graph} places={places} epoch={epoch} tracks={tracks} />
+        <Itineraries run={run} graph={graph} places={spots} epoch={epoch} tracks={tracks} />
       </div>
     </>
   );
@@ -216,8 +218,10 @@ function DrivePanel({ run, epoch, places, tracks, t, left, most, team, onTeam }:
   run: Run; epoch: Epoch; places: string[]; tracks: Track[]; t: number; left: number; most: boolean; team: number | null; onTeam: (k: number) => void;
 }) {
   const poses = tracks.map((tr) => poseAt(tr, t)), sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
-  const total = sum(run.sites.map((s) => s.people)), taken = sum(tracks.map((tr, k) => sum(tr.stops.slice(0, poses[k].served).map((s) => Math.max(s.took, 0)))));
-  const saved = total - sum(waiting(epoch)) + taken, home = saved - sum(poses.map((p) => p.load));
+  const slot = (i?: number) => i != null && run.sites[i].source === "handover", wait = waiting(epoch), past = tracks.flatMap((tr, k) => tr.stops.slice(0, poses[k].served));
+  const total = sum(run.sites.map((s) => s.people)), taken = sum(past.map((s) => (s.site != null && !slot(s.site) ? s.took : 0)));
+  const saved = total - sum(wait.filter((_, i) => !slot(i))) + taken, shore = sum(wait.filter((_, i) => slot(i))) - sum(past.map((s) => (s.handover != null || slot(s.site) ? s.took : 0)));
+  const home = saved - shore - sum(poses.map((p) => p.load)), moving = (epoch.guides ?? []).filter((g, i) => g.p?.length && (g.t ?? 0) > t && wait[i]).length, stay = (epoch.guides ?? []).filter((g, i) => g.why && wait[i] && !past.some((s) => s.site === i)).length;
   return (
     <section className="panel">
       <div className="counter">
@@ -225,13 +229,16 @@ function DrivePanel({ run, epoch, places, tracks, t, left, most, team, onTeam }:
         <div><span>phút </span><b>{num(epoch.t + t, 0)}</b></div>
       </div>
       <div className="bar"><i style={{ width: `${(saved / total) * 100}%` }} /></div>
-      <p className="muted">Trong đó {home} người đã về tới căn cứ.</p>
+      <p className="muted">Trong đó {home} người đã về tới căn cứ{shore > 0 && `, ${shore} người đang chờ xe ở điểm tập kết`}.</p>
+      {moving > 0 && <p>{moving} nhóm đang đi bộ theo lối an toàn tới điểm tập kết được chỉ định.</p>}
+      {stay > 0 && <p>{stay} nhóm được dặn ở yên tại chỗ vì không có lối đi bộ an toàn, đội cứu hộ tới tận nơi đón.</p>}
       {left > 0 && <p className="warn">{left} điểm {most ? "chưa xếp được đội nào, do đường bị chặn hoặc thiếu thời gian, nhiên liệu" : "bị bỏ lại trong phương án này"}.</p>}
       <ul className="teams">
         {tracks.map((tr, k) => {
-          const { seg, finished, load } = poses[k], seats = run.teams[k].seats, at = seg?.site, back = tr.stops.length > 0 && tr.stops[tr.stops.length - 1].site == null;
-          const doing = finished ? (back ? "Đã về căn cứ" : load ? "Đang giữ người trên xe, chưa có lối về" : "Không được giao điểm nào, đứng chờ")
-            : seg!.kind === "home" ? (load ? `Đang đưa ${load} người về căn cứ` : "Đang về căn cứ") : at == null ? "Đang tìm chỗ dừng"
+          const { seg, finished, load } = poses[k], seats = run.teams[k].seats, at = seg?.site, boat = run.teams[k].vehicle === "boat", back = tr.stops.length > 0 && tr.stops[tr.stops.length - 1].site == null, where = at == null ? "" : places[at];
+          const doing = finished ? (back ? (boat ? "Đã xong việc, chờ ở điểm tập kết" : "Đã về căn cứ") : load ? "Đang giữ người trên xe, chưa có lối về" : "Không được giao điểm nào, đứng chờ")
+            : seg!.kind === "launch" ? "Đang hạ hoặc kéo xuồng ở mép nước" : seg!.kind === "wait" ? `Chờ người tới ${where}` : seg!.kind === "drop" ? `Đang đưa người lên ${where}`
+            : seg!.tow ? `Xe kéo đang chở xuồng${at == null ? " ra mép nước" : `, để tới ${where}`}` : seg!.kind === "home" && at != null ? `Đang đưa ${load} người tới ${where}` : seg!.kind === "home" ? (load ? `Đang đưa ${load} người về căn cứ` : "Đang về căn cứ") : at == null ? "Đang tìm chỗ dừng"
             : seg!.kind === "go" ? `${seg!.again ? "Quay lại đón tiếp ở" : "Đang tới"} ${places[at]}` : `Đang cứu người ở ${places[at]}`;
           return (
             <li key={k}>
@@ -246,7 +253,7 @@ function DrivePanel({ run, epoch, places, tracks, t, left, most, team, onTeam }:
           );
         })}
       </ul>
-      <p className="muted">Hết chỗ thì xe về căn cứ trả người rồi đi tiếp. Bấm vào một đội để chỉ xem tuyến của đội đó.</p>
+      <p className="muted">Hết chỗ thì xe về căn cứ trả người rồi đi tiếp. Xuồng chỉ chạy trên nước và trả người ở điểm tập kết. Bấm vào một đội để chỉ xem tuyến của đội đó.</p>
     </section>
   );
 }
@@ -261,8 +268,10 @@ function Itineraries({ run, graph, places, epoch, tracks }: { run: Run; graph: G
       {tracks.map((tr, k) => {
         const v = run.teams[k].vehicle;
         return (
-          <section key={k}><h2>Đội {run.teams[k].id}, {run.vehicles[v].toLowerCase()}: {new Set(tr.stops.flatMap((s) => s.site ?? [])).size} điểm, {tr.stops.reduce((n, s) => n + Math.max(s.took, 0), 0)} người, {run.teams[k].seats} chỗ</h2>
+          <section key={k}><h2>Đội {run.teams[k].id}, {run.vehicles[v].toLowerCase()}: {new Set(tr.stops.flatMap((s) => (s.site == null || run.sites[s.site].source === "handover" ? [] : s.site))).size} điểm, {tr.stops.reduce((n, s) => n + Math.max(s.took, 0), 0)} người, {run.teams[k].seats} chỗ</h2>
             <ol>{tr.stops.map((s, i) => {
+              if (s.launch) return <li key={i}>{clock(epoch.t + s.arrive)} {s.launch === "down" ? "xe kéo tới mép nước, hạ xuồng" : "đưa xuồng lên xe kéo"}</li>;
+              if (s.handover != null) return <li key={i}>{clock(epoch.t + s.arrive)} tới {places[s.handover]}, đưa {-s.took} người lên bờ chờ xe</li>;
               if (s.site == null) return <li key={i}>{clock(epoch.t + s.arrive)} về căn cứ{s.took < 0 && `, trả ${-s.took} người`}</li>;
               const care = new Set(s.leg.p.flatMap((c) => {
                 const id = Math.abs(c) - 1, x = epoch.edges[id];

@@ -7,6 +7,7 @@ import { KINDS, type Kind } from "@/lib/scene3d/disasters";
 import { MissionEngine, TEAM_TONES } from "@/lib/scene3d/engine";
 import { MOST } from "@/lib/scene3d/fleet";
 import type { Report } from "@/lib/scene3d/report";
+import { meeting } from "@/lib/hubs";
 import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
 import type { Graph, Run, UavImage } from "@/lib/types";
 import { verdict } from "@/lib/yolo";
@@ -23,7 +24,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
   const engine = useRef<MissionEngine | null>(null), count = useRef(0);
   const [load, setLoad] = useState(0), [failed, setFailed] = useState<"" | "gpu" | "scene">(""), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
   const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [tried, setTried] = useState(false), [best, setBest] = useState<number | null>(null);
-  const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + (s.source === "handover" ? 0 : s.people), 0), [run]), replay = !!run.notes;
+  const stage0 = hud?.epoch ?? 0, places = useMemo(() => placeNames(run, graph), [run, graph]), spots = useMemo(() => meeting(run, run.epochs[stage0] ?? run.epochs[0], places), [run, stage0, places]), total = useMemo(() => run.sites.reduce((n, s) => n + (s.source === "handover" ? 0 : s.people), 0), [run]), replay = !!run.notes;
   const name = scene.meta.name ?? "Đường Hàm Nghi, Đà Nẵng", bestKey = scene.meta.name ? `mission-best-${run.id}` : "mission-best";
   const street = scene.meta.street.replace(/^(Đường|Phố) /i, "");
   // Dữ liệu người dùng tự nhập (`source` là "user") và ảnh của họ được nói rõ, không gộp với phần mô phỏng.
@@ -89,7 +90,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
               <div className="meter good"><i style={{ width: `${(hud.saved / total) * 100}%` }} /></div>
               <div className="stats"><span><b>{hud.saved}/{total}</b> người đã đón</span><span><b>{hud.home}</b> đã về trạm</span><span>phút <b>{num(hud.minute, 0)}</b></span></div>
             </>}
-            <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}{photos.length > 0 && <li data-none={!hud.shots}><i className="snapped" />Ảnh YOLO <b>{hud.shots}</b></li>}<li><i className="wet" />Nước ngập</li><li><i className="home" />Trạm</li></ul>
+            <ul className="chips">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k} data-none={!hud.hazards[k]}><i style={{ background: KINDS[k].color }} />{KINDS[k].name} <b>{hud.hazards[k]}</b></li>)}{photos.length > 0 && <li data-none={!hud.shots}><i className="snapped" />Ảnh YOLO <b>{hud.shots}</b></li>}<li><i className="wet" />Nước ngập</li><li><i className="home" />Trạm</li><li><i className="meet" />Điểm tập kết</li></ul>
           </section>)}
 
         {hud?.focus && <Brief f={hud.focus} photo={hud.focus.shot != null ? photos[hud.focus.shot] : undefined} onClose={act((e) => e.leave())} onTeam={(k) => engine.current?.setCam(`team:${k}`)} />}
@@ -113,15 +114,15 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
           <ul className="hud squad">{hud.teams.map((t, k) => (
             <li key={k}><button aria-pressed={hud.cam === `team:${k}`} style={{ "--tone": TEAM_TONES[k] } as React.CSSProperties} onClick={act((e) => e.setCam(`team:${k}`))}>
               <span className="dot"><VehicleIcon vehicle={run.teams[k].vehicle} /></span>
-              <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, places) : "Chờ tuyến mới"}</small></span>
+              <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, spots, run.teams[k].vehicle === "boat") : "Chờ tuyến mới"}</small></span>
               <em title="Số người trên xe / số chỗ">{t.load}/{t.seats}</em></button></li>))}</ul>)}
 
         {phase === "end" && hud && !hud.focus && (
           <div className="cover low"><div className="card">
             <p className="eyebrow">Hoàn thành nhiệm vụ</p>
             <h1>{hud.home === hud.saved ? `${hud.saved}/${total} người đã về trạm an toàn` : `${hud.saved}/${total} người đã được đón`}</h1>
-            <p>Sau {num(hud.minute, 0)} phút mô phỏng{run.epochs.length > 1 && ` và ${run.epochs.length - 1} lần nước lên`}. {hud.saved < total ? "Số còn lại nằm sau các đoạn đường bị chặn, hoặc đội không còn đủ thời gian và nhiên liệu." : "Không ai bị bỏ lại."}{hud.home < hud.saved && ` ${hud.saved - hud.home} người còn ở cùng đội vì mọi lối về trạm đều bị chặn.`}</p>
-            <ul className="score">{hud.teams.map((t, k) => <li key={k}><i style={{ background: TEAM_TONES[k] }} />{run.vehicles[run.teams[k].vehicle]}<b>{t.people} người</b></li>)}</ul>
+            <p>Sau {num(hud.minute, 0)} phút mô phỏng{run.epochs.length > 1 && ` và ${run.epochs.length - 1} lần nước lên`}. {hud.saved < total ? "Số còn lại nằm sau các đoạn đường bị chặn, hoặc đội không còn đủ thời gian và nhiên liệu." : "Không ai bị bỏ lại."}{hud.home < hud.saved && ` ${hud.saved - hud.home} người ${hud.shore ? `còn chờ xe ở điểm tập kết${hud.saved - hud.home > hud.shore ? " hoặc ở cùng đội" : ""}` : "còn ở cùng đội vì mọi lối về trạm đều bị chặn"}.`}</p>
+            <ul className="score">{hud.teams.map((t, k) => <li key={k}><i style={{ background: TEAM_TONES[k] }} />{run.vehicles[run.teams[k].vehicle]}<b>{t.people} người{run.teams[k].vehicle === "boat" && t.people > 0 && " tới điểm tập kết"}</b></li>)}</ul>
             {hud.byHand && <p>Bạn tự lái quét xong khu phố trong <b>{clock(hud.time)}</b>. {best && best < hud.time ? `Kỷ lục trên máy này là ${clock(best)}.` : "Đây là kỷ lục mới trên máy này."}</p>}
             <div className="row"><button className="go" onClick={again}>Chơi lại</button><Link className="go ghost" href={scene.meta.name ? `/command/?area=${run.id.replace(/-dien-tap$/, "")}` : "/command"}>{replay ? "Về Phòng chỉ huy" : "Tự làm chỉ huy"}</Link></div>
           </div></div>)}
@@ -161,7 +162,9 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
             : photos.length > 0 && <li>YOLO thật: {photos.length} ảnh chụp từ UAV ở Florida sau bão Michael (2018), được YOLO nhận diện. Đoạn nào YOLO báo bị chặn thì có đất đá trong cảnh và được tính khi tìm tuyến. Chỗ đặt ảnh ở Đà Nẵng là mô phỏng.</li>}
           {typed && <li>Bạn nhập: vị trí và số người cần cứu.</li>}
           <li>Mô phỏng: {typed ? "" : "người gặp nạn, "}mực nước, cây đổ, nhà sập, đám cháy và rò điện do bộ sinh kịch bản tạo ra{scene.meta.name && ", trừ những chỗ bạn tự báo"}. Mặt đất coi như phẳng.</li>
-          <li>Giả định: mỗi chuyến {run.teams.map((t) => `${run.vehicles[t.vehicle].toLowerCase()} chở ${t.seats} người`).join(", ")}, chưa tính thời gian cho người xuống xe ở trạm.</li>
+          <li>Giả định: mỗi chuyến {run.teams.map((t) => `${run.vehicles[t.vehicle].toLowerCase()} chở ${t.seats} người`).join(", ")}, chưa tính thời gian cho người xuống xe ở trạm. Người đi bộ 60 m mỗi phút, tối đa 400 m.</li>
+          {run.schema === 4 && run.teams.some((t) => t.vehicle === "boat") && <li>Xuồng chỉ tự đi ở nơi nước sâu từ 35 cm. Trên đường khô, một xe kéo chở xuồng tới mép nước, mất 3 phút để hạ xuống. Xuồng trả người ở điểm tập kết, xe đường bộ đón tiếp về trạm.</li>}
+          {run.schema === 4 && <li>Người chờ cứu chỉ được hướng dẫn đi bộ theo những đoạn không có nguy cơ nào được ghi nhận và không sát đám cháy, dây điện đứt hay nhà sập. Không có lối như vậy thì ở yên chờ đón. Đây là mô phỏng, không dùng để hướng dẫn người dân thật.</li>}
           {replay && <li>Diễn tập: tuyến của các đội lấy từ Phòng chỉ huy. Ngoài đời, UAV quét và các đội đi cùng lúc; ở đây chiếu lần lượt cho dễ theo dõi.</li>}
           <li>Từ kết quả của đề tài: đường nào xe nào đi được, quá trình đàn kiến tìm phương án và lịch chạy của từng đội, kể cả lúc nào xe đầy phải về trạm. Quét nhanh hay chậm không làm thay đổi phương án, chỉ ảnh hưởng thời gian quét của bạn.</li>
         </ul>
@@ -253,9 +256,15 @@ function Brief({ f, photo, onClose, onTeam }: { f: Report; photo?: UavImage; onC
   );
 }
 
-function status(t: TeamHud, places: string[]) {
+function status(t: TeamHud, places: string[], boat: boolean) {
   if (t.doing === "wait") return "Chưa được giao điểm nào";
-  if (t.doing === "done") return t.back ? `Đã về trạm, chở được ${t.people} người` : "Giữ người trên xe, chưa có lối về";
+  if (t.doing === "done") return !t.back ? "Giữ người trên xe, chưa có lối về" : boat ? "Đã xong việc, chờ ở điểm tập kết" : `Đã về trạm, chở được ${t.people} người`;
+  const at = t.site == null ? "" : places[t.site].replace(/^Đường /, "");
+  if (t.doing === "launch") return "Đang hạ hoặc kéo xuồng ở mép nước";
+  if (t.doing === "hold") return `Chờ người tới ${at}`;
+  if (t.doing === "drop") return `Đang đưa người lên ${at}`;
+  if (t.tow) return at ? `Xe kéo đang chở xuồng, để tới ${at}` : "Xe kéo đang chở xuồng ra mép nước";
+  if (t.doing === "home" && at) return `Đang đưa ${t.load} người tới ${at}`;
   if (t.doing === "home") return t.load ? `Đang đưa ${t.load} người về trạm` : "Đang về trạm";
   return t.site == null ? "Đang tìm chỗ dừng" : `${t.doing === "serve" ? "Đang đón người ở" : t.again ? "Quay lại đón tiếp ở" : "Đang tới"} ${places[t.site].replace(/^Đường /, "")}`;
 }

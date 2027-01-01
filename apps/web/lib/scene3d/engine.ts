@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { type Track, buildTracks, poseAt, roadStatus, routePaths } from "../sim";
-import { type Stop, num, waiting } from "../data";
+import { type Stop, hubName, num, waiting } from "../data";
 import type { Epoch, Graph, Run, UavImage } from "../types";
 import { verdict } from "../yolo";
 import { Ants, Flood, Victims, drop, ribbon, rubble } from "./actors";
-import { rescueVehicle } from "./cars";
+import { BED, rescueVehicle, towRig } from "./cars";
+import { Hubs } from "./hubs";
+import { advice, walkOf } from "../hubs";
 import { type City, LAKE, Polyline, buildCity } from "./city";
 import { Lidar, ScanField } from "./scan";
 import { Fleet, MOST } from "./fleet";
@@ -36,7 +38,9 @@ type Input = { x: number; y: number; up: number; boost: boolean };
 /** Một ảnh UAV thật gắn vào đoạn đường `edge`; `at` là nơi đặt trong cảnh. */
 interface Shot { i: number; edge: number; at: THREE.Vector3; shut: boolean; seen: boolean }
 const HOLD = 2.4; // mỗi ảnh UAV hiện ít nhất chừng này giây
-interface Car { g: THREE.Group; track?: Track; line?: Polyline; yaw: number; side: number; served: number; load: number; moved: number; tag: HTMLElement }
+interface Car { g: THREE.Group; track?: Track; line?: Polyline; yaw: number; side: number; served: number; load: number; moved: number; slip: number; tag: HTMLElement; rig?: THREE.Group }
+/** Nhóm đang đi bộ tới điểm tập kết trong mốc này. */
+interface March { i: number; line: Polyline; minutes: number; hub: string; told: boolean }
 
 /** Nhiệm vụ 3D: UAV quét khu phố, đàn kiến tìm tuyến, các đội đi cứu. Không phụ thuộc React. */
 export class MissionEngine {
@@ -73,7 +77,7 @@ export class MissionEngine {
   // Nơi đang xem gần: mục tiêu, điểm nhìn vào, chỗ đặt camera, và có phải khoét nhà che không.
   private focus: { t: Target; at: THREE.Vector3; pos: THREE.Vector3; cut: number; back: Cam } | null = null;
   private pools: { id: number; at: THREE.Vector3; el: HTMLElement }[] = []; // nhãn các vùng ngập sâu nhất
-  private stations: Station[] = [];
+  private stations: Station[] = []; private hubs = new Hubs(); private marches: March[] = []; private paths: THREE.Group | null = null; private posts: { at: THREE.Vector3; el: HTMLElement }[] = [];
   private marks: { name: string; at: THREE.Vector3 }[] = [];
   private hub = new THREE.Vector3(); // giữa các điểm cần cứu và căn cứ, nơi góc toàn cảnh nhìn vào
   private walk = 0; private anchor = new THREE.Vector3(); private yaw = 0; private lift = 0;
@@ -125,7 +129,7 @@ export class MissionEngine {
     this.flood = new Flood(this.field, graph, (a, b) => { const v = this.vec([a, b]); return [v.x, v.z]; });
     this.flood.mesh.material.depthWrite = false;
     this.lidar = new Lidar(this.field);
-    this.scene.add(this.sky, this.hemi, this.sun, this.sun.target, this.lake, this.flood.mesh, this.lidar.points, this.ants.points);
+    this.scene.add(this.sky, this.hemi, this.sun, this.sun.target, this.lake, this.flood.mesh, this.lidar.points, this.ants.points, this.hubs.group);
 
     const first = run.epochs[0];
     // Các đội xuất phát từ mấy nút đường chung; nút của đội đầu tiên là trạm chỉ huy.
@@ -140,9 +144,14 @@ export class MissionEngine {
     run.sites.forEach((s, i) => {
       const [lat, lon] = graph.nodes[s.node], v = this.vec([lat, lon]), wet = graph.edges.some((e, k) => (e.u === s.node || e.v === s.node) && (first.edges[k]?.h.flood_m ?? 0) > 0.35);
       const hub = s.source === "handover", at = hub ? v.clone() : this.field.spot(v.x, v.z, wet), one = new Victims(at, s.people, i, hub); this.victims.push(one); this.scene.add(one.g);
-      const el = this.tag("", new THREE.Vector3(at.x, at.y + 7, at.z), "site3d", () => { const text = `${one.left} người${hub ? " chờ xe" : ["", ", cần sớm", ", nguy kịch"][s.urgency ?? 0]}`; if (el.textContent !== text) el.textContent = text; return one.found && !one.saved; }, 1300, () => this.look({ kind: "site", i }));
+      const over = new THREE.Vector3(), el = this.tag("", over, "site3d", () => { over.set(at.x, at.y + 7, at.z); const text = `${one.left} người${one.walking ? " đang đi bộ" : ""}${["", ", cần sớm", ", nguy kịch"][s.urgency ?? 0]}`; if (el.textContent !== text) el.textContent = text; return !hub && one.found && !one.saved && (one.walking || !!s.urgency || !this.parked(i)); }, 1300, () => this.look({ kind: "site", i }));
     });
-    this.disasters = new Disasters(this.field, this.lines, data, this.victims.map((v) => v.at), (id, k) => this.city.sink(id, k), (x, z) => this.flood.at(x, z)); this.scene.add(this.disasters.group);
+    this.disasters = new Disasters(this.field, this.lines, data, this.victims.map((v) => v.at.clone()), (id, k) => this.city.sink(id, k), (x, z) => this.flood.at(x, z)); this.scene.add(this.disasters.group);
+    // Nhãn điểm tập kết: bao nhiêu người đang ở đó chờ xe.
+    for (let i = 0; i < 16; i++) {
+      const post = { at: new THREE.Vector3(), el: null as unknown as HTMLElement }, mine = () => this.hubs.posts[i]; this.posts.push(post);
+      post.el = this.tag("", post.at, "hub3d", () => { const h = mine(); if (!h || this.phase === "ready" || this.phase === "scan") return false; post.at.copy(h.at).setY(9.5); const n = this.atHub(h.node), text = `Điểm tập kết ${h.name}${n ? `: ${n} người chờ xe` : ""}`; if (post.el.textContent !== text) post.el.textContent = text; return true; }, 1500, () => { const h = mine(); if (h) this.look({ kind: "hub", node: h.node, name: h.name, water: h.water }); });
+    }
     // Mỗi loại sự cố có sẵn vài nhãn, gắn vào sự cố nào đang có trong mốc hiện tại.
     for (const kind of Object.keys(KINDS) as Kind[]) for (let i = 0; i < 4; i++) {
       const at = new THREE.Vector3(), mine = () => this.disasters.spots.filter((q) => q.kind === kind)[i], el = this.tag(KINDS[kind].name, at, "haz3d", () => { const s = mine(); if (s) at.set(s.at.x, 13, s.at.z); return !!s?.seen; }, 1300, () => this.look({ kind: "spot", s: mine() })); el.style.setProperty("--tone", KINDS[kind].color);
@@ -164,7 +173,8 @@ export class MissionEngine {
     run.teams.forEach((t, k) => {
       const g = rescueVehicle(t.vehicle); g.scale.setScalar(1.25); this.scene.add(g);
       const ring = new THREE.Mesh(new THREE.RingGeometry(3.3, 3.8, 48).rotateX(-Math.PI / 2).translate(0, 0.35, 0), new THREE.MeshBasicMaterial({ color: TEAM_TONES[k], transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); g.add(ring);
-      this.cars.push({ g, yaw: 0, side: 1.2 + (k >> 1) * 2.6, served: 0, load: 0, moved: 0, tag: null as unknown as HTMLElement });
+      this.cars.push({ g, yaw: 0, side: 1.2 + (k >> 1) * 2.6, served: 0, load: 0, moved: 0, slip: 0, tag: null as unknown as HTMLElement });
+      if (t.vehicle === "boat" && run.schema === 4) { const rig = towRig(); rig.scale.setScalar(1.25); this.scene.add(rig); this.cars[k].rig = rig; }
       const el = this.cars[k].tag = this.tag(run.vehicles[t.vehicle], g.position, "team3d", () => this.phase !== "ready" && this.phase !== "scan" && this.cam !== `team:${k}`, 1600, () => this.setCam(`team:${k}`));
       el.style.setProperty("--tone", TEAM_TONES[k]);
     });
@@ -210,9 +220,9 @@ export class MissionEngine {
   restart() {
     this.phase = "ready"; this.epoch = 0; this.time = 0; this.told3 = -1; this.mark = null; this.keys.clear(); this.clock = this.minute = 0; this.reveal = -1; this.bright = 0; this.iter = -1;
     this.field.reset(); this.disasters.reset(); this.seenRoads.clear(); this.shots.forEach((s) => { s.seen = false; }); this.waitShots = []; this.shot = null; this.clear();
-    this.victims.forEach((v) => { v.found = false; v.left = v.hub ? 0 : v.count; }); this.cars.forEach((c) => { c.served = c.load = c.moved = 0; }); this.stations.forEach((s) => s.reset()); this.load();
+    this.victims.forEach((v) => v.reset()); this.cars.forEach((c) => { c.served = c.load = c.moved = c.slip = 0; }); this.stations.forEach((s) => s.reset()); this.load();
     this.passages.reset(); this.layer = true; this.latest = null; this.goals = []; this.fleet.reset();
-    this.enter(0); this.flood.set(this.run.epochs[0].edges, true);
+    this.enter(0); this.flood.set(this.run.epochs[0].edges, true, this.banks());
     this.focus = null; this.cam = "uav"; this.showcase(true); this.aim(); this.jump();
     this.tell();
   }
@@ -268,6 +278,7 @@ export class MissionEngine {
     const at = new THREE.Vector3(); let from = at; // điểm phải thấy được, có thể khác tâm hình
     if (t.kind === "site") at.copy(this.victims[t.i].at).setY(this.victims[t.i].at.y + 1);
     else if (t.kind === "place") at.copy(this.marks.find((m) => m.name === t.name)!.at).setY(4);
+    else if (t.kind === "hub") at.copy(this.nodeAt(t.node)).setY(1.5);
     else if (t.kind === "base") { const b = this.stations[t.i]; at.copy(b.at).setY(2.5); from = b.at.clone().lerp(b.door, Math.min(1, 7 / (b.at.distanceTo(b.door) || 1))).setY(0.6); }
     else if (t.kind === "road") { this.lines[t.id].pose(this.lines[t.id].length / 2, 0, at); at.y = 1; }
     else if (t.s.core) { at.copy(t.s.at).lerp(t.s.core, 0.5); at.y = t.s.kind === "fire" ? t.s.core.y * 0.7 : 2; from = t.s.at.clone().setY(1.5); } else at.copy(t.s.at).setY(1.5);
@@ -293,7 +304,8 @@ export class MissionEngine {
     const open = this.phase !== "scan"; let best = reach, t: Target | null = null;
     const offer = (p: THREE.Vector3, to: Target) => { const d = Math.hypot(p.x - x, p.z - z); if (d < best) { best = d; t = to; } };
     this.stations.forEach((s, i) => offer(s.at, { kind: "base", i, name: s.name, node: s.node }));
-    this.victims.forEach((v, i) => { if (v.found) offer(v.at, { kind: "site", i }); });
+    this.victims.forEach((v, i) => { if (v.found && !v.hub) offer(v.at, { kind: "site", i }); });
+    if (open) this.hubs.posts.forEach((h) => offer(h.at, { kind: "hub", node: h.node, name: h.name, water: h.water }));
     for (const s of this.disasters.spots) if (s.seen) offer(s.at, { kind: "spot", s });
     if (!t) { best = road; for (const id of Object.keys(this.now.edges)) if (open || this.seenRoads.has(+id)) { const d = this.gap(+id, x, z); if (d < best) { best = d; t = { kind: "road", id: +id }; } } }
     if (!t && this.passages.done.size) { best = road; for (const id of this.passages.done) { const d = this.gap(id, x, z); if (d < best) { best = d; t = { kind: "road", id }; } } }
@@ -308,15 +320,28 @@ export class MissionEngine {
   private rescue(i: number): { status: string; team?: number } {
     if (this.victims[i].saved) {
       const k = this.now.done[i] ?? this.cars.findIndex((c) => c.track?.stops.some((s) => s.site === i)), c = this.cars[k], who = this.run.vehicles[this.run.teams[k]?.vehicle];
-      return { status: c?.load ? `${who} đã đón hết người ở đây.` : `${who} đã đón hết và đưa về trạm.`, team: c?.load ? k : undefined };
+      return { status: c?.load ? `${who} đã đón hết người ở đây.` : `${who} đã đón hết và đưa ${this.run.teams[k]?.vehicle === "boat" ? "tới điểm tập kết" : "về trạm"}.`, team: c?.load ? k : undefined };
     }
     if (this.phase !== "drive" && this.phase !== "end") return { status: this.phase === "scan" ? "Đang chờ UAV quét xong để chọn đội." : "Đang chờ tuyến mới." };
     for (let k = 0; k < this.cars.length; k++) {
       const all = this.cars[k].track?.stops.filter((q) => q.site === i) ?? [], s = all.find((q) => q.leave > this.minute) ?? all.at(-1); if (!s) continue;
       const name = this.run.vehicles[this.run.teams[k].vehicle], t = Math.max(0, s.arrive - this.minute);
-      return { status: t > 0 ? `${name} ${s.again ? "đang đưa người về trạm, quay lại" : "dự kiến tới"} sau ${Math.max(1, Math.round(t))} phút.` : `${name} đang cứu, xong sau ${Math.max(1, Math.round(s.leave - this.minute))} phút.`, team: k };
+      return { status: t > 0 ? `${name} ${s.again ? "đang đưa người đi, quay lại" : "dự kiến tới"} sau ${Math.max(1, Math.round(t))} phút.` : s.begin && s.begin > this.minute ? `${name} đã tới, đang chờ người đi bộ tới nơi.` : `${name} đang cứu, xong sau ${Math.max(1, Math.round(s.leave - this.minute))} phút.`, team: k };
     }
     return { status: "Chưa đội nào nhận điểm này." };
+  }
+  /** Ai sẽ tới điểm tập kết này, và bao giờ. */
+  private pickup(node: number): { status: string; team?: number } {
+    const n = this.atHub(node), here = (q: Stop) => q.site != null && q.node === node && q.leave > this.minute; let best: { k: number; s: Stop } | undefined;
+    this.cars.forEach((c, k) => { const s = c.track?.stops.find(here); if (s && this.run.teams[k].vehicle !== "boat" && (!best || s.leave < best.s.leave)) best = { k, s }; });
+    const now = n ? `${n} người đang chờ ở đây.` : "Hiện chưa có ai chờ ở đây."; if (!best) return { status: now };
+    const t = Math.max(0, best.s.arrive - this.minute); return { status: `${now} ${this.run.vehicles[this.run.teams[best.k].vehicle]} ${t > 0 ? `tới đón sau ${Math.max(1, Math.round(t))} phút.` : "đang ở đây đón người."}`, team: best.k };
+  }
+  /** Nhóm đang đứng chờ ở một điểm tập kết có bảng hiệu. */
+  private parked(i: number) { const g = this.now.guides?.[i]; return !this.victims[i].walking && !!g?.hub && this.hubs.posts.some((h) => h.node === g.node) && this.victims[i].at.distanceTo(this.nodeAt(g.node)) < 12; }
+  /** Số người đang có mặt ở một điểm tập kết: nhóm đã đi bộ tới và người xuồng đưa lên bờ. */
+  private atHub(node: number) {
+    return this.victims.reduce((n, v, i) => n + ((v.hub ? this.run.sites[i].node === node : this.parked(i) && this.now.guides![i].node === node) ? v.left : 0), 0);
   }
   /** Ai xuất phát từ trạm này, đã nhận về bao nhiêu người. */
   private roster(i: number) {
@@ -326,7 +351,7 @@ export class MissionEngine {
   private brief() {
     const f = this.focus; if (!f) return null; const { t, at } = f, open = this.phase !== "scan";
     const edges = Object.keys(this.now.edges).filter((id) => open || this.seenRoads.has(+id)).map((id) => ({ id: +id, gap: this.gap(+id, at.x, at.z) }));
-    const r = report(this.run, this.graph, this.now, t, { at, waiting: this.victims.reduce((n, v, i) => n + (v.found && !v.saved && Math.hypot(v.at.x - at.x, v.at.z - at.z) < 100 ? v.left : 0), 0), spots: this.disasters.spots.filter((s) => s.seen), edges, critical: this.critical ?? undefined, roof: t.kind === "site" && this.victims[t.i].at.y > 1, ...(t.kind === "site" ? this.rescue(t.i) : t.kind === "base" ? this.roster(t.i) : {}) });
+    const r = report(this.run, this.graph, this.now, t, { at, waiting: this.victims.reduce((n, v, i) => n + (v.found && !v.saved && Math.hypot(v.at.x - at.x, v.at.z - at.z) < 100 ? v.left : 0), 0), spots: this.disasters.spots.filter((s) => s.seen), edges, critical: this.critical ?? undefined, roof: t.kind === "site" && this.victims[t.i].at.y > 1, ...(t.kind === "site" ? { ...this.rescue(t.i), advice: this.victims[t.i].saved ? "" : advice(this.run, this.now, t.i, this.minute) } : t.kind === "hub" ? this.pickup(t.node) : t.kind === "base" ? this.roster(t.i) : {}) });
     r.shot = t.kind === "road" ? this.shots.find((s) => s.edge === t.id && s.seen)?.i : undefined;
     if (t.kind === "site") r.title = `${this.victims[t.i].left} người chờ cứu`;
     if (t.kind === "site" && this.victims[t.i].saved) { r.title = `${this.run.sites[t.i].people} người đã được đón hết`; r.tone = "#27c46b"; r.alerts = r.alerts.filter((x) => !x.startsWith("Người kẹt")); }
@@ -358,6 +383,8 @@ export class MissionEngine {
 
   // ---------- Dựng cảnh theo mốc ----------
   private vec([lat, lon]: [number, number]) { const { origin: [ox, oy], k: [kx, ky] } = this.data.meta; return new THREE.Vector3((lon - ox) * kx, 0, -(lat - oy) * ky); }
+  private banks() { return (this.now.landings ?? []).map((n) => this.nodeAt(n)); }
+  private nodeAt(n: number) { const [lat, lon] = this.graph.nodes[n]; return this.vec([lat, lon]); }
   private junctions() {
     const out: { x: number; z: number; arms: { yaw: number; width: number }[] }[] = [], main = (c: string) => ["primary", "secondary", "tertiary"].includes(c);
     this.graph.nodes.forEach(([lat, lon], n) => {
@@ -372,12 +399,12 @@ export class MissionEngine {
   }
   private get now(): Epoch { return this.run.epochs[this.epoch]; }
   private get result() { return this.now.algorithms[this.run.algorithms[0]]; }
-  private clear() { [...this.roads, ...this.routes, ...(this.debris ? [this.debris] : [])].forEach(drop); this.roads = []; this.routes = []; this.debris = null; this.ants.points.visible = false; }
+  private clear() { [...this.roads, ...this.routes, ...(this.debris ? [this.debris] : []), ...(this.paths ? [this.paths] : [])].forEach(drop); this.paths = null; this.roads = []; this.routes = []; this.debris = null; this.ants.points.visible = false; }
 
   /** Nạp tình trạng đường của một mốc; mặt nước đổi từ từ. */
   private enter(i: number) {
     this.clear(); this.epoch = i;
-    const e = this.now, fresh = this.disasters.enter(e); this.flood.set(e.edges); this.debris = rubble(e, this.lines, this.field); this.scene.add(this.debris);
+    const e = this.now, fresh = this.disasters.enter(e); this.flood.set(e.edges, false, this.banks()); this.debris = rubble(e, this.lines, this.field); this.scene.add(this.debris);
     const wet = Object.keys(e.edges).map(Number).filter((id) => (e.edges[id].h.flood_m ?? 0) >= 0.3 && !this.disasters.spots.some((s) => s.edge === id)).sort((a, b) => e.edges[b].h.flood_m - e.edges[a].h.flood_m), far: THREE.Vector3[] = [];
     this.pools.forEach((p) => { p.id = -1; });
     for (const id of wet) { const p = this.pools[far.length], at = new THREE.Vector3(); if (!p) break; this.lines[id].pose(this.lines[id].length / 2, 0, at); if (far.some((q) => q.distanceTo(at) < 170)) continue; far.push(at); p.id = id; p.at.copy(at).setY(12); p.el.textContent = `Ngập ${num(e.edges[id].h.flood_m)} m`; }
@@ -387,8 +414,25 @@ export class MissionEngine {
     const tracks = buildTracks(this.run, this.graph, e, this.result.plans[0]), next = this.run.epochs[i + 1];
     this.length = next ? next.t - e.t : Math.max(...tracks.map((t) => t.time));
     this.cars.forEach((c, k) => { c.track = tracks[k]; const pts = tracks[k].path.map((p) => this.vec(p)); c.line = pts.length > 1 ? new Polyline(pts) : undefined; if (!c.line) c.g.position.copy(pts[0]); c.served = 0; c.load = tracks[k].load; });
-    const wait = waiting(e); this.victims.forEach((v, k) => { v.left = wait[k]; });
+    const wait = waiting(e); this.victims.forEach((v, k) => { v.left = wait[k]; if (v.hub && v.left) v.found = true; }); this.hubs.set(this.run, e, (n) => this.nodeAt(n)); this.marchOut(e, wait);
     this.minute = this.linger = 0; this.iter = -1; this.placeCars(0, 0); this.load();
+  }
+  /** Lối đi bộ của từng nhóm trong mốc này, nối tiếp từ đúng chỗ họ đang đứng. */
+  private marchOut(e: Epoch, wait: number[]) {
+    this.marches = [];
+    e.guides?.forEach((g, i) => {
+      const v = this.victims[i]; if (!g.p?.length || !wait[i] || !v) return;
+      const pts = walkOf(this.graph, this.run, e, i).path.map((p) => this.vec(p)), a = i * 2.4, end = pts[pts.length - 1]; end.x += Math.cos(a) * 3.4; end.z += Math.sin(a) * 3.4; // các nhóm đứng quanh cột, không chồng lên nhau
+      this.marches.push({ i, line: new Polyline([v.at.clone(), ...pts]), minutes: g.t ?? 0, hub: g.hub ?? "", told: false });
+    });
+  }
+  private showPaths() { if (this.paths) drop(this.paths); this.paths = ribbon(this.marches.map((m) => m.line.pts), "#35e08c", 4, 0.4, true, 0.3); this.scene.add(this.paths); }
+  private walkers(t: number) {
+    const p = new THREE.Vector3();
+    for (const m of this.marches) {
+      const v = this.victims[m.i], f = m.minutes ? Math.min(1, t / m.minutes) : 1; m.line.pose(m.line.length * f, 0, p); p.y = 0; if (!f) p.copy(v.at); v.move(p, f < 1 && t > 0);
+      if (f === 1 && !m.told) { m.told = true; if (m.hub && this.phase === "drive") this.toast({ text: `${v.left} người đã đi bộ tới điểm tập kết ${m.hub}, chờ xe ở đó`, tone: "find" }); }
+    }
   }
   private showRoads(width: number) {
     this.roads.forEach(drop); this.roads = [];
@@ -416,7 +460,7 @@ export class MissionEngine {
     }
     if (p === "search") { this.layer = false; this.showRoads(8); this.shift("overview"); this.ants.points.visible = true; }
     if (p === "drive") {
-      this.ants.points.visible = false; this.showRoutes(this.cars.map((c) => c.line?.pts ?? []), 8); this.showRoads(1.8);
+      this.ants.points.visible = false; this.showRoutes(this.cars.map((c) => c.line?.pts ?? []), 8); this.showRoads(1.8); this.showPaths();
       if (this.epoch === 0) { let best = 0; this.cars.forEach((c, k) => { if ((c.track?.stops.length ?? 0) > (this.cars[best].track?.stops.length ?? 0)) best = k; }); this.shift(`team:${best}`); } else if (["overview", "uav"].includes(this.focus?.back ?? this.cam)) { const k = this.cars.findIndex((c) => !!c.line); this.shift(k < 0 ? "overview" : `team:${k}`); }
     }
     if (p === "end") { this.setCam("overview"); this.sound.play("end"); }
@@ -453,8 +497,9 @@ export class MissionEngine {
     const watch = this.phase === "incident"; if (this.phase !== "ready" && this.phase !== "scan") this.disasters.drop(watch ? this.drone.g.position : null);
     this.disasters.update(go, time, this.reveal >= 0); this.field.update(go); this.flood.update(go, time); this.ants.update(go); this.victims.forEach((v) => v.update(time, this.camera.position));
     this.stations.forEach((s) => s.update(time)); this.lidar.points.material.uniforms.t.value = time;
-    for (const r of [...this.roads, ...this.routes]) r.userData.uniforms.t.value = time;
-    this.cars.forEach((c, k) => { (c.g.userData.beacon as THREE.MeshStandardMaterial).emissiveIntensity = Math.sin(time * 9 + k) > 0 ? 3 : 0.2; c.g.visible = this.phase !== "ready" && (this.phase !== "scan" || this.field.at(c.g.position.x, c.g.position.z) > 0.8 || this.reveal > 0); });
+    this.hubs.update(this.camera.position); this.hubs.group.visible = this.phase !== "ready" && this.phase !== "scan";
+    for (const r of [...this.roads, ...this.routes, ...(this.paths ? [this.paths] : [])]) r.userData.uniforms.t.value = time;
+    this.cars.forEach((c, k) => { (c.g.userData.beacon as THREE.MeshStandardMaterial).emissiveIntensity = Math.sin(time * 9 + k) > 0 ? 3 : 0.2; c.g.visible = this.phase !== "ready" && (this.phase !== "scan" || this.field.at(c.g.position.x, c.g.position.z) > 0.8 || this.reveal > 0); if (c.rig) c.rig.visible = c.g.visible; });
     this.lake.material.normalMap!.offset.set(time * 0.006, time * 0.009);
     if (this.cam === "street") this.walk = (this.walk + WALK_MPS * go) % this.street.length;
     this.controls.autoRotate = this.cam === "overview" && this.playing && !this.fly && ["ready", "search", "end"].includes(this.phase);
@@ -564,36 +609,52 @@ export class MissionEngine {
     for (const d of drops) if (d.t > this.told3 && d.t <= now) this.toast({ text: `UAV vừa thả thuốc và nước cho ${this.victims[d.site].left} người đang chờ`, tone: "good" });
     this.told3 = now;
   }
+  /** Xuồng nổi chỉ vào tới mép nước chứ không leo lên bờ: phải lùi hay tiến bao nhiêu mét để còn ở chỗ đủ nước. */
+  private ashore(line: Polyline, s: number) {
+    const p = new THREE.Vector3(), wet = (d: number) => { if (s + d < 0 || s + d > line.length) return false; line.pose(s + d, 0, p); return this.flood.at(p.x, p.z) >= 0.3; };
+    for (let d = 0; d <= 60; d += 1.5) { if (wet(-d)) return -d; if (wet(d)) return d; }
+    return 0;
+  }
+  /** Ghi sổ các lần dừng đã xong, đúng thứ tự thời gian giữa mọi đội: xuồng trả người trước thì xe mới đón được. */
+  private settle(t: number) {
+    const due = this.cars.flatMap((c, k) => { const from = c.served; if (!c.track) return []; c.served = Math.max(from, poseAt(c.track, t).served); return c.track.stops.slice(from, c.served).map((s) => ({ c, k, s })); });
+    due.sort((x, y) => x.s.leave - y.s.leave || Number(y.s.handover != null) - Number(x.s.handover != null));
+    for (const { c, k, s } of due) {
+      const who = this.run.vehicles[this.run.teams[k].vehicle];
+      if (s.launch) this.toast({ text: s.launch === "down" ? `Xe kéo đã hạ ${who.toLowerCase()} xuống nước` : `${who} được đưa lên xe kéo để sang vùng ngập khác`, tone: "find" });
+      else if (s.handover != null) {
+        const v = this.victims[s.handover], n = -s.took; v.found = true; v.left += n; c.moved += n; this.toast({ text: `${who} đưa ${n} người tới ${this.place(s.handover)}, chờ xe chở về trạm`, tone: "good" });
+      } else if (s.site == null) {
+        const n = -s.took, base = this.depot(c.line, s); c.moved += n;
+        if (n) { base.welcome(n); if (n > 1) this.toast({ text: `${who} đã đưa ${n} người về ${base.name.toLowerCase()}`, tone: "good" }); }
+      } else {
+        const v = this.victims[s.site]; v.found = true; v.left -= s.took;
+        if (s.took > 1 || v.saved) this.toast({ text: v.left ? `${who} đã đầy, đón ${s.took} người, còn ${v.left} người chờ` : `${who} đã đón ${s.took} người${v.hub ? ` ở ${this.place(s.site)}` : s.took < v.count ? " cuối cùng ở điểm này" : ""}`, tone: "good" });
+      }
+      c.load = s.load; this.load();
+    }
+  }
   private placeCars(t: number, dt: number) {
-    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    const a = new THREE.Vector3(), b = new THREE.Vector3(); this.walkers(t);
+    this.settle(t);
     this.cars.forEach((c, k) => {
       if (!c.track) return;
-      const p = poseAt(c.track, t), boat = this.run.teams[k].vehicle === "boat";
-      const who = this.run.vehicles[this.run.teams[k].vehicle];
-      for (; c.served < p.served; c.served++) {
-        const s = c.track.stops[c.served];
-        if (s.handover != null) {
-          const v = this.victims[s.handover], n = -s.took; v.found = true; v.left += n; this.toast({ text: `${who} trả ${n} người ở mép nước, chờ xe tới chở về trạm`, tone: "good" });
-        } else if (s.site == null) {
-          const n = -s.took, base = this.depot(c.line, s); c.moved += n;
-          if (n) { base.welcome(n); if (n > 1) this.toast({ text: `${who} đã đưa ${n} người về ${base.name.toLowerCase()}`, tone: "good" }); }
-        } else {
-          const v = this.victims[s.site]; v.found = true; v.left -= s.took;
-          if (s.took > 1 || v.saved) this.toast({ text: v.left ? `${who} đã đầy, đón ${s.took} người, còn ${v.left} người chờ` : `${who} đã đón ${s.took} người${s.took < v.count ? " cuối cùng ở điểm này" : ""}`, tone: "good" });
-        }
-        c.load = s.load; this.load();
-      }
+      const p = poseAt(c.track, t), boat = this.run.teams[k].vehicle === "boat", towed = !!c.rig && !p.afloat;
       if (c.line) {
-        const s = (p.metres / (c.track.cum[c.track.cum.length - 1] || 1)) * c.line.length, bend = 5; // bo góc cua bằng cách lấy trung bình trước sau
+        let s = (p.metres / (c.track.cum[c.track.cum.length - 1] || 1)) * c.line.length; const bend = 5; // bo góc cua bằng cách lấy trung bình trước sau
+        if (c.rig) { const to = towed ? 0 : this.ashore(c.line, s); c.slip += (to - c.slip) * (dt ? 1 - Math.exp(-dt * 2.5) : 1); s += c.slip; }
         c.line.pose(s - bend, c.side, a); c.line.pose(s + bend, c.side, b);
         const yaw = a.distanceTo(b) > 1 ? Math.atan2(-(b.z - a.z), b.x - a.x) : c.yaw, turn = Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw));
         c.yaw += turn * (dt ? 1 - Math.exp(-dt * 5) : 1); c.line.pose(s, c.side, c.g.position); c.g.position.lerp(a.lerp(b, 0.5), 0.6);
         if (this.routes[k]) this.routes[k].userData.uniforms.passed.value = this.phase === "drive" ? s - 3 : -1;
       }
-      c.g.rotation.y = c.yaw; c.g.position.y = boat ? this.flood.at(c.g.position.x, c.g.position.z) - 0.1 : 0;
+      c.g.rotation.y = c.yaw; c.g.position.y = !boat ? 0 : towed ? BED * 1.25 : this.flood.at(c.g.position.x, c.g.position.z) - 0.1;
+      if (towed) { c.rig!.position.copy(c.g.position).setY(0); c.rig!.rotation.y = c.yaw; } // hạ xuồng xong thì xe kéo đỗ lại ở bến
     });
   }
 
+  private place(site: number) { const g = this.run.sites[site]; return `điểm tập kết ${hubName(this.run, g.node)}`; }
+  private get shore() { return this.victims.reduce((n, v) => n + (v.hub ? v.left : 0), 0); }
   private get home() { return this.stations.reduce((n, s) => n + s.people, 0); }
   /** Trạm mà lần dừng `s` ghé: nút cuối của chặng, hoặc nút đội đang đứng nếu không phải đi đâu. */
   private depot(line: Polyline | undefined, s: Stop) {
@@ -657,12 +718,14 @@ export class MissionEngine {
     if (this.passages.mesh.visible) for (const id of this.passages.done) line(this.lines[id].pts, tone(largest(this.run, id)), 2);
     if (this.phase === "drive") this.cars.forEach((q, k) => q.line && line(q.line.pts, TEAM_TONES[k], 3));
     const spot = (x: number, z: number, r: number, color: string) => { g.fillStyle = color; g.strokeStyle = "#04101a"; g.lineWidth = 2; g.beginPath(); g.arc(X(x), Z(z), r, 0, 7); g.fill(); g.stroke(); };
+    if (this.phase === "drive") for (const m of this.marches) { g.setLineDash([7, 5]); line(m.line.pts, "#35e08c", 3); g.setLineDash([]); }
+    if (this.hubs.group.visible) for (const h of this.hubs.posts) { const x = X(h.at.x), y = Z(h.at.z); g.fillStyle = "#0b7a4a"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.fillRect(x - 9, y - 9, 18, 18); g.strokeRect(x - 9, y - 9, 18, 18); g.fillStyle = "#fff"; g.font = "800 14px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(h.name, x, y + 1); }
     for (const s of this.disasters.spots) if (s.seen) { g.save(); g.translate(X(s.at.x), Z(s.at.z)); g.rotate(Math.PI / 4); g.fillStyle = KINDS[s.kind].color; g.strokeStyle = "#04101a"; g.lineWidth = 2; g.fillRect(-6, -6, 12, 12); g.strokeRect(-6, -6, 12, 12); g.restore(); }
     for (const s of this.shots) if (s.seen) { g.fillStyle = s.shut ? "#ff3b30" : "#2fd46b"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.fillRect(X(s.at.x) - 5, Z(s.at.z) - 5, 10, 10); g.strokeRect(X(s.at.x) - 5, Z(s.at.z) - 5, 10, 10); }
     const call = this.auto ? undefined : this.phase === "scan" && this.reveal < 0 ? this.signal() : this.phase === "incident" && !this.reached ? this.mark : undefined;
     if (call) for (const lag of [0, 0.5]) { const k = (this.last / 1300 + lag) % 1; g.globalAlpha = 1 - k; g.strokeStyle = "#ff9226"; g.lineWidth = 4; g.beginPath(); g.arc(X(call.x), Z(call.y), 5 + k * 26, 0, 7); g.stroke(); g.globalAlpha = 1; }
     for (const s of this.stations) { const x = X(s.at.x), y = Z(s.at.z); g.fillStyle = "#fff"; g.strokeStyle = "#04101a"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 13); g.lineTo(x + 12, y - 2); g.lineTo(x + 12, y + 10); g.lineTo(x - 12, y + 10); g.lineTo(x - 12, y - 2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#d62f2a"; g.fillRect(x - 2, y - 5, 4, 12); g.fillRect(x - 6, y - 1, 12, 4); }
-    this.victims.forEach((v) => v.found && spot(v.at.x, v.at.z, 6, v.saved ? "#27c46b" : "#ff9226"));
+    this.victims.forEach((v) => v.found && !v.hub && spot(v.at.x, v.at.z, 6, v.saved ? "#27c46b" : "#ff9226"));
     if (this.phase !== "scan" && this.phase !== "ready") this.cars.forEach((q, k) => spot(q.g.position.x, q.g.position.z, 8, TEAM_TONES[k]));
     this.fleet.active.forEach((d, i) => {
       const p = d.g.position, mine = i === this.fleet.lead; g.strokeStyle = "#39e6ff"; g.lineWidth = mine ? 2 : 1; if (this.phase === "scan" || this.phase === "incident") { g.beginPath(); g.arc(X(p.x), Z(p.z), (d.radius / f.w) * W, 0, 7); g.stroke(); }
@@ -741,12 +804,12 @@ export class MissionEngine {
     const people = (l: number[]) => l.reduce((n, s) => n + (this.victims[s].hub ? 0 : this.run.sites[s].people), 0), e = this.now, found = this.victims.map((v, i) => (v.found ? i : -1)).filter((i) => i >= 0);
     const teams: TeamHud[] = this.cars.map((c, k) => {
       const p = c.track && poseAt(c.track, this.minute), busy = !!c.track?.stops.length || c.load > 0;
-      return { load: c.load, seats: this.run.teams[k].seats, people: c.moved, doing: !p || p.finished ? (busy ? "done" : "wait") : (p.seg?.kind ?? "go"), site: p?.seg?.site, again: !!p?.seg?.again, back: !c.load };
+      return { load: c.load, seats: this.run.teams[k].seats, people: c.moved, doing: !p || p.finished ? (busy ? "done" : "wait") : (p.seg?.kind === "wait" ? "hold" : p.seg?.kind ?? "go"), tow: !!p?.seg?.tow, site: p?.seg?.site, again: !!p?.seg?.again, back: !c.load };
     });
     this.ev.onHud({
       phase: this.phase, epoch: this.epoch, cam: this.cam, auto: this.auto, scanned: this.reveal >= 0 ? 1 : this.field.done, sites: found.length, people: people(found), hazards: Object.fromEntries((Object.keys(KINDS) as Kind[]).map((k) => [k, this.disasters.spots.filter((s) => s.kind === k && s.seen).length])) as Record<Kind, number>,
       alt: this.drone.alt, iter: Math.max(0, this.iter), iters: (this.result.trace?.length ?? 1) - 1, kept: this.kept[Math.max(0, this.iter)] ?? 0,
-      playing: this.playing, time: this.time, byHand: this.byHand, minute: e.t + this.minute, saved: this.victims.reduce((n, v) => n + (v.hub ? 0 : v.count - v.left), 0), teams, home: this.home, focus: this.brief(), shot: this.shot, shots: this.shots.filter((s) => s.seen).length,
+      playing: this.playing, time: this.time, byHand: this.byHand, minute: e.t + this.minute, saved: this.victims.reduce((n, v) => n + (v.hub ? 0 : v.count - v.left), 0), teams, home: this.home, shore: this.shore, focus: this.brief(), shot: this.shot, shots: this.shots.filter((s) => s.seen).length,
       fleet: { smart: !!this.fleet.guide, size: this.fleet.size, lead: this.fleet.lead, jobs: this.fleet.active.map((_, i) => this.fleet.job(i)) }, lanes: { done: this.passages.done.size, total: this.passages.ids.length, latest: this.latest && this.time - this.latest.t < 6 ? this.latest.id : null }, layer: this.layer,
     });
   }

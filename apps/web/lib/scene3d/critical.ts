@@ -21,10 +21,10 @@ export function critical(run: Run, graph: Graph, epoch: Epoch, left: number[]): 
     }
     return seen;
   };
-  const now = reach(-1), wait = run.sites.map((s, i) => ({ node: s.node, people: left[i] })).filter((s) => s.people > 0 && now.has(s.node)), lifelines: Lifeline[] = [];
+  const now = reach(-1), wait = run.sites.map((s, i) => ({ node: epoch.guides?.[i]?.node ?? s.node, people: left[i] })).filter((s) => s.people > 0 && now.has(s.node)), lifelines: Lifeline[] = [];
   graph.edges.forEach((_, id) => {
     const still = reach(id), lost = wait.filter((s) => !still.has(s.node));
     if (lost.length) lifelines.push({ id, people: lost.reduce((n, s) => n + s.people, 0), sites: lost.length });
   });
-  return { lifelines: lifelines.sort((a, b) => b.people - a.people), cut: run.sites.map((s) => !now.has(s.node)) };
+  return { lifelines: lifelines.sort((a, b) => b.people - a.people), cut: run.sites.map((s, i) => !now.has(epoch.guides?.[i]?.node ?? s.node)) };
 }

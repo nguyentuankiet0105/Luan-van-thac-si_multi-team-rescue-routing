@@ -145,5 +145,5 @@ function result(run: AreaFile["run"]) {
   const K = run.teams.length, last = run.epochs.at(-1)!, best = (e: typeof last) => e.algorithms[run.algorithms[0]].plans[0], used = new Set<number>();
   for (const e of run.epochs) best(e).routes.forEach((r, k) => { if (r.length) used.add(k); });
   const later = new Set(best(last).visits.flat().map((j) => j - K)), total = run.sites.reduce((n, s) => n + s.people, 0);
-  return { total, saved: total - last.left.reduce((n, x, i) => n + (later.has(i) ? 0 : x), 0), teams: used.size };
+  return { total, saved: total - last.left.reduce((n, x, i) => n + (later.has(i) || run.sites[i]?.source === "handover" ? 0 : x), 0), teams: used.size };
 }

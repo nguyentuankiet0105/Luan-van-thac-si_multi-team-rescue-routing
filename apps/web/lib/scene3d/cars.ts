@@ -40,3 +40,14 @@ export function rescueVehicle(kind: string): THREE.Group {
   g.userData.beacon = beacon;
   return g;
 }
+
+/** Xe kéo và rơ moóc chở xuồng khi đi trên cạn. Gốc trùng với gốc của xuồng, xuồng nằm ở độ cao `BED`. */
+export const BED = 1.05;
+export function towRig(): THREE.Group {
+  const g = new THREE.Group(), truck = rescueVehicle("pickup"); truck.position.x = 6.4; g.add(truck);
+  const steel = new THREE.MeshStandardMaterial({ color: "#7d878d", metalness: 0.5, roughness: 0.5 }), black = new THREE.MeshStandardMaterial({ color: "#1c1e20", roughness: 0.9 });
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
+  add(new THREE.BoxGeometry(4.6, 0.14, 1.5), steel, -0.2, 0.72); add(new THREE.BoxGeometry(2, 0.12, 0.16), steel, 2.9, 0.68);
+  for (const z of [0.9, -0.9]) add(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 14).rotateX(Math.PI / 2), black, -0.7, 0.36, z);
+  return g;
+}

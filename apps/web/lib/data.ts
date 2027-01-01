@@ -51,11 +51,13 @@ export const HAZARD: Record<string, string> = {
 export const STATE: Record<string, string> = {
   AVAILABLE: "Đi được", CONDITIONAL: "Đi được nhưng chậm hoặc rủi ro hơn", BLOCKED: "Bị chặn",
 };
+/** Chữ cái của một điểm tập kết, giữ nguyên suốt lượt diễn tập. */
+export const hubName = (run: Run, node: number) => run.epochs.flatMap((e) => e.hubs ?? []).find((h) => h.node === node)?.name ?? "";
 /** Tên đường ở từng điểm, để người xem không phải tra mã điểm. */
 export function placeNames(run: Run, graph: Graph): string[] {
   const at = new Map<number, string>();
   for (const e of graph.edges) if (e.name) for (const n of [e.u, e.v]) if (!at.has(n)) at.set(n, e.name);
-  return run.sites.map((s) => at.get(s.node) ?? "đường chưa có tên");
+  return run.sites.map((s) => (s.source === "handover" ? `điểm tập kết ${hubName(run, s.node)}` : at.get(s.node) ?? "đường chưa có tên"));
 }
 export const TEAM_COLORS = ["#257de0", "#6a4ce2", "#00917a", "#c2468a", "#8a5a00", "#0a6e8a"];
 

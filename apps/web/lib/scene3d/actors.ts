@@ -68,14 +68,16 @@ export class Flood {
     graph.edges.forEach((ed, e) => { const line = new Polyline(ed.geom.map(([a, b]) => { const [x, z] = xz(a, b); return new THREE.Vector3(x, 0, z); })), p = new THREE.Vector3(), n = Math.max(1, Math.round(line.length / 24)); for (let k = 0; k <= n; k++) { line.pose((line.length * k) / n, 0, p); this.pts.push({ x: p.x, z: p.z, e }); } });
     this.apply();
   }
-  set(edges: Epoch["edges"], instant = false) {
+  /** `banks` là các điểm tập kết ở mép nước: nền đất nhô khỏi mặt nước để xe đường bộ vào đón được. */
+  set(edges: Epoch["edges"], instant = false, banks: THREE.Vector3[] = []) {
     const sum = new Float32Array(this.want.length), top = new Float32Array(this.want.length), R = 75, q = Math.ceil(R / this.cell);
-    for (const p of this.pts) {
-      const d = edges[p.e]?.h.flood_m ?? 0, v = d ? d : -0.45, i0 = Math.round((p.x - this.field.x0) / this.cell), j0 = Math.round((p.z - this.field.z0) / this.cell);
+    // Đoạn khô được tính nặng hơn, để nước ở đoạn bên cạnh không tràn lên chỗ xe vẫn chạy bình thường.
+    for (const p of [...this.pts, ...banks.map((b) => ({ x: b.x, z: b.z, e: -1 }))]) {
+      const d = edges[p.e]?.h.flood_m ?? 0, v = d ? d : -0.45, heavy = p.e < 0 ? 8 : d ? 1 : 3, i0 = Math.round((p.x - this.field.x0) / this.cell), j0 = Math.round((p.z - this.field.z0) / this.cell);
       for (let j = Math.max(0, j0 - q); j <= Math.min(this.nz - 1, j0 + q); j++) for (let i = Math.max(0, i0 - q); i <= Math.min(this.nx - 1, i0 + q); i++) {
         const r2 = (i * this.cell + this.field.x0 - p.x) ** 2 + (j * this.cell + this.field.z0 - p.z) ** 2;
         if (r2 > R * R) continue;
-        const w = 1 / (r2 + 60) ** 1.6, k = j * this.nx + i; sum[k] += w; top[k] += w * v;
+        const w = heavy / (r2 + 60) ** 1.6, k = j * this.nx + i; sum[k] += w; top[k] += w * v;
       }
     }
     this.want = top.map((v, k) => { const h = sum[k] ? v / sum[k] : -0.5; return h < 0.05 && this.pond[k] ? -1.6 : h; }); this.busy = true;
@@ -137,9 +139,10 @@ export class Victims {
   private people = new THREE.Group(); private pole: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private pad: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   found = false; left: number;
   get saved() { return !this.left; }
-  /** `hub`: điểm trung chuyển, lúc đầu chưa có ai. */
+  private readonly spot: THREE.Vector3; private bodies: number; walking = false;
+  /** `hub`: bến của xuồng, lúc đầu chưa có ai; người ở đó là người xuồng vừa đưa lên bờ. */
   constructor(readonly at: THREE.Vector3, readonly count: number, seed: number, readonly hub = false) {
-    this.left = hub ? 0 : count;
+    this.left = hub ? 0 : count; this.spot = at.clone(); this.bodies = count = hub ? 12 : count;
     const R = rng(seed * 31 + 7), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     for (let i = 0; i < count; i++) {
       const o = new THREE.Mesh(person(R, true), cloth), a = (i / count) * 6.28, r = count > 1 ? 0.75 + R() * 0.35 : 0;
@@ -149,10 +152,13 @@ export class Victims {
     this.pad = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.8, 40).rotateX(-Math.PI / 2).translate(0, 0.12, 0), new THREE.MeshBasicMaterial({ color: "#ff7a1a", transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     this.g.position.copy(at); this.g.add(this.people, this.pole, this.pad); this.g.visible = false;
   }
+  /** Dời cả nhóm tới chỗ mới khi họ đi bộ tới điểm tập kết. */
+  move(p: THREE.Vector3, walking: boolean) { this.at.copy(p); this.g.position.copy(p); this.walking = walking; }
+  reset() { this.found = false; this.left = this.hub ? 0 : this.count; this.move(this.spot, false); }
   update(time: number, cam: THREE.Vector3) {
-    this.g.visible = this.found; this.people.visible = !this.saved && cam.distanceTo(this.at) < 420;
+    this.g.visible = this.found && (!this.hub || this.left > 0); this.people.visible = !this.saved && cam.distanceTo(this.at) < 420;
     const c = this.saved ? "#27c46b" : "#ff7a1a"; this.pole.material.color.set(c); this.pad.material.color.set(c); this.pole.material.opacity = this.saved ? 0.07 : 0.2 + 0.08 * Math.sin(time * 3); this.pad.scale.setScalar(this.saved ? 1 : 1 + 0.25 * ((time * 0.8) % 1));
-    if (this.people.visible) this.people.children.forEach((p, i) => { p.visible = i < this.left; p.position.y = Math.max(0, Math.sin(time * 5 + i * 1.7)) * 0.22; p.rotation.z = Math.sin(time * 4 + i) * 0.06; });
+    if (this.people.visible) this.people.children.forEach((p, i) => { p.visible = i < Math.min(this.left, this.bodies); p.position.y = Math.max(0, Math.sin(time * (this.walking ? 9 : 5) + i * 1.7)) * (this.walking ? 0.12 : 0.22); p.rotation.z = Math.sin(time * 4 + i) * 0.06; });
   }
 }
 

@@ -15,6 +15,9 @@ const SHAPES: Record<string, string> = {
   boat: `<path d="M3 17h40q-2 8.5-8 9.500H11Q5 25.500 3 17z" fill="currentColor"/><path d="M14 16V9.500h12l5 6.500z" fill="currentColor"/>
     <path d="M17 14.500v-2.700h3.500v2.700zM22.500 14.500v-2.700h2.700l2 2.700z" fill="#fff"/>
     <path d="M2 30q4-2.600 8 0t8 0 8 0 8 0 8 0" fill="none" stroke="currentColor" stroke-width="1.800" opacity=".55"/>`,
+  // Xuồng nằm trên rơ moóc, xe bán tải kéo phía trước: dùng khi xuồng đi qua đường khô.
+  towed: `<path d="M1 12h22q-1 6-5 6.500H7Q2.500 18 1 12z" fill="currentColor"/><path d="M8 11V7h6l3 4z" fill="currentColor"/>
+    <path d="M3 21h23" stroke="currentColor" stroke-width="2" /><path d="M25 16h3l2.500-5h6l3 5 4 1q1 .4 1 1.500V23H25z" fill="currentColor"/><path d="M31 15.500l1.500-3h3l2 3z" fill="#fff"/>${wheel(11, 3.400)}${wheel(29.5, 3.400)}${wheel(39.5, 3.400)}`,
 };
 
 export const vehicleSvg = (vehicle: string) =>
