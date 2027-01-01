@@ -52,7 +52,11 @@ def _eta_strategy(change: np.ndarray, new: TaskInstance, lam: float) -> np.ndarr
 
     Đỉnh bị ảnh hưởng là đỉnh có cặp đổi chi phí; đỉnh càng gần (η lớn) đỉnh bị ảnh hưởng thì reset càng mạnh.
     """
-    cost = np.mean([np.where(np.isfinite(c), c, np.nan) for c in _pair_cost(new).values()], axis=0)
+    # Trung bình trên các phương tiện đi được cặp đó; xuồng không đi trên cạn nên nhiều cặp chỉ có xe đường bộ.
+    each = np.stack(list(_pair_cost(new).values()))
+    ok = np.isfinite(each)
+    cost = np.divide(np.where(ok, each, 0.0).sum(axis=0), ok.sum(axis=0), out=np.full(each.shape[1:], np.inf),
+                     where=ok.any(axis=0))
     with np.errstate(invalid="ignore", divide="ignore"):
         eta = np.where(np.isfinite(cost) & (cost > 0), 1.0 / cost, 0.0)
     hit = change.max(axis=1) > 0.25
