@@ -114,7 +114,7 @@ export default function Command({ run: full, graph, name, area, scene }: { run: 
           </details>
           <section className="panel"><h2>Lên chỗ cao trong lúc chờ</h2>
             {shelters.length > 0 && <ul className="high">{shelters.map((s) => <li key={s.site}><b>{places[s.site]}</b> nhà cao khoảng {num(s.height, 0)} m, đi bộ {s.minutes < 1 ? "dưới 1" : num(s.minutes, 0)} phút</li>)}</ul>}
-            {shelters.length > 0 && <p className="muted">{run.sites.length - shelters.length > 0 && `${run.sites.length - shelters.length} điểm không có nhà cao nào đi bộ tới được. `}Chiều cao nhà gần như đều là ước lượng, và chưa biết nhà nào mở cửa. Không dùng để hướng dẫn người dân thật.</p>}
+            {shelters.length > 0 && <p className="muted">{run.sites.length - shelters.length > 0 && `${run.sites.length - shelters.length} điểm không có nhà cao nào đi bộ tới được. `}Chiều cao nhà đo từ ảnh vệ tinh hoặc ước lượng, có thể lệch vài mét, và chưa biết nhà nào mở cửa. Không dùng để hướng dẫn người dân thật.</p>}
             <button className="btn" disabled={!!busy} onClick={() => void high()}>{shelters.length ? "Ẩn" : "Tìm nhà cao gần nhất"}</button>
           </section>
         </aside>

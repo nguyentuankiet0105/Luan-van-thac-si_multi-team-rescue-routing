@@ -13,12 +13,14 @@ import json
 import math
 from dataclasses import fields, replace
 
-from shapely import from_wkb
+import shapely
 
 try:
     from scripts import build_scene3d as scene3d
+    from scripts import satellite
 except ImportError:  # chạy thẳng: python scripts/area.py
     import build_scene3d as scene3d
+    import satellite
 
 from research_core.domain.models import NO_HAZARD, VEHICLES, Event, Hazard, Scenario, Team, VehicleType, VictimSite
 from research_core.experiments.artifact import build_artifact
@@ -77,8 +79,11 @@ def spec_of(lat: float, lon: float, size_m: float) -> scene3d.Area:
 
 
 def make_place(rows: dict[str, list[dict]], lat: float, lon: float, size_m: float, name: str, release: str,
-               area_id: str, elevation=None) -> dict:
-    """Dựng cảnh 3D và mạng đường từ dữ liệu Overture của vùng `spec_of(...).bbox`."""
+               area_id: str, elevation=None, raster: dict | None = None) -> dict:
+    """Dựng cảnh 3D và mạng đường từ dữ liệu Overture của vùng `spec_of(...).bbox`.
+
+    `raster` là lưới vệ tinh (`satellite.fetch_raster`) và `rows["google"]` là dấu nhà Google, đều có thể thiếu.
+    """
     area = spec_of(lat, lon, size_m)
     (kx, ky), (w, s, e, n) = area.k, area.window
     box = lon + w / kx, lat + s / ky, lon + e / kx, lat + n / ky
@@ -90,11 +95,11 @@ def make_place(rows: dict[str, list[dict]], lat: float, lon: float, size_m: floa
     if len(graph.nodes) < MIN_NODES:
         raise AreaError(f"Khu này chỉ có {len(graph.nodes)} giao lộ, quá ít để tìm tuyến. Hãy chọn chỗ khác "
                         "hoặc vùng rộng hơn.")
-    x0, y0, x1, y1 = box[0] - .001, box[1] - .001, box[2] + .001, box[3] + .001
-    homes = [r["geometry"] for r in rows["building"]
-             if r["bbox"]["xmax"] > x0 and r["bbox"]["xmin"] < x1 and r["bbox"]["ymax"] > y0 and r["bbox"]["ymin"] < y1]
-    graph = survey(graph, list(from_wkb(homes)))
-    scene = scene3d.build(rows, area, release, graph)
+    homes = scene3d.footprints(rows, area, raster)
+    near = shapely.box(w - 100, s - 100, e + 100, n + 100)
+    walls = [r["shape"] for r in homes[0] if near.intersects(r["shape"])]
+    graph = survey(graph, list(shapely.transform(walls, lambda a: a / (kx, ky) + (lon, lat))))
+    scene = scene3d.build(rows, area, release, graph, homes)
     scene["meta"]["name"] = name
     return {"scene": scene, "graph": graph.to_dict()}
 
@@ -239,7 +244,12 @@ def main() -> None:
         rows = dict(zip(scene3d.LAYERS, ex.map(lambda k: fetch_rows(k, bbox, a.release), scene3d.LAYERS.values())))
     plain = unicodedata.normalize("NFD", a.name.replace("đ", "d").replace("Đ", "D"))
     area_id = re.sub(r"[^a-z0-9]+", "-", "".join(c for c in plain.lower() if not unicodedata.combining(c))).strip("-")
-    place = make_place(rows, a.lat, a.lon, a.size, a.name, a.release, area_id)
+    for r in rows["building"]:
+        r["dataset"] = r["sources"][0]["dataset"]
+    spec = spec_of(a.lat, a.lon, a.size)
+    rows["google"] = satellite.fetch_google(satellite.around(spec.origin, spec.k, scene3d.RING))
+    raster = satellite.fetch_raster(spec.origin, spec.k, scene3d.RING + 50)
+    place = make_place(rows, a.lat, a.lon, a.size, a.name, a.release, area_id, raster=raster)
     out = {"schema": SCHEMA, "id": area_id, "name": a.name, "center": [a.lat, a.lon], "size": a.size,
            "options": a.options, **place, **make_plan(place["graph"], a.options, None, a.name)}
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

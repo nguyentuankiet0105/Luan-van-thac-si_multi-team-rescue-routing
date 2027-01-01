@@ -6,5 +6,5 @@ for (const f of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_s
 const wheels = readdirSync(new URL("vendor/py/", web)).filter((f) => f.endsWith(".whl"));
 for (const f of wheels) cpSync(new URL(`vendor/py/${f}`, web), new URL(f, out));
 const files = Object.fromEntries(readdirSync(new URL("research_core/", root), { recursive: true }).map((f) => `research_core/${f.replaceAll("\\", "/")}`)
-  .concat("scripts/area.py", "scripts/build_scene3d.py").filter((f) => /\.(py|yaml)$/.test(f)).sort().map((f) => [f, readFileSync(new URL(f, root), "utf8")]));
+  .concat("scripts/area.py", "scripts/build_scene3d.py", "scripts/satellite.py").filter((f) => /\.(py|yaml)$/.test(f)).sort().map((f) => [f, readFileSync(new URL(f, root), "utf8")]));
 writeFileSync(new URL("core.json", out), JSON.stringify({ wheels, files }));

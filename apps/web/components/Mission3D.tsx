@@ -11,6 +11,7 @@ import { meeting } from "@/lib/hubs";
 import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
 import type { Graph, Run, UavImage } from "@/lib/types";
 import { verdict } from "@/lib/yolo";
+import { SatCheck } from "./SatCheck";
 import { UavShot } from "./UavShot";
 import { VehicleIcon } from "./ui";
 
@@ -52,6 +53,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
   const near = !!hud?.focus; useEffect(() => { if (near) setTried(true); }, [near]);
   const step = phase === "scan" ? 0 : phase === "search" ? 1 : 2;
   const show = useCallback((id: number) => { engine.current?.look({ kind: "road", id }); stage.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
+  const here = useCallback((): [number, number] | null => { const p = engine.current?.camera.position; return p ? [p.x, -p.z] : null; }, []);
   const cam = (c: Cam, name: string) => <button aria-pressed={hud?.cam === c} onClick={act((e) => e.setCam(c))}>{name}</button>;
 
   return (
@@ -149,15 +151,16 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
         <button className="btn full3d" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen?.())}>Toàn màn hình</button>
       </div>
 
+      <SatCheck scene={scene} here={here} />
       {hud && hud.lanes.total > 0 && <Lanes run={run} graph={graph} done={hud.lanes.done} ids={() => engine.current?.scannedLanes() ?? []} onShow={show} />}
       <details className="panel about">
         <summary>Phần nào là thật?</summary>
         <ul>
           <li>Thật, theo dữ liệu bản đồ mở: vị trí nhà, đường, hồ và tên {scene.meta.signs} cửa hàng dọc {street ? `đường ${street}` : "phố chính"}.</li>
-          <li>Ước lượng: chiều cao nhà, trừ {scene.meta.known} công trình có ghi. Dãy nhà rộng được chia thành từng căn nhà ống.</li>
+          <li>{scene.meta.measured ? `Đo từ ảnh vệ tinh: chiều cao ${scene.meta.measured.toLocaleString("vi-VN")} nhà, sai số nguồn công bố trung bình 1,5 m, xem mục So với ảnh vệ tinh.` : `Ước lượng: chiều cao nhà, trừ ${scene.meta.known} công trình có ghi.`} Ước lượng: bề rộng lòng đường, và dãy nhà rộng được chia thành từng căn nhà ống.</li>
           {run.fleet && <li>Kiệt hẻm: vị trí và khoảng hở giữa hai dãy nhà đo trên bản đồ dấu nhà thật, chưa đối chiếu ngoài thực địa. Lòng đường xe đi được là ước lượng từ khoảng hở đó. Khoảng trống phía trên (dây điện, mái hiên, cổng) là giả định, vì chưa có dữ liệu nào ghi lại.</li>}
           {run.fleet && <li>Số UAV chỉ làm thay đổi thời gian quét, không làm thay đổi tuyến cứu hộ. Thời gian bay thật là ước tính: bay cao {num(run.fleet.spec.sweep_mps, 0)} m/s, bay dọc kiệt {num(run.fleet.spec.alley_mps, 0)} m/s, mỗi viên pin {num(run.fleet.spec.battery_min, 0)} phút.</li>}
-          <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, cây, đèn, xe đỗ, khung trên hình camera UAV mô phỏng.</li>
+          <li>Minh họa: mặt tiền, màu sơn, biển hiệu ở các phố khác, {scene.meta.trees === "canopy" ? "" : "cây, "}đèn, xe đỗ, khung trên hình camera UAV mô phỏng.</li>
           {own.length > 0 ? <li>YOLO thật: {own.length} ảnh UAV của bạn, {placed} ảnh đặt theo GPS trong ảnh{placed < own.length && `, ${own.length - placed} ảnh không có GPS nên chỗ đặt là mô phỏng`}. Đoạn nào YOLO báo bị chặn thì có đất đá trong cảnh và được tính khi tìm tuyến.</li>
             : photos.length > 0 && <li>YOLO thật: {photos.length} ảnh chụp từ UAV ở Florida sau bão Michael (2018), được YOLO nhận diện. Đoạn nào YOLO báo bị chặn thì có đất đá trong cảnh và được tính khi tìm tuyến. Chỗ đặt ảnh ở Đà Nẵng là mô phỏng.</li>}
           {typed && <li>Bạn nhập: vị trí và số người cần cứu.</li>}

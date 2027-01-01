@@ -3,13 +3,14 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { person } from "./actors";
 import type { ScanField } from "./scan";
 import { rng } from "./textures";
+import type { SceneData } from "./types";
 
 /** Trạm nơi các đội xuất phát và đưa người về: lều, cột cờ, bảng tên, cột sáng. Nút đường là `node`. */
 export class Station {
   readonly g = new THREE.Group(); readonly at: THREE.Vector3; people = 0;
   private crowd: THREE.Mesh[] = []; private flag: THREE.Mesh; private ring: THREE.Mesh; private cloth = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-  constructor(readonly name: string, readonly node: number, readonly door: THREE.Vector3, private field: ScanField, roads: THREE.Vector3[], trees: [number, number][]) {
+  constructor(readonly name: string, readonly node: number, readonly door: THREE.Vector3, private field: ScanField, roads: THREE.Vector3[], trees: SceneData["trees"]) {
     this.at = this.ground(roads, trees);
     const m = (color: string, side: THREE.Side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, side }), white = m("#f7f8f6", THREE.DoubleSide), blue = m("#1267b5", THREE.DoubleSide), pole = m("#c9ced2");
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; this.g.add(o); return o; };
@@ -32,7 +33,7 @@ export class Station {
     this.g.add(this.ring, beam); this.g.position.copy(this.at); this.g.rotation.y = Math.atan2(-(door.z - this.at.z), door.x - this.at.x);
   }
   /** Khoảnh đất trống gần nút đường nhất, đủ chỗ cho lều; chật quá thì chọn chỗ thoáng nhất. */
-  private ground(roads: THREE.Vector3[], trees: [number, number][]) {
+  private ground(roads: THREE.Vector3[], trees: SceneData["trees"]) {
     const wood = trees.map(([x, y]) => [x / 10, -y / 10]).filter(([x, z]) => Math.hypot(x - this.door.x, z - this.door.z) < 90);
     let best = -1e9; const out = this.door.clone();
     for (let r = 8; r <= 75; r += 3) for (let k = 0; k < 28; k++) {

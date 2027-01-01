@@ -130,7 +130,7 @@ def test_place_with_no_roads_is_refused():
 
 def test_browser_loads_every_column_the_builder_reads():
     """Trình duyệt chỉ tải các cột khai trong overture.ts; thiếu cột thì cảnh dựng trên web sẽ hỏng."""
-    source = (ROOT / "scripts/build_scene3d.py").read_text(encoding="utf-8")
+    source = "".join((ROOT / f"scripts/{f}.py").read_text(encoding="utf-8") for f in ("build_scene3d", "satellite"))
     loader = (ROOT / "apps/web/lib/area/overture.ts").read_text(encoding="utf-8")
-    used = set(re.findall(r'\br\["(\w+)"\]', source))
+    used = set(re.findall(r'\br\["(\w+)"\]', source)) - {"shape", "dataset"} | {"sources"}
     assert used and used <= set(re.findall(r'"(\w+)"', loader))

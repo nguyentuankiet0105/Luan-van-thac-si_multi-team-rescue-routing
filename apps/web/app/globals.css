@@ -215,3 +215,6 @@ input[type="text"], input[type="search"], input[type="number"] { font: inherit; 
 .areapin.pin-u1 { box-shadow: 0 0 0 4px #f0a12c99; } .areapin.pin-u2 { box-shadow: 0 0 0 4px #d13438b0; }
 @media (max-width: 600px) { .commandroom .mapwrap { height: auto; min-height: 0; } .commandroom .map { height: 56vh; min-height: 320px; } .commandroom .maplegend { position: static; border-width: 1px 0 0; border-radius: 0; } }
 .studies details { border-top: 1px solid var(--line); padding: 4px 0; } .studies summary { font-weight: 600; padding: 8px 0; } .studies td small { color: var(--muted); white-space: nowrap; } .studies td small.sure { color: var(--ink); font-weight: 600; }
+.satcheck canvas { display: block; width: 100%; max-width: 900px; height: auto; margin: 12px 0 8px; border-radius: 8px; cursor: pointer; }
+.satkey { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; list-style: none; }
+.satkey i { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; }
