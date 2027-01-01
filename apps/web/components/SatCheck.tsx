@@ -28,7 +28,7 @@ export function SatCheck({ scene, here }: { scene: SceneData; here: () => [x: nu
           <ul>
             <li>Chiều cao: {num(measured)}/{num(buildings)} nhà đo từ ảnh vệ tinh, {num(known)} công trình có ghi trên bản đồ, còn lại là ước lượng. Google công bố sai số trung bình 1,5 m, nhưng đo ở Mỹ, châu Âu và Nhật; nhà cao tầng thường bị đo thấp hơn thật.</li>
             <li>{num(check.sources.raster ?? 0)} khối nhà không có trong bản đồ nào nên được dựng theo hình dạng trên ảnh. Nếu không tính phần này, mức khớp là {pct(before.covered_near)}.</li>
-            <li>{trees === "canopy" ? `${num(scene.trees.length)} cây đặt theo bản đồ tán lá Meta đo từ ảnh vệ tinh.` : "Cây là minh họa: chưa có nguồn đo tán lá mà trình duyệt đọc được."}</li>
+            <li>{trees === "canopy" ? `${num(scene.trees.length)} cây đặt theo bản đồ tán lá của Meta và WRI, đo từ ảnh vệ tinh cũ hơn lớp nhà nên cây trồng hoặc chặt gần đây có thể chưa đúng (ảnh gốc © 2016 Vantor).` : "Cây là minh họa: chưa có nguồn đo tán lá mà trình duyệt đọc được."}</li>
             <li>Nhà xây hoặc phá sau năm {check.year} có thể chưa đúng. Mặt tiền, màu sơn và bề rộng lòng đường vẫn là ước lượng hoặc minh họa.</li>
           </ul></>}
       {check && !(after && before) && <button className="btn" onClick={look}>Mở ảnh vệ tinh ở chỗ camera 3D đang đứng</button>}
