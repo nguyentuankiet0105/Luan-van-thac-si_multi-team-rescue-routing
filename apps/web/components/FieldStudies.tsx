@@ -13,7 +13,7 @@ const STUDIES: [key: string, question: string, answer: string, columns: Column[]
   ["tim-nguoi", "Nếu phải bay đi tìm người kẹt thì sao?", "Biết vị trí người kẹt quan trọng hơn mọi yếu tố khác đã thử. Khoảng cách lớn hay nhỏ còn tùy giả định camera và điện thoại tìm được bao nhiêu người.", [SAVED, WAIT, DUE]],
   ["nguy-cap", "Ưu tiên người nguy cấp thì được gì, mất gì?", "Người nguy kịch chờ ít hơn 15 phút, thêm khoảng 7 người cần gấp được đón kịp hạn, mà tổng số người được đón không giảm. Cách này đổi mục tiêu của bài toán.", [SAVED, DUE, ["wait_2", "Người nguy kịch chờ (phút)", 1]]],
   ["xin-them", "Chỉ xin được thêm một thứ thì nên xin gì?", "Xin xe đường bộ trước. Một bán tải hoặc xe hạng nặng giúp đón thêm khoảng 7 người, một xe máy khoảng 4 người. Khi đã có một xuồng, thêm xuồng thứ hai hoặc thêm UAV chưa cho thấy đón được nhiều hơn.", [SAVED, WAIT, DUE]],
-  ["bat-ngo", "Chọn phương án chịu được bất ngờ có đáng không?", "Đáng, nhất là khi các đội có thể mất liên lạc: đón thêm khoảng 3 người. Nếu lập lại được kế hoạch giữa chừng thì lợi ích còn nhỏ.", [SAVED, ["tail", "Người được đón khi diễn biến xấu", 1], WAIT]],
+  ["bat-ngo", "Chọn phương án chịu được bất ngờ có đáng không?", "Đáng, nhất là khi các đội có thể mất liên lạc: đón thêm khoảng 3 người. Nếu lập lại được kế hoạch giữa chừng thì lợi ích còn khoảng 1 người.", [SAVED, ["tail", "Người được đón khi diễn biến xấu", 1], WAIT]],
   ["tiep-te", "Một UAV chở thuốc và nước giúp được bao nhiêu?", "Người kẹt chờ mà chưa có gì trong khoảng 14 phút, thay vì 26 phút. Đây là mức tốt nhất có thể, vì giờ các đội tới nơi coi như biết trước.", [["dry", "Chờ mà chưa có gì (phút)", 1], ["helped", "Người nhận hàng trước khi được đón", 1]]],
 ];
 

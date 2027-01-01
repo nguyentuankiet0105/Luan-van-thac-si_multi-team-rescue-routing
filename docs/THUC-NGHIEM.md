@@ -160,16 +160,16 @@ Mỗi phương án được thử trên 12 diễn biến để chọn, rồi ch�
 
 | | Người được đón | Khi diễn biến xấu |
 |---|---|---|
-| Phương án thường, giữ nguyên phân công | 55,2 | 50,6 |
-| Phương án chịu bất ngờ, giữ nguyên phân công | 58,2 | 54,4 |
-| Phương án thường, lập lại khi có biến | 59,7 | 55,4 |
-| Phương án chịu bất ngờ, lập lại khi có biến | 60,6 | 56,7 |
+| Phương án thường, giữ nguyên phân công | 55,5 | 51,5 |
+| Phương án chịu bất ngờ, giữ nguyên phân công | 58,8 | 55,2 |
+| Phương án thường, lập lại khi có biến | 59,3 | 54,6 |
+| Phương án chịu bất ngờ, lập lại khi có biến | 60,5 | 55,9 |
 
-Khi các đội mất liên lạc và phải giữ nguyên phân công, phương án chịu bất ngờ đón thêm 3,0 người (2,1 đến 3,9; p < 0,001). Khi lập lại được kế hoạch, lợi ích còn nhỏ: thêm 1,3 người ở diễn biến xấu (0,3 đến 2,4; p = 0,036), còn trung bình thì chưa có ý nghĩa (+1,0; p = 0,135). Lập lại kế hoạch khi có biến có lợi hơn việc chọn trước phương án chắc chắn. Ở 12/60 kịch bản, phương án thường cũng chính là phương án chịu bất ngờ nhất. Các diễn biến để chọn và để chấm do cùng một bộ sinh tạo ra, nên ngoài đời lợi ích có thể nhỏ hơn.
+Khi các đội mất liên lạc và phải giữ nguyên phân công, phương án chịu bất ngờ đón thêm 3,3 người (2,2 đến 4,5; p < 0,001). Khi lập lại được kế hoạch, lợi ích còn nhỏ nhưng nay đã có ý nghĩa: trung bình thêm 1,3 người (0,3 đến 2,4; p = 0,015), ở diễn biến xấu cũng thêm 1,3 người (0,3 đến 2,5; p = 0,009). Lần chạy trước, mức tăng trung bình chưa có ý nghĩa. Ở 11/60 kịch bản, phương án thường cũng chính là phương án chịu bất ngờ nhất. Các diễn biến để chọn và để chấm do cùng một bộ sinh tạo ra, nên ngoài đời lợi ích có thể nhỏ hơn.
 
 ### 8.7. Một UAV chở thuốc và nước
 
-Thời gian trung bình một người phải chờ mà chưa có gì giảm từ 25,8 còn 13,5 phút, và 28,1 người nhận được hàng trước khi đội tới. Đây là mức tốt nhất có thể, vì phép tính coi giờ các đội tới nơi là đã biết trước.
+Thời gian trung bình một người phải chờ mà chưa có gì giảm từ 25,7 còn 14,2 phút, và 27,7 người nhận được hàng trước khi đội tới. Đây là mức tốt nhất có thể, vì phép tính coi giờ các đội tới nơi là đã biết trước.
 
 ### Giới hạn của phần này
 
