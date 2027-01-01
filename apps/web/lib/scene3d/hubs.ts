@@ -21,6 +21,7 @@ export class Hubs {
       const g = new THREE.Group(), at = vec(h.node), sign = board(h.name); sign.position.set(0, 5.4, 0); sign.castShadow = true;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.4, 8).translate(0, 2.2, 0), new THREE.MeshStandardMaterial({ color: "#dfe6e9", metalness: 0.5, roughness: 0.4 }));
       const ring = new THREE.Mesh(new THREE.RingGeometry(5.4, 6.1, 56).rotateX(-Math.PI / 2).translate(0, 0.32, 0), new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+      ring.layers.set(1); // không soi xuống nước, như vòng của các đội
       g.add(pole, sign, ring); g.position.copy(at); this.group.add(g); return { node: h.node, name: h.name, water: !!h.water, at, groups: h.groups, g };
     });
   }

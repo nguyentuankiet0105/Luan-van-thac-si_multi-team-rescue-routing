@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { wear } from "./textures";
 import type { Rings, SceneData } from "./types";
 
 const CELL = 5, PIX = 2; // mét trên một ô bản đồ quét và một điểm bản đồ độ cao
@@ -12,6 +13,7 @@ type Shader = Parameters<THREE.Material["onBeforeCompile"]>[0];
 
 const HEAD = /* glsl */ `
 uniform sampler2D uScan; uniform sampler2D uShade; uniform vec4 uWin; uniform float uReveal; uniform vec4 uFocus; uniform vec3 uTop; uniform vec3 uLow;
+uniform sampler2D uWear; uniform sampler2D uTide; uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform vec4 uFx; uniform vec2 uFx2; uniform vec3 uSun;
 float grain(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 float scanAt(vec2 p){
   vec2 q = (p - uWin.xy) / uWin.zw;
@@ -62,7 +64,9 @@ export class ScanField {
     }
     const shade = new THREE.DataTexture(Uint8Array.from(a, (v) => 255 * (1 - 0.62 * v)), this.hx, this.hz, THREE.RedFormat);
     shade.unpackAlignment = 1; shade.magFilter = shade.minFilter = THREE.LinearFilter; shade.needsUpdate = true;
-    this.uniforms = { uScan: { value: this.map }, uShade: { value: shade }, uWin: { value: new THREE.Vector4(this.x0, this.z0, this.w, this.d) }, uReveal: { value: 0 }, uFocus: { value: new THREE.Vector4() }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() } };
+    this.uniforms = { uScan: { value: this.map }, uShade: { value: shade }, uWin: { value: new THREE.Vector4(this.x0, this.z0, this.w, this.d) }, uReveal: { value: 0 }, uFocus: { value: new THREE.Vector4() }, uTop: { value: new THREE.Color() }, uLow: { value: new THREE.Color() },
+      // uFx: mặt đường cũ, gồ ghề, đường ướt, lá xuyên nắng. uFx2: soi bóng nước, không dùng. uTide: mực nước ngập quanh đây.
+      uWear: { value: wear() }, uTide: { value: null as THREE.Texture | null }, uMirror: { value: null as THREE.Texture | null }, uMirrorM: { value: new THREE.Matrix4() }, uFx: { value: new THREE.Vector4() }, uFx2: { value: new THREE.Vector2() }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
   }
 
   /** Độ cao mái nhà tại một điểm, mét. */
@@ -125,8 +129,9 @@ export class ScanField {
   }
 
   /** Gắn bản đồ quét vào một vật liệu. rise: nhà, cây mọc lên từ mặt đất. shade: nhận bóng tiếp xúc. hide: chưa quét thì ẩn hẳn.
+   * road: lòng đường, có vết vá, vết dầu và nắp cống. leaf: lá cho nắng xuyên qua. water: mặt nước ngập, soi bóng cảnh.
    * wall: tường tối dần ở chân và trong kiệt hẹp, có vệt ố. glass: phần kính (chỗ bán trong suốt của hoa văn) phản chiếu trời. */
-  wrap<T extends THREE.Material>(from: T, { rise = true, shade = false, hide = false, wall = false, glass = false } = {}): T {
+  wrap<T extends THREE.Material>(from: T, { rise = true, shade = false, hide = false, wall = false, glass = false, road = false, leaf = false, water = false } = {}): T {
     const m = lighter(from) as T; // cùng các thuộc tính mà cảnh dùng tới
     m.onBeforeCompile = (s: Shader) => {
       Object.assign(s.uniforms, this.uniforms);
@@ -152,7 +157,29 @@ export class ScanField {
             if (k < .96 && open > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
           }
           #endif`)
+        .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
+          ${shade || wall ? `float near3 = 1. - smoothstep(60., 170., length(vAt - cameraPosition)), damp = 0., sleek = 0.;` : ""}
+          ${shade ? /* glsl */ `
+          { vec2 g = vAt.xz; vec4 a = texture2D(uWear, g / 11.), b = texture2D(uWear, vec2(g.x * .8 + g.y * .6, g.y * .8 - g.x * .6) / 47.);
+            vec2 dent = (a.ba - .5) * 1.3 + (b.ba - .5) * .7; float old = 1. - (.5 - a.r) * .26 - (.5 - b.r) * .5;
+            ${road ? /* glsl */ `old *= 1. - .3 * smoothstep(.56, .6, b.g) * (.7 + .3 * a.r) - .4 * smoothstep(.69, .8, a.g) * b.r; old += .2 * smoothstep(.62, .8, b.r) * a.r;
+            vec2 cell = floor(g / 24.), lid = (fract(g / 24.) - .25 - .5 * fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453)) * 24.; float rim = length(lid);
+            if (rim < .62) { float in1 = 1. - smoothstep(.4, .43, rim); old = mix(old * .55, .42 + .2 * step(.5, fract(lid.x * 7.)) * step(.5, fract(lid.y * 7.)), in1); dent += lid / max(rim, .01) * smoothstep(.62, .5, rim) * smoothstep(.36, .46, rim) * 1.6; }` : ""}
+            diffuseColor.rgb *= mix(1., max(old, .2), uFx.x);
+            vec2 q = (g - uWin.xy) / uWin.zw; float tide = q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. ? -1. : texture2D(uTide, q).r * 2. - .5;
+            damp = smoothstep(-.34, .02, tide - vAt.y + (b.r - .5) * .34) * uFx.z; sleek = damp * smoothstep(.5, .78, damp + (.5 - a.r) * .5);
+            diffuseColor.rgb *= 1. - .5 * damp; normal = normalize(normal + (viewMatrix * vec4(dent.x, 0., dent.y, 0.)).xyz * .55 * uFx.y * near3 * (1. - sleek * .92)); }` : ""}
+          ${wall ? /* glsl */ `if (uFx.x + uFx.y > 0.) { float solid = ${glass ? "smoothstep(.6, .95, sampledDiffuseColor.a)" : "1."}; vec3 n3 = inverseTransformDirection(normal, viewMatrix); if (abs(n3.y) < .5) {
+            float u = abs(n3.x) > abs(n3.z) ? vAt.z : vAt.x; vec4 a = texture2D(uWear, vec2(u, vAt.y) / 5.3), b = texture2D(uWear, vec2(u * .31, vAt.y * .09) / 2.7 + 3.1);
+            diffuseColor.rgb *= mix(1., (1. - (.5 - a.r) * .16 - .22 * smoothstep(.56, .75, b.g) * (1. - smoothstep(0., 16., vAt.y))) * (1. - (.5 - b.r) * .3), uFx.x * solid);
+            vec2 d = (a.ba - .5) * .3 * uFx.y * near3 * solid; normal = normalize(normal + (viewMatrix * vec4(abs(n3.x) > abs(n3.z) ? vec3(0., d.y, d.x) : vec3(d.x, d.y, 0.), 0.)).xyz); } }` : ""}`)
         .replace("#include <opaque_fragment>", /* glsl */ `#include <opaque_fragment>
+          ${shade ? /* glsl */ `if (damp > .01) { vec3 eye = normalize(vAt - cameraPosition), up = inverseTransformDirection(normal, viewMatrix), r = reflect(eye, up); // khô thì nhám 0,9; vũng nước gần 0,05
+            float rough = mix(.9, .05, sleek), f = (.03 + .97 * pow(1. - max(dot(-eye, up), 0.), 5.)) * (1. - rough) * damp;
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uLow, uTop, smoothstep(-.05, .6, r.y)), f) + directLight.color * pow(max(dot(r, uSun), 0.), mix(8., 420., sleek)) * mix(.004, .5, sleek) * damp; }` : ""}
+          ${leaf ? /* glsl */ `if (uFx.w > 0.) { vec3 eye = normalize(vAt - cameraPosition); float back = pow(max(dot(eye, uSun), 0.), 3.); gl_FragColor.rgb += diffuseColor.rgb * vec3(1.25, 1.1, .3) * directLight.color * (.42 * back + .05) * uFx.w; }` : ""}
+          ${water ? /* glsl */ `if (uFx2.x > 0.) { vec3 eye = normalize(vAt - cameraPosition), up = inverseTransformDirection(normal, viewMatrix); vec4 p = uMirrorM * vec4(vAt, 1.); vec2 q = p.xy / p.w + up.xz * .05;
+            float f = (.05 + .95 * pow(1. - max(dot(-eye, mix(vec3(0., 1., 0.), up, .35)), 0.), 4.)) * uFx2.x; if (p.w > 0. && q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) gl_FragColor.rgb = mix(gl_FragColor.rgb, texture2D(uMirror, q).rgb, min(f, .78)); }` : ""}
           ${shade ? "{ vec2 q = (vAt.xz - uWin.xy) / uWin.zw; if (q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1.) gl_FragColor.rgb *= texture2D(uShade, q).r; gl_FragColor.rgb *= .84 + .2 * grain(vAt.xz / 19.) + .12 * grain(vAt.xz / 4.3); }" : ""}
           ${wall || glass ? "vec3 out3 = inverseTransformDirection(normal, viewMatrix);" : ""}
           ${glass ? "{ vec3 eye = normalize(vAt - cameraPosition), r = reflect(eye, out3); float pane = 1. - smoothstep(.55, .95, sampledDiffuseColor.a), f = .16 + .84 * pow(1. - abs(dot(eye, out3)), 4.); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uLow, uTop, smoothstep(-.05, .6, r.y)) * (r.y < 0. ? .45 : 1.), pane * f); }" : ""}
@@ -166,7 +193,7 @@ export class ScanField {
             gl_FragColor.rgb = mix(holo, gl_FragColor.rgb, seen) + vec3(.1, .85, 1.) * (smoothstep(.02, .3, vScan) * (1. - seen)) * .13;
           }`);
     };
-    m.customProgramCacheKey = () => `scan${+rise}${+shade}${+hide}${+wall}${+glass}`;
+    m.customProgramCacheKey = () => `scan${+rise}${+shade}${+hide}${+wall}${+glass}${+road}${+leaf}${+water}`;
     return m;
   }
   /** Bóng đổ phải mọc theo nhà. */

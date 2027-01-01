@@ -49,3 +49,5 @@ export interface Hud {
   shot: number | null; shots: number; // ảnh UAV thật đang hiện, và số ảnh đã chụp
 }
 export interface Toast { id: number; text: string; tone: "find" | "bad" | "good" | "warn" }
+/** Giờ trong cảnh: buổi sáng, hoàng hôn, đêm. */
+export type Hour = "day" | "dusk" | "night";

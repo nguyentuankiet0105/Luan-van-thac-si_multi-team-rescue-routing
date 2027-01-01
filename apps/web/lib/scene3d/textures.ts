@@ -253,6 +253,20 @@ export function foliage() {
   return texture(c);
 }
 
+/** Hoa văn cũ kỹ lát liền mạch: đỏ là loang màu, lục là mảng vá, lam và alpha là độ dốc của chỗ lồi lõm. */
+export function wear() {
+  const N = 256, R = rng(52), out = new Uint8Array(N * N * 4), s = (v: number) => v * v * (3 - 2 * v);
+  const layers = (per: number, n: number) => {
+    const sum = new Float32Array(N * N); let a = 0.5, all = 0;
+    for (let o = 0; o < n; o++, per *= 2, a /= 2) { const g = Float32Array.from({ length: per * per }, R); all += a;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = (x / N) * per, v = (y / N) * per, i = Math.floor(u), j = Math.floor(v), fx = s(u - i), fy = s(v - j), q = (b: number, c: number) => g[(c % per) * per + (b % per)]; sum[y * N + x] += a * ((q(i, j) * (1 - fx) + q(i + 1, j) * fx) * (1 - fy) + (q(i, j + 1) * (1 - fx) + q(i + 1, j + 1) * fx) * fy); } }
+    return sum.map((v) => v / all);
+  };
+  const tone = layers(4, 6), patch = layers(5, 2), h = layers(9, 5), at = (x: number, y: number) => h[((y + N) % N) * N + ((x + N) % N)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = y * N + x, c = (v: number) => Math.max(0, Math.min(255, v)); out.set([c(255 * (0.5 + (tone[k] - 0.5) * 1.7)), c(255 * (0.5 + (patch[k] - 0.5) * 1.5)), c(128 - (at(x + 1, y) - at(x - 1, y)) * 1500), c(128 - (at(x, y + 1) - at(x, y - 1)) * 1500)], k * 4); }
+  const t = new THREE.DataTexture(out, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+
 /** Bản đồ pháp tuyến của mặt nước, lát liền mạch. */
 export function ripples() {
   const N = 256, { c, g } = sheet(N, N), img = g.createImageData(N, N), R = rng(21), T = (2 * Math.PI) / N;

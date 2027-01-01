@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Epoch, Graph } from "../types";
 import { Polyline, instanced } from "./city";
+import { fuse } from "./fuse";
 import type { ScanField } from "./scan";
 import { ripples, rng } from "./textures";
 
@@ -30,6 +31,7 @@ export class Drone {
       this.body.add(r); this.rotors.push(r);
     }
     for (const z of [0.75, -0.75]) add(new THREE.BoxGeometry(2, 0.09, 0.09), dark, 0, -1.05, z);
+    fuse(this.body);
     this.body.scale.setScalar(2.1); this.g.add(this.body);
     const ray = (o: number) => new THREE.MeshBasicMaterial({ color: "#39e6ff", transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     this.cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 48, 1, true).translate(0, -0.5, 0), ray(0.045));
@@ -55,7 +57,7 @@ export class Flood {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private nx: number; private nz: number; private now: Float32Array; private want: Float32Array;
   private pts: { x: number; z: number; e: number }[] = [];
-  private busy = false; private pond: boolean[];
+  private tide: THREE.DataTexture; private busy = false; private pond: boolean[];
   constructor(private field: ScanField, graph: Graph, xz: XZ, private cell = 11) {
     this.nx = Math.ceil(field.w / cell) + 1; this.nz = Math.ceil(field.d / cell) + 1;
     this.now = new Float32Array(this.nx * this.nz).fill(-0.5); this.want = this.now.slice();
@@ -63,8 +65,9 @@ export class Flood {
     const g = new THREE.PlaneGeometry(field.w, field.d, this.nx - 1, this.nz - 1).rotateX(-Math.PI / 2).translate(field.x0 + field.w / 2, 0, field.z0 + field.d / 2);
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
     const uv = g.attributes.uv, normal = ripples(); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 34, uv.getY(i) * 32);
-    this.mesh = new THREE.Mesh(g, field.wrap(new THREE.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, emissive: "#0a4f9e", emissiveIntensity: 0.35, roughness: 0.22, metalness: 0, envMapIntensity: 0.5, normalMap: normal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.93 }), { rise: false, hide: true }));
+    this.mesh = new THREE.Mesh(g, field.wrap(new THREE.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, emissive: "#0a4f9e", emissiveIntensity: 0.35, roughness: 0.22, metalness: 0, envMapIntensity: 0.5, normalMap: normal, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.93 }), { rise: false, hide: true, water: true }));
     this.mesh.receiveShadow = true;
+    this.tide = new THREE.DataTexture(new Uint8Array(this.nx * this.nz), this.nx, this.nz, THREE.RedFormat); this.tide.unpackAlignment = 1; this.tide.magFilter = this.tide.minFilter = THREE.LinearFilter; field.uniforms.uTide.value = this.tide;
     graph.edges.forEach((ed, e) => { const line = new Polyline(ed.geom.map(([a, b]) => { const [x, z] = xz(a, b); return new THREE.Vector3(x, 0, z); })), p = new THREE.Vector3(), n = Math.max(1, Math.round(line.length / 24)); for (let k = 0; k <= n; k++) { line.pose((line.length * k) / n, 0, p); this.pts.push({ x: p.x, z: p.z, e }); } });
     this.apply();
   }
@@ -95,6 +98,7 @@ export class Flood {
   private apply() {
     const a = this.mesh.geometry.attributes.position as THREE.BufferAttribute, c = this.mesh.geometry.attributes.color as THREE.BufferAttribute;
     for (let i = 0; i < this.now.length; i++) { a.setY(i, this.now[i]); const k = THREE.MathUtils.clamp(this.now[i] / 1.1, 0, 1); c.setXYZ(i, 0.02, 0.24 - 0.17 * k, 0.72 - 0.34 * k); }
+    const t = this.tide.image.data as Uint8Array; for (let i = 0; i < t.length; i++) t[i] = THREE.MathUtils.clamp((this.now[i] + 0.5) * 127.5, 0, 255); this.tide.needsUpdate = true;
     a.needsUpdate = c.needsUpdate = true;
   }
   at(x: number, z: number) {
