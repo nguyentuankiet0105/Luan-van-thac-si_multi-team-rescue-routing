@@ -9,7 +9,8 @@ from research_core.experiments.rolling import TeamState, _turn_back, run_rolling
 from research_core.experiments.runner import SuiteConfig, build_instances, get_graph
 from research_core.hazard.generator import ScenarioSpec, generate
 from research_core.oracle.assembly import MAX_WALK_M, Guide, Walkers
-from research_core.oracle.boats import hot_nodes
+from research_core.oracle.boats import BoatNetwork, hot_nodes
+from research_core.roadgraph.graph import RoadGraph
 from research_core.roadgraph.passability import PassabilityLayer
 
 BOAT, HEAVY, PICKUP = VehicleType.BOAT, VehicleType.HEAVY, VehicleType.PICKUP
@@ -144,3 +145,17 @@ def test_vehicle_turns_back_when_its_road_is_cut(graph):
     layer.apply({0: Hazard(flood_m=2.0)})
     y = _turn_back(graph, layer, HEAVY, x)
     assert y.node == graph.edges[0].u and y.move[:2] == (-1, .75) and y.ready == pytest.approx(.5) and y.load == 3
+
+
+def test_boat_can_launch_from_a_station_cut_off_by_water():
+    """Trạm bị nước vây: xe kéo không ra được đường lớn nhưng vẫn hạ được xuồng ở mép nước cạnh trạm."""
+    line = [[16, 108 + i / 1000] for i in range(4)]
+    road = {"len": 100, "width": 6, "cls": "residential", "speed": 30, "elev": 5, "slope": 0, "bridge": False}
+    graph = RoadGraph.from_dict({"id": "vay", "nodes": [[*p, 5] for p in line],
+                                 "edges": [{**road, "u": i, "v": i + 1, "geom": line[i:i + 2]} for i in range(3)]})
+    layer = PassabilityLayer(graph, [BOAT, PICKUP])
+    layer.apply({1: Hazard(flood_m=1.5)})  # 0 (trạm) - 1 ~~nước~~ 2 (người chờ) - 3 (trạm kia)
+    net = BoatNetwork(layer, BOAT, [0, 3], {2: 4}, [BOAT, PICKUP])
+    leg = net.travel(0, {2}, False)[2]
+    assert [p.towed for p in leg.parts] == [True, False]
+    assert net.landings == (2,)

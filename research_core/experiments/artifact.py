@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from research_core.domain.models import VEHICLES, Scenario
@@ -68,6 +69,9 @@ class HubNames:
 
     def of(self, guides, landings) -> dict:
         """Phần `hubs` và `guides` của một mốc trong artifact."""
+        # Nhóm ở yên ngay chỗ xuồng vẫn trả người thì chỗ đó chính là điểm tập kết của họ.
+        guides = [replace(g, hub=True, why="") if not g.hub and not g.path and g.node in landings else g
+                  for g in guides]
         walk = dict.fromkeys(g.node for g in guides if g.hub)
         hubs = [{"node": n, "name": self[n], **({"water": True} if n in landings else {})}
                 for n in [*walk, *(n for n in landings if n not in walk)]]

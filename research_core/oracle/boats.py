@@ -96,23 +96,29 @@ class BoatNetwork:
                         todo.append(n)
         return out
 
+    @cached_property
+    def ramps(self) -> tuple[int, ...]:
+        """Các chỗ ở mép nước mà xe kéo hạ được xuồng trống: có đường khô, không sát đám cháy hay dây điện."""
+        layer, hot = self.layer, hot_nodes(self.layer)
+        return tuple(n for n in sorted(self.pool) if n not in hot and any(
+            layer.cost[TOW][e] < INF and layer.hazard.get(e, NO_HAZARD).flood_m <= DRY_M
+            for _, e in layer.graph.adj[n]))
+
     def _landings(self, need, land, keep) -> tuple[int, ...]:
-        layer, graph = self.layer, self.layer.graph
+        layer = self.layer
         people = {n: p for n, p in need.items() if n in self.pool and p}
         if not people:
             return ()
         pools = {self.pool[n] for n in people}
-        hot, road = hot_nodes(layer), reach(layer, TOW, self.stations)
+        road = reach(layer, TOW, self.stations)
         for v in land[:1]:  # xe chở nhiều nhất phải vào được; xe khác vào được hay không là lợi thêm
             far = reach(layer, v, self.stations)
             best = {n: t for n, t in road.items() if n in far}
             if any(self.pool.get(n) in pools for n in best):
                 road = best
         shore: dict[int, list[int]] = {}
-        for n in road:
-            dry = any(layer.cost[TOW][e] < INF and layer.hazard.get(e, NO_HAZARD).flood_m <= DRY_M
-                      for _, e in graph.adj[n])
-            if n in self.pool and self.pool[n] in pools and n not in hot and dry:
+        for n in self.ramps:
+            if n in road and self.pool[n] in pools:
                 shore.setdefault(self.pool[n], []).append(n)
         out: list[int] = []
         for pool, nodes in sorted(shore.items()):
@@ -138,13 +144,14 @@ class BoatNetwork:
     # ------------------------------------------------------------ đường đi
     @cached_property
     def _mixed(self) -> tuple[DijkstraRouter, int]:
-        """Đồ thị hai tầng: tầng nước, tầng xe kéo, nối với nhau ở các điểm tập kết."""
+        """Đồ thị hai tầng: tầng nước, tầng xe kéo, nối với nhau ở mọi chỗ mép nước hạ được xuồng."""
         g, n, m = self.layer.graph, len(self.layer.graph.nodes), len(self.layer.graph.edges)
         adj = [list(x) for x in g.adj] + [[(v + n, e + m) for v, e in x] for x in g.adj]
-        for i, h in enumerate(self.landings):
+        ramps = tuple(dict.fromkeys([*self.landings, *self.ramps]))
+        for i, h in enumerate(ramps):
             adj[h].append((h + n, 2 * m + i))
             adj[h + n].append((h, 2 * m + i))
-        cost = [*self.layer.cost[self.boat], *self.layer.cost[TOW], *[LAUNCH_MIN] * len(self.landings)]
+        cost = [*self.layer.cost[self.boat], *self.layer.cost[TOW], *[LAUNCH_MIN] * len(ramps)]
         return DijkstraRouter(SimpleNamespace(adj=adj), cost), n
 
     def _leg(self, path: list[int], towed: bool = False) -> Leg:
