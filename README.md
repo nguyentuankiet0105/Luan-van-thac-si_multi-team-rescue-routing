@@ -55,7 +55,7 @@ python scripts/area.py 16.4637 107.5905 --name "Bờ nam sông Hương, Huế" -
 
 ## Phòng chỉ huy
 
-Trang **Chỉ huy** cho bạn tự giao điểm cho từng đội rồi so với đàn kiến. Mở mục Tình huống để thử: đường chỉ biết khi UAV báo về, phải đi tìm người, ưu tiên người nguy cấp, xuồng chuyển người cho xe, UAV thả thuốc và nước, phương án chịu được bất ngờ, xin thêm xe. Diễn tập xong có thể phát lại trong 3D. Ở trang **Địa bàn**, mục Đọc tin kêu cứu biến tin nhắn thành điểm cần cứu sau khi bạn xác nhận.
+Trang **Chỉ huy** cho bạn tự giao điểm cho từng đội rồi so với đàn kiến. Mở mục Tình huống để thử: đường chỉ biết khi UAV báo về, phải đi tìm người, ưu tiên người nguy cấp, UAV thả thuốc và nước, phương án chịu được bất ngờ, xin thêm xe. Xuồng chỉ chạy trên nước và trả người ở điểm tập kết để xe đường bộ đón tiếp; người chờ cứu chỉ đi bộ theo lối an toàn tới điểm được chỉ định. Diễn tập xong có thể phát lại trong 3D. Ở trang **Địa bàn**, mục Đọc tin kêu cứu biến tin nhắn thành điểm cần cứu sau khi bạn xác nhận.
 
 ## Lập kế hoạch cho tình huống mới
 

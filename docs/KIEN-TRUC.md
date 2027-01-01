@@ -79,22 +79,36 @@ Trang `/command` cho người dùng tự giao điểm cho từng đội, để �
 | Ai báo tình trạng đường | Biết hết ngay, UAV báo về khi quét tới (`uav/schedule.py`), hoặc xe tới nơi mới biết | UAV quét lại theo vòng; ảnh YOLO sót thì vật chắn vẫn chưa ai biết |
 | Tìm người kẹt | Đã có tin báo, camera UAV nhìn thấy, hoặc dò thêm điện thoại | Camera thấy 60% nhóm người, 80% nhóm có máy còn bật, tầm dò 150 m |
 | Ưu tiên người nguy cấp | Trục thứ ba đổi từ số điểm bỏ lại thành tổn thất: 2 × trọng số nếu bỏ lại, 1 × nếu trễ hạn | Trọng số 1, 2, 4; hạn 45 phút cho mức cần sớm, 25 phút cho mức nguy kịch |
-| Trung chuyển | Xuồng trả người ở mép nước, xe đường bộ chở tiếp | Mỗi lần chuyển mất 3 phút, tối đa 3 điểm |
 | Chịu được bất ngờ | `robust.py` thử mỗi phương án trên nhiều diễn biến nước lên, chọn theo trung bình của 20% diễn biến tệ nhất | Diễn biến do bộ sinh tạo ra, không phải dự báo thủy văn |
 | Tiếp tế | Một UAV riêng thả thuốc và nước cho nơi còn chờ lâu | Biết trước giờ đội tới, nên là mức tốt nhất có thể |
 | Xin thêm phương tiện | Diễn tập lại với đội có thêm xe | Xe thêm xuất phát từ trạm chỉ huy |
 | Lên chỗ cao | Nhà cao gần điểm kẹt mà đi bộ tới được | Chiều cao nhà gần như đều ước lượng, **không dùng để hướng dẫn người dân** |
 
-- **Mọi lựa chọn mặc định tắt** và dùng luồng số ngẫu nhiên riêng, nên bộ thực nghiệm n = 30 và kế hoạch đã lưu không đổi. Đã chạy lại 24 dòng của bộ `main`: trùng hoàn toàn, trừ cột thời gian.
+- **Mọi lựa chọn mặc định tắt** và dùng luồng số ngẫu nhiên riêng, nên không ảnh hưởng tới bộ thực nghiệm n = 30.
 - **Ưu tiên người nguy cấp đổi mục tiêu của bài toán**, nên cần giảng viên hướng dẫn đồng ý trước khi đưa vào luận văn.
 - Đàn kiến chỉ lập lại khi một đoạn đang dùng bị chặn hoặc có lối mở cho nơi chưa ai nhận, và chỉ đổi khi phương án mới hơn rõ. Lập lại theo từng tin nhỏ làm các đội quay đầu liên tục và cứu được ít người hơn.
 - Dò điện thoại chỉ là mô phỏng. Làm thật cần thiết bị chuyên dụng và phép của cơ quan quản lý.
 - Đọc tin kêu cứu (`lib/area/messages.ts`) tách số người, địa chỉ và dấu hiệu nguy cấp theo từ khóa ngay trong trình duyệt. Trang chỉ gợi ý, người dùng phải xác nhận từng tin. Số điện thoại bị che và không được lưu.
 - `experiments/replay.py` ghi một lần diễn tập thành artifact cùng khuôn, nên Nhiệm vụ 3D phát lại được.
 
+## Xuồng, điểm tập kết và lối đi bộ
+
+Từ 01/01/2027, xuồng không còn được khiêng qua đường khô như luật R09 cũ. Một đoạn đường phải ngập từ 0,35 m thì xuồng mới tự đi được.
+
+- **Người trên xuồng chỉ đi trên nước** (`oracle/boats.py`), tới điểm tập kết gần nhất ở mép nước. Điểm tập kết có ít nhất một đường khô mà xe đường bộ từ trạm vào được, và không sát đám cháy, dây điện đứt hay nhà sập. Mỗi vùng nước có tối đa hai điểm.
+- **Xuồng trống đi qua đường khô bằng xe kéo**, theo năng lực của bán tải. Hạ xuống nước hoặc đưa lên xe kéo mất 3 phút, ở bất kỳ chỗ mép nước nào có đường khô.
+- **Xe đường bộ đón tiếp** (`experiments/relay.py`). Với đàn kiến, điểm tập kết đóng vai trò trạm của xuồng. Sau khi có phương án, bước thứ hai xếp việc đón người ở điểm tập kết vào lịch của các xe đường bộ theo một quy tắc cố định. Xe tới sớm thì chờ.
+- **Mỗi nhóm chỉ được chỉ định một điểm tập kết** (`oracle/assembly.py`), giữ nguyên tên và vị trí qua các lần lập lại kế hoạch, trừ khi lối đi hoặc điểm đó hết an toàn. Nhóm đang đi mà đoạn phía trước hết an toàn thì quay lại.
+- **Lối đi bộ chỉ gồm đoạn không có nguy cơ nào được ghi nhận**, không đi qua nút sát đám cháy, dây điện đứt hay nhà sập. Không có lối như vậy, hoặc phải đi quá 400 m, thì nhóm ở yên và đội cứu hộ tới tận nơi. Trong diễn tập thực địa, đoạn chưa ai xác nhận cũng coi là không an toàn.
+- Xe đường bộ cũng quay đầu khi đoạn đang đi vừa bị chặn.
+
+Các số 0,35 m, 3 phút, 60 m mỗi phút, 400 m và hai điểm mỗi vùng nước đều là giả định. Đây là mô phỏng, **không dùng để hướng dẫn người dân sơ tán thật**.
+
+Bộ thực nghiệm n = 30 dùng cùng quy tắc đi lại của xuồng, nhưng không có phần đi bộ và không có bước đón tiếp. Ở đó, người đi xuồng được tính là đã phục vụ khi lên tới điểm tập kết. Trong diễn tập thực địa, xe đang ở giữa một đoạn vừa bị chặn vẫn đi hết đoạn đó.
+
 ## Phát biểu bài toán đang cài đặt
 
-- Mỗi đội k có căn cứ, loại phương tiện, sức chứa `Q_k` (số người chở được mỗi chuyến), giới hạn thời gian `T_k` và nhiên liệu `B_k`. Các căn cứ cũng là trạm nhận người.
+- Mỗi đội k có căn cứ, loại phương tiện, sức chứa `Q_k` (số người chở được mỗi chuyến), giới hạn thời gian `T_k` và nhiên liệu `B_k`. Các căn cứ cũng là trạm nhận người. Riêng xuồng trả người ở điểm tập kết sát mép nước.
 - Mỗi điểm được giao cho nhiều nhất một đội; được phép bỏ lại điểm. Nghiệm là thứ tự điểm của từng đội.
 - Các chuyến về trạm được suy ra từ thứ tự đó theo ba quy tắc cố định (`TaskInstance.extend`, `back`):
   1. Xe không đủ chỗ cho cả nhóm ở điểm kế tiếp thì ghé trạm gần nhất trả người trước.
@@ -116,6 +130,7 @@ Trang `/command` cho người dùng tự giao điểm cho từng đội, để �
 
 ## Giới hạn cần nêu trong luận văn
 
+- **Đàn kiến chưa tối ưu việc đón tiếp.** Mục tiêu tính xong khi xuồng đưa người lên bờ. Việc chở tiếp về trạm do quy tắc cố định xếp sau, nên có thể còn người chờ ở điểm tập kết khi hết giờ.
 - **Thực nghiệm và web dùng hai kiểu tái tối ưu khác nhau.** Trong bộ thực nghiệm, mỗi mốc lập lại kế hoạch từ căn cứ để mọi thuật toán gặp đúng cùng một chuỗi bài toán và so sánh ghép cặp có nghĩa. Trên web (`experiments/rolling.py`), các đội đi tiếp từ chỗ đang đứng: làm nốt việc dở, điểm đã xong không tính lại, thời gian và nhiên liệu trừ dần, người đang trên xe vẫn ở trên xe. Số liệu của luận văn lấy từ bộ thực nghiệm, không lấy từ web.
 - **Phương án được thi hành trên web** là phương án cứu nhiều điểm nhất, rồi mới xét hàm vô hướng. Dùng hàm vô hướng một mình sẽ bỏ lại điểm vẫn tới được khi quỹ thời gian gần cạn.
 - **Hệ số là giả định.** Năng lực phương tiện, hệ số luật và bề rộng đường theo cấp đường chưa được đơn vị cứu hộ hiệu chỉnh.
