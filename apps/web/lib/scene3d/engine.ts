@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Track, buildTracks, poseAt, roadStatus, routePaths } from "../sim";
 import { type Stop, hubName, num, waiting } from "../data";
 import type { Epoch, Graph, Run, UavImage } from "../types";
 import { verdict } from "../yolo";
 import { Ants, Flood, Victims, drop, ribbon, rubble } from "./actors";
-import { BED, rescueVehicle, towRig } from "./cars";
+import { BED, type Door, rescueVehicle, towRig } from "./cars";
+import { BODY, type Board, Motion, Planner, paceOf } from "./drive";
+import { Boarding, type Group, type Stand, tally } from "./boarding";
 import { Hubs } from "./hubs";
 import { advice, walkOf } from "../hubs";
 import { type City, LAKE, Polyline, buildCity } from "./city";
@@ -25,7 +28,7 @@ import { Spray } from "./spray";
 import { Station } from "./station";
 import { critical, type Critical } from "./critical";
 import { clouds, ripples } from "./textures";
-import type { Cam, Hour, Hud, Phase, SceneData, TeamHud, Toast } from "./types";
+import type { Cam, Dash, Hour, Hud, Phase, SceneData, TeamHud, Toast } from "./types";
 
 export interface Screens { box: HTMLElement; pip: HTMLCanvasElement; map: HTMLCanvasElement }
 export interface Events { onHud(h: Hud): void; onToast(t: Omit<Toast, "id">): void; /** máy chậm nên đã tự bỏ bớt kỹ thuật */ onFx(f: FxSet): void }
@@ -46,8 +49,11 @@ const SENSOR = { top: "#02060d", low: "#071826" }; // bầu trời khi khu vực
 type Input = { x: number; y: number; up: number; boost: boolean };
 /** Một ảnh UAV thật gắn vào đoạn đường `edge`; `at` là nơi đặt trong cảnh. */
 interface Shot { i: number; edge: number; at: THREE.Vector3; shut: boolean; seen: boolean }
+const LAPSE = { road: 6, back: 3.5, turn: 2 }; // xem gần một xe thì hình chạy nhanh gấp mấy lần ngoài đời
 const HOLD = 2.4; // mỗi ảnh UAV hiện ít nhất chừng này giây
-interface Car { g: THREE.Group; track?: Track; line?: Polyline; yaw: number; side: number; served: number; load: number; moved: number; slip: number; tag: HTMLElement; rig?: THREE.Group }
+interface Car { g: THREE.Group; track?: Track; line?: Polyline; yaw: number; served: number; load: number; /** số người thật sự đang ở trên xe lúc này */ aboard: number; moved: number; slip: number; boarding?: Board & { done: number; down: boolean }; tag: HTMLElement; rig?: THREE.Group; motion?: Motion; /** hướng camera nhìn theo, đứng yên lúc xe lùi và quay đầu */ look: number; steer: number; spot: THREE.Mesh; /** nhóm vừa về trạm, hiện ra khi đã xuống xe hết */ home?: { stop: number; crowd: THREE.Object3D | null; spots: Stand[] }; group?: { stop: number; stands: Stand[] } }
+/** Phần chung của đèn, cửa và bánh lái trên mô hình xe. */
+interface Rigging { back: THREE.MeshStandardMaterial; stop: THREE.MeshStandardMaterial; steer: THREE.Group[]; open(k: number): void; doors: Door; riders: THREE.Mesh[] }
 /** Nhóm đang đi bộ tới điểm tập kết trong mốc này. */
 interface March { i: number; line: Polyline; minutes: number; hub: string; told: boolean }
 
@@ -88,6 +94,7 @@ export class MissionEngine {
   private focus: { t: Target; at: THREE.Vector3; pos: THREE.Vector3; cut: number; back: Cam } | null = null;
   private pools: { id: number; at: THREE.Vector3; el: HTMLElement }[] = []; // nhãn các vùng ngập sâu nhất
   private stations: Station[] = []; private hubs = new Hubs(); private marches: March[] = []; private paths: THREE.Group | null = null; private posts: { at: THREE.Vector3; el: HTMLElement }[] = [];
+  private planner: Planner; private boarding: Boarding; private tempo = 2;
   private marks: { name: string; at: THREE.Vector3 }[] = [];
   private hub = new THREE.Vector3(); // giữa các điểm cần cứu và căn cứ, nơi góc toàn cảnh nhìn vào
   private walk = 0; private anchor = new THREE.Vector3(); private yaw = 0; private lift = 0;
@@ -142,6 +149,8 @@ export class MissionEngine {
     this.lidar = new Lidar(this.field);
     this.scene.add(this.sky, this.hemi, this.sun, this.sun.target, this.lake, this.flood.mesh, this.lidar.points, this.ants.points, this.spray.group, this.hubs.group);
 
+    this.boarding = new Boarding(this.field); this.scene.add(this.boarding.group);
+    this.planner = new Planner({ roads: graph.edges.map((e, i) => ({ u: e.u, v: e.v, width: e.width, pts: this.lines[i].pts.map((p): [number, number] => [p.x, p.z]) })), ground: (x, z) => (this.field.height(x, z) > 0 || this.field.wet(x, z) ? 2 : this.field.free(x, z) ? 1 : 0) });
     const first = run.epochs[0];
     // Các đội xuất phát từ mấy nút đường chung; nút của đội đầu tiên là trạm chỉ huy.
     run.stations.forEach((n, i) => {
@@ -184,7 +193,10 @@ export class MissionEngine {
     run.teams.forEach((t, k) => {
       const g = rescueVehicle(t.vehicle); fuse(g, g.userData.riders); g.scale.setScalar(1.25); this.scene.add(g);
       const ring = new THREE.Mesh(new THREE.RingGeometry(3.3, 3.8, 48).rotateX(-Math.PI / 2).translate(0, 0.35, 0), new THREE.MeshBasicMaterial({ color: TEAM_TONES[k], transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.layers.set(1); g.add(ring);
-      this.cars.push({ g, yaw: 0, side: 1.2 + (k >> 1) * 2.6, served: 0, load: 0, moved: 0, slip: 0, tag: null as unknown as HTMLElement });
+      const reach = (BODY[t.vehicle] ?? BODY.pickup).reach * 0.45 + 1.6, tip = new THREE.CircleGeometry(1.1, 3).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(reach, 0, 0.4); // vòng mũi tên đánh dấu điểm quay đầu
+      const spot = new THREE.Mesh(mergeGeometries([new THREE.RingGeometry(reach - 0.35, reach + 0.35, 48, 1, 0, 5).rotateX(-Math.PI / 2), tip])!, new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); spot.layers.set(1); spot.visible = false; this.scene.add(spot);
+      this.tag("Điểm quay đầu", spot.position, "turn3d", () => spot.visible, 500, () => this.setCam(`team:${k}`));
+      this.cars.push({ g, yaw: 0, look: 0, steer: 0, spot, served: 0, load: 0, aboard: 0, moved: 0, slip: 0, tag: null as unknown as HTMLElement });
       if (t.vehicle === "boat" && run.schema === 4) { const rig = towRig(), truck = rig.children[0]; fuse(truck, truck.userData.riders); fuse(rig); rig.scale.setScalar(1.25); this.scene.add(rig); this.cars[k].rig = rig; }
       const el = this.cars[k].tag = this.tag(run.vehicles[t.vehicle], g.position, "team3d", () => this.phase !== "ready" && this.phase !== "scan" && this.cam !== `team:${k}`, 1600, () => this.setCam(`team:${k}`));
       el.style.setProperty("--tone", TEAM_TONES[k]);
@@ -231,7 +243,7 @@ export class MissionEngine {
   restart() {
     this.phase = "ready"; this.epoch = 0; this.time = 0; this.told3 = -1; this.mark = null; this.keys.clear(); this.clock = this.minute = 0; this.reveal = -1; this.bright = 0; this.iter = -1;
     this.field.reset(); this.disasters.reset(); this.seenRoads.clear(); this.shots.forEach((s) => { s.seen = false; }); this.waitShots = []; this.shot = null; this.clear();
-    this.victims.forEach((v) => v.reset()); this.cars.forEach((c) => { c.served = c.load = c.moved = c.slip = 0; }); this.stations.forEach((s) => s.reset()); this.load();
+    this.victims.forEach((v) => v.reset()); this.cars.forEach((c) => { c.served = c.load = c.moved = c.slip = 0; c.home = undefined; }); this.stations.forEach((s) => s.reset()); this.load();
     this.passages.reset(); this.layer = true; this.latest = null; this.goals = []; this.fleet.reset();
     this.enter(0); this.flood.set(this.run.epochs[0].edges, true, this.banks());
     this.focus = null; this.cam = "uav"; this.showcase(true); this.aim(); this.jump();
@@ -424,8 +436,16 @@ export class MissionEngine {
     const trace = this.result.trace ?? [], all: number[][] = [];
     this.kept = trace.map((s) => { for (const o of s.found) { if (all.some((b) => b.every((v, k) => v <= o[k]))) continue; for (let k = all.length - 1; k >= 0; k--) if (o.every((v, q) => v <= all[k][q])) all.splice(k, 1); all.push(o); } return all.length; });
     const tracks = buildTracks(this.run, this.graph, e, this.result.plans[0]), next = this.run.epochs[i + 1];
-    this.length = next ? next.t - e.t : Math.max(...tracks.map((t) => t.time));
-    this.cars.forEach((c, k) => { c.track = tracks[k]; const pts = tracks[k].path.map((p) => this.vec(p)); c.line = pts.length > 1 ? new Polyline(pts) : undefined; if (!c.line) c.g.position.copy(pts[0]); c.served = 0; c.load = tracks[k].load; });
+    const cut = next ? next.t - e.t : 1e9, doors = new Map<string, number>();
+    // Hai xe cùng đỗ một chỗ: xe tới sau dừng phía sau xe tới trước.
+    const size = (k: number) => (BODY[this.run.teams[k].vehicle] ?? BODY.pickup).len, parks = tracks.map((tr) => tr.stops.map((s) => { const c = s.leg.p.at(-1); return { node: s.node ?? (c === undefined ? -1 : c > 0 ? this.graph.edges[c - 1].v : this.graph.edges[-c - 1].u), from: s.arrive, to: s.leave + 0.5 }; }));
+    const back = (k: number, i: number) => { const a = parks[k][i]; return a && a.node >= 0 ? parks.reduce((n, l, j) => (j !== k && l.some((b) => b.node === a.node && (b.from < a.from || (b.from === a.from && j < k)) && b.to > a.from) ? n + (size(j) + size(k)) / 2 + 2 : n), 0) : 0; };
+    this.cars.forEach((c, k) => {
+      const v = this.run.teams[k].vehicle, tr = tracks[k], pts = tr.path.map((p) => this.vec(p)), key = String(tr.path[0]), slot = doors.get(key) ?? 0; doors.set(key, slot + 12); // hai xe cùng trạm thì đỗ nối đuôi nhau
+      c.motion = this.planner.plan(tr, [pts[0].x, pts[0].z], v, (id, x) => paceOf(this.run, this.graph, e, id, x), cut, i ? { x: c.g.position.x, z: c.g.position.z, yaw: c.yaw } : undefined, i ? 0 : slot, (q) => back(k, q));
+      c.track = tr; c.line = pts.length > 1 ? new Polyline(pts) : undefined; c.served = 0; c.load = tr.load; c.slip = 0; c.group = undefined; this.arrive(c); if (!i) c.yaw = c.look = c.motion.at(0).yaw;
+    });
+    this.length = next ? cut : Math.max(...this.cars.map((c) => c.motion!.end)); this.tempo = 2;
     const wait = waiting(e); this.victims.forEach((v, k) => { v.left = wait[k]; if (v.hub && v.left) v.found = true; }); this.hubs.set(this.run, e, (n) => this.nodeAt(n)); this.marchOut(e, wait);
     this.minute = this.linger = 0; this.iter = -1; this.placeCars(0, 0); this.load();
   }
@@ -605,9 +625,9 @@ export class MissionEngine {
     this.ants.follow(trace[i].tried.flatMap(lay));
   }
   private drive(go: number, dt: number) {
-    // Đi theo một đội thì thời gian chạy chậm lại khi xe lăn bánh, nhanh lên khi đội đang cứu hộ tại chỗ.
-    const mine = this.cam.startsWith("team:") ? this.cars[+this.cam.slice(5)] : null, seg = mine?.track && poseAt(mine.track, this.minute).seg, pace = mine ? (seg && seg.kind !== "serve" ? 6.5 : 1.1) : 2;
-    this.minute = Math.min(this.length, this.minute + (go / pace) * this.speed);
+    const want = this.lapse(); this.tempo = want > this.tempo ? want : this.tempo + (want - this.tempo) * (1 - Math.exp(-dt * 5)); // chậm lại ngay, nhanh lên từ từ
+    let to = this.minute + (go / this.tempo) * this.speed; const mine = this.cam.startsWith("team:") ? this.cars[+this.cam.slice(5)].motion?.boards.find((b) => b.t0 > this.minute) : undefined; if (mine) to = Math.min(to, mine.t0 + 1e-4); // tua nhanh cũng không nhảy qua lúc người bắt đầu lên xe
+    this.minute = Math.min(this.length, to);
     this.placeCars(this.minute, dt); this.relay();
     if (this.minute < this.length) return;
     if (this.epoch + 1 < this.run.epochs.length) return this.go("incident");
@@ -623,8 +643,8 @@ export class MissionEngine {
     this.told3 = now;
   }
   /** Xuồng nổi chỉ vào tới mép nước chứ không leo lên bờ: phải lùi hay tiến bao nhiêu mét để còn ở chỗ đủ nước. */
-  private ashore(line: Polyline, s: number) {
-    const p = new THREE.Vector3(), wet = (d: number) => { if (s + d < 0 || s + d > line.length) return false; line.pose(s + d, 0, p); return this.flood.at(p.x, p.z) >= 0.3; };
+  private ashore(m: Motion, t: number) {
+    const wet = (d: number) => { const p = m.beside(t, d); return this.flood.at(p.x, p.z) >= 0.3; };
     for (let d = 0; d <= 60; d += 1.5) { if (wet(-d)) return -d; if (wet(d)) return d; }
     return 0;
   }
@@ -639,7 +659,7 @@ export class MissionEngine {
         const v = this.victims[s.handover], n = -s.took; v.found = true; v.left += n; c.moved += n; this.toast({ text: `${who} đưa ${n} người tới ${this.place(s.handover)}, chờ xe chở về trạm`, tone: "good" });
       } else if (s.site == null) {
         const n = -s.took, base = this.depot(c.line, s); c.moved += n;
-        if (n) { base.welcome(n); if (n > 1) this.toast({ text: `${who} đã đưa ${n} người về ${base.name.toLowerCase()}`, tone: "good" }); }
+        if (n) { this.arrive(c); const w = base.welcome(n), i = c.track!.stops.indexOf(s); c.home = { stop: i, ...w }; if (w.crowd) w.crowd.visible = !c.motion?.boards.some((b) => b.stop === i && b.t1 > t); if (n > 1) this.toast({ text: `${who} đã đưa ${n} người về ${base.name.toLowerCase()}`, tone: "good" }); }
       } else {
         const v = this.victims[s.site]; v.found = true; v.left -= s.took;
         if (s.took > 1 || v.saved) this.toast({ text: v.left ? `${who} đã đầy, đón ${s.took} người, còn ${v.left} người chờ` : `${who} đã đón ${s.took} người${v.hub ? ` ở ${this.place(s.site)}` : s.took < v.count ? " cuối cùng ở điểm này" : ""}`, tone: "good" });
@@ -648,22 +668,65 @@ export class MissionEngine {
     }
   }
   private placeCars(t: number, dt: number) {
-    const a = new THREE.Vector3(), b = new THREE.Vector3(); this.walkers(t);
-    this.settle(t);
+    this.walkers(t); this.settle(t); const on = this.phase === "drive";
     this.cars.forEach((c, k) => {
-      if (!c.track) return;
-      const p = poseAt(c.track, t), boat = this.run.teams[k].vehicle === "boat", towed = !!c.rig && !p.afloat;
-      if (c.line) {
-        let s = (p.metres / (c.track.cum[c.track.cum.length - 1] || 1)) * c.line.length; const bend = 5; // bo góc cua bằng cách lấy trung bình trước sau
-        if (c.rig) { const to = towed ? 0 : this.ashore(c.line, s); c.slip += (to - c.slip) * (dt ? 1 - Math.exp(-dt * 2.5) : 1); s += c.slip; }
-        c.line.pose(s - bend, c.side, a); c.line.pose(s + bend, c.side, b);
-        const yaw = a.distanceTo(b) > 1 ? Math.atan2(-(b.z - a.z), b.x - a.x) : c.yaw, turn = Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw));
-        c.yaw += turn * (dt ? 1 - Math.exp(-dt * 5) : 1); c.line.pose(s, c.side, c.g.position); c.g.position.lerp(a.lerp(b, 0.5), 0.6);
-        if (this.routes[k]) this.routes[k].userData.uniforms.passed.value = this.phase === "drive" ? s - 3 : -1;
-      }
+      const m = c.motion; if (!c.track || !m) return;
+      const p = poseAt(c.track, t), boat = this.run.teams[k].vehicle === "boat", towed = !!c.rig && !p.afloat, now = m.at(t), ease = dt ? 1 - Math.exp(-dt * 12) : 1, rig = c.g.userData as Rigging;
+      if (c.rig) { const to = towed ? 0 : this.ashore(m, t); c.slip += (to - c.slip) * (dt ? 1 - Math.exp(-dt * 2.5) : 1); }
+      const at = Math.abs(c.slip) > 0.5 ? m.beside(t, c.slip) : now; c.g.position.x = at.x; c.g.position.z = at.z;
+      c.yaw += Math.atan2(Math.sin(now.yaw - c.yaw), Math.cos(now.yaw - c.yaw)) * ease; if (now.moving && now.mode === "road") c.look = now.yaw;
+      if (c.line && this.routes[k]) this.routes[k].userData.uniforms.passed.value = on ? (now.d / (c.track.cum.at(-1) || 1)) * c.line.length - 3 : -1;
       c.g.rotation.y = c.yaw; c.g.position.y = !boat ? 0 : towed ? BED * 1.25 : this.flood.at(c.g.position.x, c.g.position.z) - 0.1;
-      if (towed) { c.rig!.position.copy(c.g.position).setY(0); c.rig!.rotation.y = c.yaw; } // hạ xuồng xong thì xe kéo đỗ lại ở bến
+      const body = BODY[towed ? "rig" : this.run.teams[k].vehicle] ?? BODY.pickup; c.steer += (THREE.MathUtils.clamp(Math.atan(now.bend * body.base) * now.gear, -0.6, 0.6) - c.steer) * ease;
+      let lamps = rig;
+      if (towed) { // hạ xuồng xong thì xe kéo đỗ lại ở bến; rơ moóc gập theo đầu kéo khi vào cua
+        const r = c.rig!, truck = r.children[0], dx = now.tx - at.x, dz = now.tz - at.z, cos = Math.cos(c.yaw), sin = Math.sin(c.yaw); r.position.copy(c.g.position).setY(0); r.rotation.y = c.yaw;
+        truck.position.set((dx * cos - dz * sin) / 1.25, 0, (dx * sin + dz * cos) / 1.25); truck.rotation.y = now.tyaw - now.yaw; lamps = truck.userData as Rigging;
+      }
+      lamps.steer.forEach((w) => { w.rotation.y = c.steer; }); lamps.back.emissiveIntensity = on && now.gear < 0 && now.mode !== "road" ? 3 : 0; lamps.stop.emissiveIntensity = on && now.braking ? 2.4 : 0.25;
+      const turn = on ? m.turns.find((q) => t > q.t0 - 0.4 && t < q.t1 && !m.board(t)) : undefined; c.spot.visible = !!turn && c.g.visible; if (turn) { c.spot.position.set(turn.x, (boat ? this.flood.at(turn.x, turn.z) : 0) + 0.3, turn.z); c.spot.rotation.y = t * 9; }
     });
+    this.embark(t);
+  }
+  /** Người đang lên và xuống xe ở phút này. Số người ở chỗ chờ và trên xe đổi theo từng người một. */
+  private embark(t: number) {
+    const groups: Group[] = []; this.victims.forEach((v) => { v.show = null; });
+    this.cars.forEach((c, k) => {
+      const rig = c.g.userData as Rigging, b = this.phase === "drive" ? c.motion?.board(t) : undefined; let aboard = c.load;
+      if (!b || !c.track) { rig.open(0); if (c.home?.crowd && !c.home.crowd.visible) this.arrive(c); }
+      else {
+        const s = c.track.stops[b.stop], n = Math.abs(b.n), down = b.n < 0, q = (t - b.t0) / (b.t1 - b.t0), settled = t >= s.leave, { gone, done } = tally(q, n), v = s.site != null ? this.victims[s.site] : s.handover != null ? this.victims[s.handover] : undefined;
+        if (v) { v.found = true; const base = settled ? v.left + b.n : v.left; if (c.group?.stop !== b.stop) c.group = { stop: b.stop, stands: Array.from({ length: n }, (_, i) => v.slot(Math.max(0, down ? base + i : base - 1 - i))) }; if (!down) v.show = base - gone; else if (settled) v.show = base; }
+        // Camera dạt sang bên có người để thấy rõ cửa xe và người bước lên.
+        const stands = v ? c.group!.stands : c.home?.stop === b.stop ? c.home.spots : []; if (stands.length) c.look = c.yaw + (c.g.worldToLocal(stands[0].at.clone()).z < 0 ? -0.95 : 0.95); rig.open(THREE.MathUtils.smoothstep(Math.min(q, 1 - q), 0, 0.06));
+        groups.push({ car: c.g, door: rig.doors, q, down, stands }); aboard = s.load - s.took + (down ? -gone : done);
+        const el = `${this.run.vehicles[this.run.teams[k].vehicle]}: ${down ? "xuống" : "lên"} ${done}/${n}`; if (c.tag.textContent !== el) c.tag.textContent = el; c.boarding = { ...b, done, down };
+      }
+      if (!b && c.boarding) { c.boarding = undefined; c.look = c.yaw; this.load(); }
+      c.aboard = aboard; rig.riders.forEach((r, i) => { r.visible = i < aboard; });
+    });
+    this.boarding.update(groups, this.time + t * 60);
+  }
+  /** Cho hiện nhóm vừa về trạm, khi họ đã xuống xe xong hoặc khi phần đó bị bỏ qua. */
+  private arrive(c: Car) { if (c.home?.crowd) c.home.crowd.visible = true; c.home = undefined; }
+  /** Một phút mô phỏng chiếu trong mấy giây. Xe đang chạy thì nhanh gấp 6 lần thật, lùi và quay đầu thì chậm hơn để nhìn rõ, lúc sơ cứu tại chỗ thì tua nhanh. */
+  private lapse(): number {
+    let k = this.cam.startsWith("team:") ? +this.cam.slice(5) : -1;
+    if (k < 0 && this.focus && ["site", "hub", "base"].includes(this.focus.t.kind)) { const at = this.focus.at; k = this.cars.findIndex((c) => c.motion?.board(this.minute) && Math.hypot(c.g.position.x - at.x, c.g.position.z - at.z) < 45); }
+    const m = k < 0 ? undefined : this.cars[k].motion; if (!m) return 2;
+    const b = m.board(this.minute); if (b) return (4 + 1.3 * Math.abs(b.n)) / (b.t1 - b.t0);
+    const now = m.at(this.minute); return now.moving || now.mode !== "road" ? (60 * now.rate) / LAPSE[now.mode] : 1.1;
+  }
+  /** Đồng hồ tốc độ của xe đang được theo dõi. */
+  private dash(): Dash | null {
+    if (!this.cam.startsWith("team:") || this.phase !== "drive") return null;
+    const k = +this.cam.slice(5), c = this.cars[k], m = c.motion, v = this.run.teams[k].vehicle; if (!m || !c.track) return null;
+    const now = m.at(this.minute), tow = !!c.rig && !poseAt(c.track, this.minute).afloat, kind = tow ? "rig" : v, body = BODY[kind] ?? BODY.pickup, e = this.graph.edges[now.edge], p = paceOf(this.run, this.graph, this.now, now.edge, tow ? "pickup" : v), busy = now.moving || now.mode !== "road";
+    const turn = m.turns.find((q) => this.minute >= q.t0 && this.minute < q.t1), width = `lòng đường ${num(e.width)} m`, b = c.boarding;
+    const note = b ? (b.down ? `Đang cho người xuống: ${b.done}/${-b.n}` : `Đang đón người lên: ${b.done}/${b.n}`) : !busy ? "Đang dừng"
+      : turn ? (turn.kind === "side" ? "Quay đầu: lùi vào đường nhánh rồi tiến ra" : v === "motorbike" ? "Quay đầu tại chỗ" : "Quay đầu: tiến, lùi từng nhịp") : now.mode === "back" ? `Đang lùi: ${width}, không đủ chỗ quay đầu`
+      : p.why.length ? `Đi cẩn thận: ${p.why.map((w) => w.toLowerCase()).join(", ")}` : v === "boat" && !tow ? "Chạy trên vùng ngập" : e.width < 4 || ["service", "path", "living_street"].includes(e.cls) ? `Đường hẹp, ${width}, đi chậm` : `Đường thông thoáng, ${width}`;
+    return { team: k, kmh: busy ? now.kmh : 0, top: body.top, limit: !busy ? null : now.mode === "turn" ? body.crawl : now.mode === "back" ? body.back : p.kmh, state: !busy ? "stop" : now.gear < 0 ? "back" : now.mode === "turn" ? "turn" : p.why.length ? "care" : "go", note, lapse: busy ? (LAPSE[now.mode] * this.speed) : null };
   }
 
   private place(site: number) { const g = this.run.sites[site]; return `điểm tập kết ${hubName(this.run, g.node)}`; }
@@ -677,7 +740,7 @@ export class MissionEngine {
   }
   /** Cập nhật số người đi cùng từng đội trên nhãn và trên xe. */
   private load() {
-    this.cars.forEach((c, k) => { const n = c.load, name = this.run.vehicles[this.run.teams[k].vehicle]; c.tag.textContent = n ? `${name}, ${n}/${this.run.teams[k].seats} chỗ` : name; (c.g.userData.riders as THREE.Mesh[]).forEach((r, i) => { r.visible = i < n; }); });
+    this.cars.forEach((c, k) => { const n = c.load, name = this.run.vehicles[this.run.teams[k].vehicle]; c.tag.textContent = n ? `${name}, ${n}/${this.run.teams[k].seats} chỗ` : name; });
   }
 
   // ---------- Hình ảnh ----------
@@ -765,7 +828,7 @@ export class MissionEngine {
   private track(v: Cam, out: THREE.Vector3): number | null {
     if (v === "street") { const y = this.street.pose(this.walk, 1.2, out); out.y = 2.8 + this.flood.at(out.x, out.z); return y; }
     if (v === "uav") { out.copy(this.drone.g.position); out.y = this.drone.alt; return this.drone.heading; }
-    if (v.startsWith("team:")) { const c = this.cars[+v.slice(5)]; out.copy(c.g.position); out.y += 2; return c.yaw; }
+    if (v.startsWith("team:")) { const c = this.cars[+v.slice(5)]; out.copy(c.g.position); out.y += 2; return c.look; }
     return null;
   }
   private framing(v: Cam): [THREE.Vector3, THREE.Vector3] {
@@ -787,7 +850,7 @@ export class MissionEngine {
     const cam = this.camera.position, target = this.controls.target, next = new THREE.Vector3(), yaw = this.track(this.cam, next);
     cam.y -= this.lift;
     if (yaw !== null) {
-      const turn = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-dt * 3.2)), carry = (p: THREE.Vector3) => p.sub(this.anchor).applyAxisAngle(UP, turn).add(next);
+      const turn = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-dt * (this.cam.startsWith("team:") ? 2 : 3.2))), carry = (p: THREE.Vector3) => p.sub(this.anchor).applyAxisAngle(UP, turn).add(next);
       if (this.fly) { carry(this.fly.toPos); carry(this.fly.toTarget); } else { carry(cam); carry(target); }
       this.anchor.copy(next); this.yaw += turn;
     }
@@ -833,12 +896,12 @@ export class MissionEngine {
     const people = (l: number[]) => l.reduce((n, s) => n + (this.victims[s].hub ? 0 : this.run.sites[s].people), 0), e = this.now, found = this.victims.map((v, i) => (v.found ? i : -1)).filter((i) => i >= 0);
     const teams: TeamHud[] = this.cars.map((c, k) => {
       const p = c.track && poseAt(c.track, this.minute), busy = !!c.track?.stops.length || c.load > 0;
-      return { load: c.load, seats: this.run.teams[k].seats, people: c.moved, doing: !p || p.finished ? (busy ? "done" : "wait") : (p.seg?.kind === "wait" ? "hold" : p.seg?.kind ?? "go"), tow: !!p?.seg?.tow, site: p?.seg?.site, again: !!p?.seg?.again, back: !c.load };
+      return { load: c.aboard, seats: this.run.teams[k].seats, people: c.moved, doing: !p || p.finished ? (busy ? "done" : "wait") : (p.seg?.kind === "wait" ? "hold" : p.seg?.kind ?? "go"), tow: !!p?.seg?.tow, site: p?.seg?.site, again: !!p?.seg?.again, board: c.boarding && { down: c.boarding.down, done: c.boarding.done, of: Math.abs(c.boarding.n) }, back: !c.load };
     });
     this.ev.onHud({
       phase: this.phase, epoch: this.epoch, cam: this.cam, auto: this.auto, scanned: this.reveal >= 0 ? 1 : this.field.done, sites: found.length, people: people(found), hazards: Object.fromEntries((Object.keys(KINDS) as Kind[]).map((k) => [k, this.disasters.spots.filter((s) => s.kind === k && s.seen).length])) as Record<Kind, number>,
       alt: this.drone.alt, iter: Math.max(0, this.iter), iters: (this.result.trace?.length ?? 1) - 1, kept: this.kept[Math.max(0, this.iter)] ?? 0,
-      playing: this.playing, time: this.time, byHand: this.byHand, minute: e.t + this.minute, saved: this.victims.reduce((n, v) => n + (v.hub ? 0 : v.count - v.left), 0), teams, home: this.home, shore: this.shore, focus: this.brief(), shot: this.shot, shots: this.shots.filter((s) => s.seen).length,
+      playing: this.playing, time: this.time, byHand: this.byHand, minute: e.t + Math.min(this.minute, Math.max(...this.cars.map((c) => c.track?.time ?? 0), this.run.epochs[this.epoch + 1] ? this.length : 0)), dash: this.dash(), saved: this.victims.reduce((n, v) => n + (v.hub ? 0 : v.count - v.left), 0), teams, home: this.home, shore: this.shore, focus: this.brief(), shot: this.shot, shots: this.shots.filter((s) => s.seen).length,
       fleet: { smart: !!this.fleet.guide, size: this.fleet.size, lead: this.fleet.lead, jobs: this.fleet.active.map((_, i) => this.fleet.job(i)) }, lanes: { done: this.passages.done.size, total: this.passages.ids.length, latest: this.latest && this.time - this.latest.t < 6 ? this.latest.id : null }, layer: this.layer,
     });
   }

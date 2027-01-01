@@ -134,7 +134,7 @@ export function person(R: () => number, call: boolean): THREE.BufferGeometry {
     const arm = new THREE.CapsuleGeometry(0.05, 0.5, 3, 6);
     bits.push(part(new THREE.CapsuleGeometry(0.075, 0.6, 3, 6).translate(0, 0.42, s * 0.1), "#2c3440"), part(call ? arm.translate(0, 0.3, 0).rotateX(s * (0.3 + R() * 0.7)).translate(0, 1.35, s * 0.2) : arm.rotateX(s * -0.12).translate(0, 1.08, s * 0.25), "#d9a27a"));
   }
-  return mergeGeometries(bits)!;
+  const all = mergeGeometries(bits)!; all.userData.shirt = shirt; return all;
 }
 
 /** Nhóm người chờ cứu, kèm cột sáng để thấy từ xa. */
@@ -144,6 +144,8 @@ export class Victims {
   found = false; left: number;
   get saved() { return !this.left; }
   private readonly spot: THREE.Vector3; private bodies: number; walking = false;
+  /** Số người còn thấy ở chỗ chờ khi có nhóm đang lên hoặc xuống xe; null là thấy đủ. */
+  show: number | null = null;
   /** `hub`: bến của xuồng, lúc đầu chưa có ai; người ở đó là người xuồng vừa đưa lên bờ. */
   constructor(readonly at: THREE.Vector3, readonly count: number, seed: number, readonly hub = false) {
     this.left = hub ? 0 : count; this.spot = at.clone(); this.bodies = count = hub ? 12 : count;
@@ -158,11 +160,13 @@ export class Victims {
   }
   /** Dời cả nhóm tới chỗ mới khi họ đi bộ tới điểm tập kết. */
   move(p: THREE.Vector3, walking: boolean) { this.at.copy(p); this.g.position.copy(p); this.walking = walking; }
-  reset() { this.found = false; this.left = this.hub ? 0 : this.count; this.move(this.spot, false); }
+  /** Chỗ đứng, hướng, cỡ và màu áo của người thứ i. */
+  slot(i: number) { const o = this.people.children[i % this.bodies] as THREE.Mesh; return { at: o.position.clone().setY(0).add(this.at), yaw: o.rotation.y, size: o.scale.x, shirt: o.geometry.userData.shirt as string }; }
+  reset() { this.show = null; this.found = false; this.left = this.hub ? 0 : this.count; this.move(this.spot, false); }
   update(time: number, cam: THREE.Vector3) {
-    this.g.visible = this.found && (!this.hub || this.left > 0); this.people.visible = !this.saved && cam.distanceTo(this.at) < 420;
+    this.g.visible = this.found && (!this.hub || this.left > 0 || !!this.show); this.people.visible = (!this.saved || !!this.show) && cam.distanceTo(this.at) < 420;
     const c = this.saved ? "#27c46b" : "#ff7a1a"; this.pole.material.color.set(c); this.pad.material.color.set(c); this.pole.material.opacity = this.saved ? 0.07 : 0.2 + 0.08 * Math.sin(time * 3); this.pad.scale.setScalar(this.saved ? 1 : 1 + 0.25 * ((time * 0.8) % 1));
-    if (this.people.visible) this.people.children.forEach((p, i) => { p.visible = i < Math.min(this.left, this.bodies); p.position.y = Math.max(0, Math.sin(time * (this.walking ? 9 : 5) + i * 1.7)) * (this.walking ? 0.12 : 0.22); p.rotation.z = Math.sin(time * 4 + i) * 0.06; });
+    if (this.people.visible) this.people.children.forEach((p, i) => { p.visible = i < Math.min(this.show ?? this.left, this.bodies); p.position.y = Math.max(0, Math.sin(time * (this.walking ? 9 : 5) + i * 1.7)) * (this.walking ? 0.12 : 0.22); p.rotation.z = Math.sin(time * 4 + i) * 0.06; });
   }
 }
 

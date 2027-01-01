@@ -5,6 +5,8 @@ import type { ScanField } from "./scan";
 import { rng } from "./textures";
 import type { SceneData } from "./types";
 
+/** Chỗ đứng của một người trong sân trạm. */
+export interface Arrival { at: THREE.Vector3; yaw: number; size: number; shirt: string }
 /** Trạm nơi các đội xuất phát và đưa người về: lều, cột cờ, bảng tên, cột sáng. Nút đường là `node`. */
 export class Station {
   readonly g = new THREE.Group(); readonly at: THREE.Vector3; people = 0;
@@ -47,15 +49,15 @@ export class Station {
     return out;
   }
   /** Thêm người vừa được đưa về, đứng quanh sân trước lều. */
-  welcome(n: number) {
-    const R = rng(this.people * 7 + 3), bits: THREE.BufferGeometry[] = [], away = this.door.clone().sub(this.at).setY(0).normalize();
+  welcome(n: number): { crowd: THREE.Mesh | null; spots: Arrival[] } {
+    const spots: Arrival[] = [], R = rng(this.people * 7 + 3), bits: THREE.BufferGeometry[] = [], away = this.door.clone().sub(this.at).setY(0).normalize();
     for (let i = this.people, tries = 0; bits.length < n && tries < 600; tries++, i++) {
       const a = i * 2.4, r = 3.2 + Math.sqrt(i) * 0.75, x = this.at.x + away.x * 4.6 + Math.cos(a) * (r - 3), z = this.at.z + away.z * 4.6 + Math.sin(a) * (r - 3), back = (x - this.at.x) * away.x + (z - this.at.z) * away.z;
       if (back < 2.6 || (tries < 400 && this.field.height(x, z) > 0)) continue;
-      bits.push(person(R, false).rotateY(R() * 6.3).scale(1.35, 1.35, 1.35).translate(x, 0.12, z));
+      const one = person(R, false), yaw = R() * 6.3; spots.push({ at: new THREE.Vector3(x, 0.12, z), yaw, size: 1.35, shirt: one.userData.shirt }); bits.push(one.rotateY(yaw).scale(1.35, 1.35, 1.35).translate(x, 0.12, z));
     }
-    this.people += n; if (!bits.length) return;
-    const o = new THREE.Mesh(mergeGeometries(bits)!, this.cloth); o.castShadow = true; this.crowd.push(o); this.g.parent?.add(o);
+    this.people += n; if (!bits.length) return { crowd: null, spots };
+    const o = new THREE.Mesh(mergeGeometries(bits)!, this.cloth); o.castShadow = true; this.crowd.push(o); this.g.parent?.add(o); return { crowd: o, spots };
   }
   reset() { this.crowd.forEach((o) => { o.removeFromParent(); o.geometry.dispose(); }); this.crowd = []; this.people = 0; }
   update(time: number) {

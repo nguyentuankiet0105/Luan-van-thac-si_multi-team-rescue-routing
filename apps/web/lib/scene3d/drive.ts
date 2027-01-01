@@ -39,7 +39,7 @@ interface Sample { x: number; z: number; yaw: number; gear: 1 | -1; e: number; d
 /** Lúc người lên (`n` > 0) hoặc xuống (`n` < 0) ở lần dừng thứ `stop`, phút trong mốc. */
 export interface Board { t0: number; t1: number; n: number; stop: number }
 export interface Turn { t0: number; t1: number; x: number; z: number; kind: "arcs" | "side" }
-export interface Now { x: number; z: number; yaw: number; kmh: number; gear: 1 | -1; mode: Mode; edge: number; d: number; rate: number; moving: boolean; braking: boolean; tx: number; tz: number; tyaw: number }
+export interface Now { x: number; z: number; yaw: number; kmh: number; gear: 1 | -1; mode: Mode; edge: number; d: number; rate: number; /** độ cong của đường lăn bánh, 1/m */ bend: number; moving: boolean; braking: boolean; tx: number; tz: number; tyaw: number }
 
 const TAU = Math.PI * 2;
 export const norm = (a: number) => a - TAU * Math.round(a / TAU);
@@ -62,7 +62,7 @@ export class Motion {
     const l = this.list; let lo = 0, hi = l.length - 1;
     while (lo < hi) { const m = (lo + hi) >> 1; if (l[m].t <= t) lo = m + 1; else hi = m; }
     const b = l[lo], a = l[Math.max(0, lo - 1)], f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1, near = f < 0.5 ? a : b, moving = lo > 0 && t < b.t && b.s > a.s, turn = (p: number, q: number) => p + norm(q - p) * f;
-    return { x: mix(a.x, b.x, f), z: mix(a.z, b.z, f), yaw: turn(a.yaw, b.yaw), kmh: moving ? mix(a.v, b.v, f) * 3.6 : 0, gear: moving ? b.gear : 1, mode: moving ? b.mode : "road", edge: near.e, d: mix(a.d, b.d, f), rate: b.rate, moving, braking: !moving || b.v < a.v - 0.02, tx: mix(a.tx, b.tx, f), tz: mix(a.tz, b.tz, f), tyaw: turn(a.tyaw, b.tyaw) };
+    return { x: mix(a.x, b.x, f), z: mix(a.z, b.z, f), yaw: turn(a.yaw, b.yaw), kmh: moving ? mix(a.v, b.v, f) * 3.6 : 0, gear: t < b.t ? b.gear : 1, mode: t < b.t && lo ? b.mode : "road", bend: moving && b.s - a.s > 0.1 ? norm(b.yaw - a.yaw) / (b.s - a.s) : 0, edge: near.e, d: mix(a.d, b.d, f), rate: b.rate, moving, braking: !moving || b.v < a.v - 0.02, tx: mix(a.tx, b.tx, f), tz: mix(a.tz, b.tz, f), tyaw: turn(a.tyaw, b.tyaw) };
   }
   /** Vị trí lệch `off` mét so với chỗ đang đứng, dọc theo đường đã đi. */
   beside(t: number, off: number): { x: number; z: number } {
@@ -120,12 +120,12 @@ export class Planner {
   }
   private deep(b: Body) { return b.reach * 0.8 + b.base; }
 
-  /** Lập chuyển động của một đội trong một mốc. `cut`: phút mà mốc này kết thúc, `was`: chỗ và hướng xe đang đứng, `slot`: đỗ lùi lại mấy mét để không chồng lên xe khác. */
-  plan(track: Track, start: P, vehicle: string, pace: (e: number, vehicle: string) => Pace, cut = 1e9, was?: { x: number; z: number; yaw: number }, slot = 0): Motion {
+  /** Lập chuyển động của một đội trong một mốc. `cut`: phút mà mốc này kết thúc, `was`: chỗ và hướng xe đang đứng, `slot`: lúc đầu đỗ lùi lại mấy mét để không chồng lên xe khác; `back`: tới lần dừng nào thì phải dừng sớm mấy mét vì chỗ đó đang có xe. */
+  plan(track: Track, start: P, vehicle: string, pace: (e: number, vehicle: string) => Pace, cut = 1e9, was?: { x: number; z: number; yaw: number }, slot = 0, back: (stop: number) => number = () => 0): Motion {
     const m = new Motion(), { segs, stops } = track;
     const first = segs.findIndex((s) => s.p?.length), body = (tow?: boolean) => BODY[tow ? "rig" : vehicle] ?? BODY.pickup, ahead = (yaw: number, tow?: boolean) => ({ tyaw: yaw });
     let d = 0, extra = 0, held = -1; // giây người lên xuống phải lấn sang chặng sau
-    const hold = (t: number) => { const p = m.list.at(-1); if (p) m.list.push({ ...p, t, v: 0, rate: 1 }); };
+    const hold = (t: number) => { const p = m.list.at(-1); if (p) m.list.push({ ...p, t, v: 0, rate: 1, gear: 1, mode: "road" }); };
     const put = (x: number, z: number, yaw: number, e: number) => { const k = body(segs[Math.max(0, first)]?.tow).truck ?? 0; m.add(x, z, yaw, { e, ...ahead(yaw), tx: x + Math.cos(yaw) * k, tz: z - Math.sin(yaw) * k }); };
     if (first >= 0) {
       const s = segs[first], c = s.p![0], st: Step = { e: Math.abs(c) - 1, dir: c > 0 ? 1 : -1, from: s.at ?? 0 }, raw = this.walk(st, body(s.tow), 0), yaw = raw.length > 1 ? this.heading(raw) : 0, side = this.lane(st.e, body(s.tow));
@@ -152,7 +152,7 @@ export class Planner {
       hold(begin); const a = m.list.length - 1; if (extra) hold(begin); // điểm lặp lại để giữ xe đứng yên trong lúc người lên xuống
       const d0 = d, turns = m.turns.length;
       if (g.tow && m.list.length > 1 && segs[q - 1]?.kind === "launch") { const l = this.walk(steps[0], b, d), yaw = this.heading(l), p = m.list[a]; p.yaw = p.tyaw = yaw; p.tx = p.x + Math.cos(yaw) * 8; p.tz = p.z - Math.sin(yaw) * 8; } // xe kéo đã lùi xuống mép nước nên đầu xe hướng ra ngoài
-      d = this.leg(m, steps, b, d, (e) => pace(e, kind).shut, vehicle === "boat" && !g.tow);
+      d = this.leg(m, steps, b, d, (e) => pace(e, kind).shut, vehicle === "boat" && !g.tow, back(segs[q].index));
       // Mốc sau bắt đầu đúng chỗ thuật toán tính ở phút `cut`, nên chặng bị cắt được chia làm hai phần khớp giờ riêng.
       const caps = (e: number) => pace(e, kind).kmh / 3.6, free = g.at !== undefined && g.t0 <= 0; let mid = -1;
       if (cut > begin + 0.02 && cut < t1 - 0.02) {
@@ -171,7 +171,7 @@ export class Planner {
   }
 
   /** Dựng đường xe lăn của một chặng, kể cả lùi và quay đầu. */
-  private leg(m: Motion, steps: Step[], b: Body, d: number, shut: (e: number) => boolean, water: boolean): number {
+  private leg(m: Motion, steps: Step[], b: Body, d: number, shut: (e: number) => boolean, water: boolean, early = 0): number {
     let run: Raw[] = [], gear: 1 | -1 = 1; const cur = () => m.list.at(-1)!;
     const lay = (mode?: Mode) => { if (run.length > 1) this.lay(m, run, gear, mode ?? (gear < 0 ? "back" : "road"), b); run = []; };
     const spin = (to: number, most: number): boolean => {
@@ -185,6 +185,9 @@ export class Planner {
       const raw = this.walk(st, b, d); if (raw.length < 2) return; const to = this.heading(raw), r = this.w.roads[st.e], n = st.dir > 0 ? r.u : r.v, node = st.from < 0.02; let flipped = false;
       if (!i) { flipped = gapOf(cur().yaw, to) > 1.92; gear = flipped ? -1 : 1; }
       else if (run.length > 1 && gapOf(this.heading(run, true), to) > 2.15) { lay(); gear = gear > 0 ? -1 : 1; flipped = gear < 0; }
+      if (!i) { // xe đỗ sớm vài mét thì vào đường ở chỗ gần nhất, không chạy lên nút rồi quay lại
+        const c = cur(); let near = 0, best = 1e9; for (let j = 0; j < Math.min(raw.length - 4, 24); j++) { const x = Math.hypot(raw[j].x - c.x, raw[j].z - c.z); if (x < best - 0.01) { best = x; near = j; } } if (best < 12) raw.splice(0, near);
+      }
       if (gear < 0 && flipped) {
         // Mũi xe đang quay ngược hướng phải đi: quay ngay, hoặc tiến vào một nhánh rồi lùi sang nhánh kia.
         const face = cur().yaw, quick = spin(to, 3); let done = quick;
@@ -211,7 +214,7 @@ export class Planner {
       }
       run.push(...raw.slice(run.length ? 1 : 0)); d += this.lens[st.e] * (1 - st.from);
     });
-    lay(); return d;
+    if (early && run.length > early + 12) run.length -= Math.round(early); lay(); return d;
   }
 
   /** Bo cua một dãy điểm rồi ghi vào chuyển động. Đuôi xe đi theo mũi xe nên hướng lấy theo dây cung dài bằng khoảng cách hai trục. */

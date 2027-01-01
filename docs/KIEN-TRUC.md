@@ -127,6 +127,17 @@ Các số 0,35 m, 3 phút, 60 m mỗi phút, 400 m và hai điểm mỗi vùng n
 
 Bộ thực nghiệm n = 30 dùng cùng quy tắc đi lại của xuồng, nhưng không có phần đi bộ và không có bước đón tiếp. Ở đó, người đi xuồng được tính là đã phục vụ khi lên tới điểm tập kết. Trong diễn tập thực địa, xe đang ở giữa một đoạn vừa bị chặn vẫn đi hết đoạn đó.
 
+## Xe lăn bánh trong cảnh 3D
+
+Thuật toán chỉ cho biết giờ tới và giờ rời từng điểm dừng. `lib/scene3d/drive.ts` dựng phần ở giữa và luôn giữ đúng các giờ đó:
+
+- **Tốc độ từng đoạn** tính lại đúng công thức của lõi: tốc độ cấp đường, tốc độ tối đa của xe, nhân hệ số của các luật kích hoạt. Kiểm thử đối chiếu tổng thời gian từng chặng với artifact và hệ số với `rules.yaml`.
+- **Tăng tốc, phanh, vào cua** giới hạn theo gia tốc từng loại xe. Để bù phần chậm ở cua, xe chạy tối đa 1,25 lần mức trung bình của đoạn, không vượt tốc độ tối đa của xe.
+- **Quay đầu**: thử một nhịp, ba nhịp, rồi năm nhịp tiến lùi, chỉ nhận khi thân xe không chạm dấu nhà và bánh không rời đường quá 1,6 m. Không được thì tìm đường nhánh đủ rộng ở nút, không có nữa thì lùi tới chỗ gần nhất quay được. Xe máy và xuồng xoay được tại chỗ.
+- **Người lên xuống** (`boarding.ts`): 14 giây cộng 5,5 giây mỗi người, đặt ở cuối thời gian cứu hộ. Lần dừng không có thời gian thì lấn sang đầu chặng sau.
+
+Mọi khổ xe, bán kính quay, gia tốc và thời gian lên xuống là ước lượng. Thuật toán chưa tính các động tác này. Ở kịch bản Hàm Nghi, nếu tính đủ thì xe hạng nặng cần thêm khoảng 9 phút, bán tải 4 phút, hai xe máy 6 và 16 phút, xuồng 1,5 phút; trong cảnh, phần thiếu được chiếu gọn lại. Bộ số n = 30 không đổi.
+
 ## Phát biểu bài toán đang cài đặt
 
 - Mỗi đội k có căn cứ, loại phương tiện, sức chứa `Q_k` (số người chở được mỗi chuyến), giới hạn thời gian `T_k` và nhiên liệu `B_k`. Các căn cứ cũng là trạm nhận người. Riêng xuồng trả người ở điểm tập kết sát mép nước.
@@ -151,6 +162,7 @@ Bộ thực nghiệm n = 30 dùng cùng quy tắc đi lại của xuồng, nhưn
 
 ## Giới hạn cần nêu trong luận văn
 
+- Thời gian di chuyển chưa gồm lùi xe, quay đầu, tăng giảm tốc và người lên xuống xe ở những lần dừng không sơ cứu (xem "Xe lăn bánh trong cảnh 3D").
 - **Đàn kiến chưa tối ưu việc đón tiếp.** Mục tiêu tính xong khi xuồng đưa người lên bờ. Việc chở tiếp về trạm do quy tắc cố định xếp sau, nên có thể còn người chờ ở điểm tập kết khi hết giờ.
 - **Thực nghiệm và web dùng hai kiểu tái tối ưu khác nhau.** Trong bộ thực nghiệm, mỗi mốc lập lại kế hoạch từ căn cứ để mọi thuật toán gặp đúng cùng một chuỗi bài toán và so sánh ghép cặp có nghĩa. Trên web (`experiments/rolling.py`), các đội đi tiếp từ chỗ đang đứng: làm nốt việc dở, điểm đã xong không tính lại, thời gian và nhiên liệu trừ dần, người đang trên xe vẫn ở trên xe. Số liệu của luận văn lấy từ bộ thực nghiệm, không lấy từ web.
 - **Phương án được thi hành trên web** là phương án cứu nhiều điểm nhất, rồi mới xét hàm vô hướng. Dùng hàm vô hướng một mình sẽ bỏ lại điểm vẫn tới được khi quỹ thời gian gần cạn.

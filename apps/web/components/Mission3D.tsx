@@ -9,7 +9,7 @@ import { MOST } from "@/lib/scene3d/fleet";
 import { FX, type FxSet, LEVELS, type Level, levelOf, readFx } from "@/lib/scene3d/fx";
 import type { Report } from "@/lib/scene3d/report";
 import { meeting } from "@/lib/hubs";
-import type { Cam, Hour, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
+import type { Cam, Dash, Hour, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
 import type { Graph, Run, UavImage } from "@/lib/types";
 import { verdict } from "@/lib/yolo";
 import { SatCheck } from "./SatCheck";
@@ -123,6 +123,8 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
               <span><b>{run.vehicles[run.teams[k].vehicle]}</b><small>{phase === "drive" ? status(t, spots, run.teams[k].vehicle === "boat") : "Chờ tuyến mới"}</small></span>
               <em title="Số người trên xe / số chỗ">{t.load}/{t.seats}</em></button></li>))}</ul>)}
 
+        {hud?.dash && <Speed d={hud.dash} name={run.vehicles[run.teams[hud.dash.team].vehicle]} />}
+
         {phase === "end" && hud && !hud.focus && (
           <div className="cover low"><div className="card">
             <p className="eyebrow">Hoàn thành nhiệm vụ</p>
@@ -178,7 +180,8 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
             : photos.length > 0 && <li>YOLO thật: {photos.length} ảnh chụp từ UAV ở Florida sau bão Michael (2018), được YOLO nhận diện. Đoạn nào YOLO báo bị chặn thì có đất đá trong cảnh và được tính khi tìm tuyến. Chỗ đặt ảnh ở Đà Nẵng là mô phỏng.</li>}
           {typed && <li>Bạn nhập: vị trí và số người cần cứu.</li>}
           <li>Mô phỏng: {typed ? "" : "người gặp nạn, "}mực nước, cây đổ, nhà sập, đám cháy và rò điện do bộ sinh kịch bản tạo ra{scene.meta.name && ", trừ những chỗ bạn tự báo"}. Mặt đất coi như phẳng.</li>
-          <li>Giả định: mỗi chuyến {run.teams.map((t) => `${run.vehicles[t.vehicle].toLowerCase()} chở ${t.seats} người`).join(", ")}, chưa tính thời gian cho người xuống xe ở trạm. Người đi bộ 60 m mỗi phút, tối đa 400 m.</li>
+          <li>Giả định: mỗi chuyến {run.teams.map((t) => `${run.vehicles[t.vehicle].toLowerCase()} chở ${t.seats} người`).join(", ")}, thuật toán chưa tính thời gian lùi, quay đầu và cho người lên xuống xe, nên những động tác này được chiếu gọn lại để giờ tới nơi vẫn đúng lịch. Người đi bộ 60 m mỗi phút, tối đa 400 m.</li>
+          <li>Tốc độ của xe: mức trung bình từng đoạn lấy đúng số mà thuật toán dùng (cấp đường, loại xe, ngập, đất đá, vật cản). Tăng giảm tốc, vào cua, khổ xe, bán kính quay và tốc độ lùi là ước lượng. Xe chỉ quay tại chỗ khi thân xe không chạm dấu nhà trên bản đồ, không thì lùi tới ngã rẽ gần nhất.</li>
           {run.schema === 4 && run.teams.some((t) => t.vehicle === "boat") && <li>Xuồng chỉ tự đi ở nơi nước sâu từ 35 cm. Trên đường khô, một xe kéo chở xuồng tới mép nước, mất 3 phút để hạ xuống. Xuồng trả người ở điểm tập kết, xe đường bộ đón tiếp về trạm.</li>}
           {run.schema === 4 && <li>Người chờ cứu chỉ được hướng dẫn đi bộ theo những đoạn không có nguy cơ nào được ghi nhận và không sát đám cháy, dây điện đứt hay nhà sập. Không có lối như vậy thì ở yên chờ đón. Đây là mô phỏng, không dùng để hướng dẫn người dân thật.</li>}
           {replay && <li>Diễn tập: tuyến của các đội lấy từ Phòng chỉ huy. Ngoài đời, UAV quét và các đội đi cùng lúc; ở đây chiếu lần lượt cho dễ theo dõi.</li>}
@@ -274,6 +277,7 @@ function Brief({ f, photo, onClose, onTeam }: { f: Report; photo?: UavImage; onC
 }
 
 function status(t: TeamHud, places: string[], boat: boolean) {
+  if (t.board) return `Người đang ${t.board.down ? "xuống" : "lên"} ${boat ? "xuồng" : "xe"}: ${t.board.done}/${t.board.of}`;
   if (t.doing === "wait") return "Chưa được giao điểm nào";
   if (t.doing === "done") return !t.back ? "Giữ người trên xe, chưa có lối về" : boat ? "Đã xong việc, chờ ở điểm tập kết" : `Đã về trạm, chở được ${t.people} người`;
   const at = t.site == null ? "" : places[t.site].replace(/^Đường /, "");
@@ -284,6 +288,22 @@ function status(t: TeamHud, places: string[], boat: boolean) {
   if (t.doing === "home" && at) return `Đang đưa ${t.load} người tới ${at}`;
   if (t.doing === "home") return t.load ? `Đang đưa ${t.load} người về trạm` : "Đang về trạm";
   return t.site == null ? "Đang tìm chỗ dừng" : `${t.doing === "serve" ? "Đang đón người ở" : t.again ? "Quay lại đón tiếp ở" : "Đang tới"} ${places[t.site].replace(/^Đường /, "")}`;
+}
+
+const GEAR = { go: "Đang chạy", care: "Đi cẩn thận", back: "Đang lùi", turn: "Đang quay đầu", stop: "Dừng" } as const;
+/** Thanh tốc độ của phương tiện đang xem gần. Vạch trắng là mức mà thuật toán dùng để tính giờ trên đoạn đường này. */
+function Speed({ d, name }: { d: Dash; name: string }) {
+  const at = (x: number) => `${Math.min(100, (x / d.top) * 100)}%`, kmh = Math.round(d.kmh);
+  return (
+    <section className="hud dash" data-state={d.state} style={{ "--tone": TEAM_TONES[d.team] } as React.CSSProperties} aria-label="Tốc độ phương tiện">
+      <p className="top"><b>{name}</b><span>{GEAR[d.state]}</span></p>
+      <p className="kmh"><b>{kmh}</b> km/h{d.limit != null && <small>mức của đoạn này {num(d.limit, 0)} km/h</small>}</p>
+      <div className="bar" role="meter" aria-label={`Tốc độ ${name}`} aria-valuemin={0} aria-valuemax={d.top} aria-valuenow={kmh}><i style={{ width: at(d.kmh) }} />{d.limit != null && <s style={{ left: at(d.limit) }} />}</div>
+      <p className="scale"><span>0</span><span>{d.top}</span></p>
+      <p className="note">{d.note}</p>
+      {d.lapse != null && <p className="lapse">Hình chạy nhanh gấp {num(d.lapse, d.lapse % 1 ? 1 : 0)} lần thật</p>}
+    </section>
+  );
 }
 
 /** Cần lái cho màn hình cảm ứng. */

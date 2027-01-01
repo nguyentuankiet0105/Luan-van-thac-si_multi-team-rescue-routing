@@ -57,6 +57,13 @@ test("sang mốc mới xe đi tiếp từ đúng chỗ đang đứng", () => {
 test("xe hạng nặng không quay vòng trong kiệt hẹp", () => {
   for (const { v, m } of all) if (v === "heavy") for (const t of m.turns) if (t.kind === "arcs") { const p = m.at((t.t0 + t.t1) / 2); assert.ok(graph.edges[p.edge].width >= 6, `quay tại chỗ trên đường rộng ${graph.edges[p.edge].width} m`); }
 });
+test("kịch bản và mạng đường khác vẫn lập được chuyển động", () => {
+  for (const id of ["truc-chinh-mo-lai", "thanh-pho-nang"]) {
+    const r = json(`artifacts/runs/${id}.json.gz`) as Run, g = json(`data/graphs/${r.graph}.json.gz`) as Graph, to = ([a, b]: number[]): [number, number] => [(b - g.nodes[0][1]) * kx, -(a - g.nodes[0][0]) * ky];
+    const p = new Planner({ ground: () => 0, roads: g.edges.map((e) => ({ u: e.u, v: e.v, width: e.width, pts: e.geom.map(to) })) });
+    for (const e of r.epochs) buildTracks(r, g, e, e.algorithms[r.algorithms[0]].plans[0]).forEach((tr, k) => { const m = p.plan(tr, to(tr.path[0]), r.teams[k].vehicle, (i, v) => paceOf(r, g, e, i, v), 1e9, undefined, 0, () => 9); assert.ok(m.list.every((s) => [s.x, s.z, s.yaw, s.t, s.v].every(Number.isFinite))); assert.ok(m.end >= tr.time); });
+  }
+});
 /** Quãng lùi liên tục dài nhất, mét. */
 function longest(m: (typeof all)[number]["m"]) { let best = 0, now = 0; m.list.forEach((s, i) => { now = i && s.gear < 0 ? now + s.s - m.list[i - 1].s : 0; best = Math.max(best, now); }); return best; }
 if (process.env.SHOW) for (const { i, k, v, m } of all) console.log(i, k, v, "điểm", m.list.length, "quay", m.turns.filter((t) => t.kind === "arcs").length, "+ nhánh", m.turns.filter((t) => t.kind === "side").length, "lùi", m.backed.toFixed(0), "m, thiếu", m.short.toFixed(2), "phút, rate max", Math.max(...m.list.map((s) => s.rate)).toFixed(1), "lùi liền dài nhất", longest(m).toFixed(0), "kmh max", (Math.max(...m.list.map((s) => s.v)) * 3.6).toFixed(0), m.boards.length);

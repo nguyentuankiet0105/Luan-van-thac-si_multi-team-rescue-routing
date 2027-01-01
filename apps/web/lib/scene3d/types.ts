@@ -33,7 +33,9 @@ export interface SceneData {
 export type Phase = "ready" | "scan" | "incident" | "search" | "drive" | "end";
 export type Cam = "uav" | "overview" | "street" | "focus" | `team:${number}`;
 /** `load` trên `seats` chỗ; `people` là tổng số người đã đưa về trạm. */
-export interface TeamHud { load: number; seats: number; people: number; again: boolean; tow: boolean; /** `hold`: tới sớm nên chờ người đi bộ hoặc xuồng; `launch`: hạ hoặc kéo xuồng; `drop`: đưa người từ xuồng lên bờ. */ doing: "go" | "serve" | "home" | "wait" | "done" | "hold" | "launch" | "drop"; site?: number; back: boolean }
+export interface TeamHud { load: number; seats: number; people: number; again: boolean; tow: boolean; /** `hold`: tới sớm nên chờ người đi bộ hoặc xuồng; `launch`: hạ hoặc kéo xuồng; `drop`: đưa người từ xuồng lên bờ. */ doing: "go" | "serve" | "home" | "wait" | "done" | "hold" | "launch" | "drop"; site?: number; back: boolean; /** người đang lên hoặc xuống xe */ board?: { down: boolean; done: number; of: number } }
+/** Đồng hồ của xe đang xem gần, km/h. `limit` là mức mà thuật toán dùng cho đoạn này; `lapse`: hình đang chạy nhanh gấp mấy lần thật. */
+export interface Dash { team: number; kmh: number; top: number; limit: number | null; state: "go" | "care" | "back" | "turn" | "stop"; note: string; lapse: number | null }
 /** Ảnh chụp trạng thái nhiệm vụ, engine gửi cho giao diện vài lần mỗi giây. */
 export interface Hud {
   phase: Phase; epoch: number; cam: Cam; auto: boolean;
@@ -44,6 +46,7 @@ export interface Hud {
   minute: number; saved: number; teams: TeamHud[];
   home: number; // số người đã được đưa về trạm
   shore: number; // số người xuồng đã đưa tới điểm tập kết, đang chờ xe
+  dash: Dash | null;
   focus: Report | null; // nơi đang xem gần
   fleet: { smart: boolean; size: number; lead: number; jobs: Job[] }; lanes: { done: number; total: number; latest: number | null }; layer: boolean; // đội UAV; kiệt hẻm đã quét, đoạn vừa quét xong; có đang tô màu kiệt không
   shot: number | null; shots: number; // ảnh UAV thật đang hiện, và số ảnh đã chụp
