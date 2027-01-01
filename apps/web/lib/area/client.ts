@@ -28,8 +28,8 @@ export const makePlace = (a: { id: string; name: string } & AskData, on: OnStep)
   engine().postMessage({ do: "warm" }); // khởi động song song với việc tải dữ liệu
   loader = new Worker(new URL("./worker.ts", import.meta.url)); let got: GotData;
   try { got = await ask<GotData>(loader, { lat: a.lat, lon: a.lon, size: a.size }, on); } finally { loader?.terminate(); loader = undefined; }
-  on("python"); const { release, rows, tiles } = got;
-  return ask<Place>(engine(), { do: "place", args: { ...a, release }, rows, tiles }, on, [rows.buffer]);
+  on("python"); const { release, rows, tiles, raster } = got;
+  return ask<Place>(engine(), { do: "place", args: { ...a, release }, rows, tiles, raster }, on, [rows.buffer]);
 });
 /** Lập kế hoạch cứu hộ cho khu đã dựng. */
 export const makePlan = (a: { graph: Place["graph"]; name: string; options: Options; marks: Mark[]; photos: PhotoInput[] }, on: OnStep) => alone(() => {

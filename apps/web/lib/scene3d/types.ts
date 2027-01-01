@@ -6,21 +6,27 @@ type Ring = number[]; // x0, y0, x1, y1, … (dm)
 export type Rings = Ring[]; // vòng ngoài, rồi các lỗ
 type Pt = [number, number];
 
+/** Cảnh khớp với ảnh vệ tinh tới đâu, xem scripts/satellite.py. `year` null là nơi này không có lưới vệ tinh. */
+export interface Check { year: number | null; sources: Partial<Record<"osm" | "google" | "microsoft" | "raster", number>>; ghost: number; before?: Match; after?: Match; /** Ô 1 m nào là nhà trên ảnh: bit, nén deflate, base64, hàng đầu phía bắc. */ seen?: { w: number; h: number; bits: string } }
+/** Tỉ lệ 0..1: nhà trên ảnh có trong cảnh, nhà trong cảnh có trên ảnh; `_near` cho lệch mép 1 m. */
+export interface Match { covered: number; right: number; covered_near: number; right_near: number }
 /** Do scripts/build_scene3d.py tạo. Tọa độ tính bằng decimet, x hướng đông, y hướng bắc. */
 export interface SceneData {
   meta: {
     street: string; name?: string; origin: Pt; k: Pt; window: [number, number, number, number];
     buildings: number; known: number; signs: number; attribution: string;
+    /** Các mục dưới không có trong địa bàn dựng trước 01/2027. `measured`: số nhà đo được chiều cao từ ảnh vệ tinh. */
+    measured?: number; trees?: "canopy" | "drawn"; check?: Check;
   };
   street: Pt[];
   road: Rings[]; walk: Rings[]; green: Rings[]; land: Rings[]; ground: Rings[]; water: Rings[];
   marks: [width: number, line: Ring][];
   names: string[];
   /** Cạnh `front` quay ra đường; hạng đường 0 = kiệt, 1 = đường nhỏ, 2 = phố lớn. */
-  buildings: [height: number, estimated: 0 | 1, name: number, front: number, rank: 0 | 1 | 2, ring: Ring][];
+  buildings: [height: number, /** 0 ghi trên bản đồ, 1 ước lượng, 2 đo từ ảnh vệ tinh */ estimated: 0 | 1 | 2, name: number, front: number, rank: 0 | 1 | 2, ring: Ring][];
   ring: [x: number, y: number, w: number, d: number, deg: number, h: number][]; // khối hộp ngoài vùng quét, mét
   signs: [building: number, text: string][];
-  trees: Pt[]; lamps: Pt[];
+  trees: [x: number, y: number, h?: number, r?: number][]; lamps: Pt[]; // cây đo từ bản đồ tán lá có thêm chiều cao và bán kính tán
   landmarks: { name: string; at: [number, number, number] }[];
 }
 

@@ -70,6 +70,27 @@ Khu Hàm Nghi và mọi địa bàn tự chọn có thêm kiệt, ngõ, hẻm (l
 - **Số UAV chỉ làm đổi thời gian quét, không làm đổi tuyến cứu hộ.** Kế hoạch đã lưu dùng toàn bộ thông tin đường của mốc đó. Muốn đội xe chỉ biết điều UAV đã quét tới thì dùng diễn tập thực địa ở mục dưới.
 - UAV phải bay dọc từng kiệt vì nhà che khuất: kiệt rộng w giữa hai dãy nhà cao h, bay ở độ cao H thì chỉ nhìn thấy mặt đường khi lệch khỏi tim đường không quá w·H/h.
 
+## Đối chiếu cảnh 3D với ảnh vệ tinh
+
+Mã: `scripts/satellite.py` (gộp và so khớp), `apps/web/lib/area/satellite.ts` (trình duyệt tự tải), `components/SatCheck.tsx` (hình so sánh).
+
+**Vì sao không lấy dữ liệu từ Google Maps.** Điều khoản Google Maps Platform (mục 3.2.3) cấm vẽ lại đường, đường bao nhà hay dựng mô hình nhà từ ảnh của họ. Cảnh dùng hai bộ dữ liệu Google trích từ ảnh vệ tinh rồi mở công khai: Open Buildings v3 (dấu từng căn nhà) và Open Buildings 2.5D Temporal (chỗ nào có nhà, nhà cao bao nhiêu, mốc 2023). Web chỉ mở Google Maps ở tab khác để người xem tự so.
+
+**Cách gộp.** Lưới vệ tinh và lớp nhà Microsoft lệch nhau vài mét, nên mỗi lớp được dò độ dời rồi đưa về khung của dấu nhà Google và OpenStreetMap. Thứ tự ưu tiên: OpenStreetMap, Google, Microsoft ở chỗ còn trống, cuối cùng là khối dựng theo lưới ở chỗ ảnh có nhà mà chưa ai vẽ. Dấu nhà mà ảnh không thấy thì bỏ, trừ nhà OpenStreetMap có tên hoặc số tầng, vì có thể xây sau 2023 (ví dụ AEON Mall Đà Nẵng).
+
+| Khu Hàm Nghi, đo trên lưới 1 m | Trước 01/2027 | Sau, chưa lấp từ ảnh | Sau khi lấp |
+|---|---|---|---|
+| Nhà trên ảnh có trong cảnh, cho lệch mép 1 m | 67% | 92% | 95% |
+| Nhà trong cảnh có trên ảnh, cho lệch mép 1 m | 88% | 93% | 93% |
+| Nhà trên ảnh có trong cảnh, khớp từng mét | 48% | 71% | 76% |
+| Nhà trong cảnh có trên ảnh, khớp từng mét | 78% | 83% | 84% |
+
+Cột giữa là số độc lập: dấu nhà v3 và lưới 2.5D là hai bộ khác nhau, dù cùng do Google làm từ ảnh vệ tinh. Cột cuối không độc lập, vì phần lấp lấy từ chính lưới dùng để đo.
+
+**Chiều cao.** Lấy mức 75% của lưới trong từng dấu nhà. Google công bố sai số trung bình 1,5 m, đo ở Mỹ, châu Âu và Nhật. So với 27 công trình quanh Hàm Nghi có ghi chiều cao hoặc số tầng (3,4 m một tầng), độ lệch trung vị là 5,5 m; phần lớn là nhà cao tầng, và tháp cao bị đo thấp 20 đến 25 m. Ba nhà lệch rất xa có thể do nhãn bản đồ sai. Với nhà thấp ở Đà Nẵng thì chưa có số đo nào để kiểm.
+
+**Đường, cây, nước.** Phố có nhà hai bên được vẽ lòng đường bằng 0,6 lần khoảng hở đo được, là ước lượng. Cây ở Hàm Nghi lấy từ bản đồ chiều cao tán lá của Meta; địa bàn tự chọn vẫn dùng cây minh họa vì máy chủ đó không cho trình duyệt đọc. Mặt hồ giữ theo OpenStreetMap: so với ảnh Sentinel-2 ngày 27/03/2025 (10 m một điểm ảnh), 91% mặt nước trên ảnh nằm trong hồ của cảnh. Đồ thị dùng để tìm tuyến không đổi.
+
 ## Diễn tập thực địa và Phòng chỉ huy
 
 Trang `/command` cho người dùng tự giao điểm cho từng đội, để đàn kiến làm cùng việc đó, rồi diễn tập cả hai trong một tình huống. `experiments/field.py` mô phỏng theo từng việc của từng đội với **hai lớp bản đồ**: lớp thật quyết định xe có qua được không, lớp đã biết là thứ duy nhất đàn kiến được nhìn.
@@ -83,7 +104,7 @@ Trang `/command` cho người dùng tự giao điểm cho từng đội, để �
 | Chịu được bất ngờ | `robust.py` thử mỗi phương án trên nhiều diễn biến nước lên, chọn theo trung bình của 20% diễn biến tệ nhất | Diễn biến do bộ sinh tạo ra, không phải dự báo thủy văn |
 | Tiếp tế | Một UAV riêng thả thuốc và nước cho nơi còn chờ lâu | Biết trước giờ đội tới, nên là mức tốt nhất có thể |
 | Xin thêm phương tiện | Diễn tập lại với đội có thêm xe | Xe thêm xuất phát từ trạm chỉ huy |
-| Lên chỗ cao | Nhà cao gần điểm kẹt mà đi bộ tới được | Chiều cao nhà gần như đều ước lượng, **không dùng để hướng dẫn người dân** |
+| Lên chỗ cao | Nhà cao gần điểm kẹt mà đi bộ tới được | Chiều cao nhà đo từ ảnh vệ tinh 2023 hoặc ước lượng, có thể lệch vài mét, **không dùng để hướng dẫn người dân** |
 
 - **Mọi lựa chọn mặc định tắt** và dùng luồng số ngẫu nhiên riêng, nên bộ thực nghiệm n = 30 và kế hoạch đã lưu không đổi. Đã chạy lại 24 dòng của bộ `main`: trùng hoàn toàn, trừ cột thời gian.
 - **Ưu tiên người nguy cấp đổi mục tiêu của bài toán**, nên cần giảng viên hướng dẫn đồng ý trước khi đưa vào luận văn.
@@ -130,7 +151,7 @@ Trang `/command` cho người dùng tự giao điểm cho từng đội, để �
 - **Số liệu so sánh thuật toán không dùng YOLO.** 30 kịch bản của bộ thực nghiệm vẫn do bộ sinh có seed tạo ra; chỉ tình huống Hàm Nghi trên web dùng kết quả YOLO.
 - **D\* Lite quy về LPA\*** vì một lần tìm kiếm phục vụ mọi đích, nên heuristic bằng 0.
 - **Đường coi là hai chiều**, không áp dụng quy định một chiều.
-- **Địa bàn tự chọn phụ thuộc dữ liệu mở của nơi đó.** Nhiều nơi ở Việt Nam thiếu chiều cao nhà, số tầng và kiệt hẻm; phần thiếu được ước lượng như ở Hàm Nghi. Kiệt nào không có trên bản đồ mở thì UAV mô phỏng cũng không quét tới. Kết quả ở địa bàn tự chọn không nằm trong số liệu thực nghiệm.
+- **Địa bàn tự chọn phụ thuộc dữ liệu mở của nơi đó.** Nhiều nơi ở Việt Nam thiếu số tầng và kiệt hẻm trên bản đồ; chiều cao nhà lấy từ ảnh vệ tinh nếu nơi đó có dữ liệu, phần còn thiếu thì ước lượng. Kiệt nào không có trên bản đồ mở thì UAV mô phỏng cũng không quét tới. Kết quả ở địa bàn tự chọn không nằm trong số liệu thực nghiệm.
 - **Nhiệm vụ 3D chiếu lại một artifact, không chạy thuật toán.** Tình trạng đường, quá trình tìm và lịch từng đội lấy từ `ham-nghi.json`, giống hệt bản 2D. Việc quét của UAV là phần trình diễn: người chơi quét nhanh hay chậm không làm đổi phương án, và khung trên hình camera UAV mô phỏng vẽ từ dữ liệu kịch bản. Ảnh UAV thật hiện bên cạnh mới là kết quả YOLO; đoạn đường YOLO báo bị chặn có đất đá trong cảnh. Vị trí nhà, đường, hồ là dữ liệu thật; chiều cao nhà gần như đều là ước lượng, dấu nhà rộng được chia thành từng căn, mặt tiền và cây là hình minh họa. Mặt nước nội suy từ mức ngập trên từng đoạn đường, không phải mô phỏng thủy lực.
 - **Bảng cảnh báo khu vực (`lib/scene3d/report.ts`) chỉ đọc artifact.** Xe nào qua được và vì sao lấy từ trạng thái, luật đã kích hoạt của mốc hiện tại; mức "Nguy hiểm / Cần chú ý" và lời khuyên an toàn là quy ước trình bày, không phải kết quả của đề tài.
 - **Sự cố đô thị (cây đổ, sập công trình, cháy, rò điện) chỉ có trong tình huống minh họa.** Bộ sinh kịch bản thêm chúng khi `--incidents` lớn hơn 0; mặc định là 0 nên kịch bản và số liệu của bộ thực nghiệm không đổi. Luật R19 đến R26 quyết định xe nào qua được: ví dụ đường vừa ngập vừa có dây điện đứt thì mọi xe phải tránh. Vị trí chọn ngẫu nhiên có seed, mức độ và hệ số là giả định, không phải dữ liệu thật. UAV không tự nhận diện các sự cố này, trang 3D chỉ hiện chúng khi vùng đó đã được quét.

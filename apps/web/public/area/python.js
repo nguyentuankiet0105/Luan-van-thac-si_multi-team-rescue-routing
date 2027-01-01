@@ -13,14 +13,14 @@ async function open() {
 import json
 from scripts import area
 
-def serve(kind, args, rows, tiles):
+def serve(kind, args, rows, tiles, raster):
     a = json.loads(args)
     try:
         if kind == "place":
             with open("/tmp/rows.json", "wb") as f:
                 f.write(rows.to_bytes())
             dem = area.GivenTiles({k: bytes(v) for k, v in tiles.to_py().items()})
-            out = area.make_place(area.read_rows("/tmp/rows.json"), a["lat"], a["lon"], a["size"], a["name"], a["release"], a["id"], dem)
+            out = area.make_place(area.read_rows("/tmp/rows.json"), a["lat"], a["lon"], a["size"], a["name"], a["release"], a["id"], dem, raster.to_py() if raster else None)
         elif kind == "field":
             out = area.make_field(a["graph"], a["run"], a["options"])
         else:
@@ -37,6 +37,6 @@ self.onmessage = async ({ data }) => {
   try {
     const py = await python(); if (data.do === "warm") return;
     self.postMessage({ step: data.do });
-    self.postMessage(JSON.parse(py.globals.get("serve")(data.do, JSON.stringify(data.args), data.rows, data.tiles)));
+    self.postMessage(JSON.parse(py.globals.get("serve")(data.do, JSON.stringify(data.args), data.rows, data.tiles, data.raster)));
   } catch (e) { console.error(e); if (data.do !== "warm") self.postMessage({ error: String(e?.message ?? e), known: false }); }
 };

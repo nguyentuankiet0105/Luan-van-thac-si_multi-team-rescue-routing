@@ -125,6 +125,7 @@ lint-imports
 - Mạng đường: © OpenStreetMap contributors, qua Overture Maps bản 2026-12-16.0, giấy phép ODbL 1.0. Dựng lại bằng `pip install -e ".[data]"` rồi `python scripts/build_graphs.py` (thêm tên đồ thị, ví dụ `danang-hamnghi`, để chỉ dựng một khu).
 - Độ cao: AWS Terrain Tiles.
 - Nhiệm vụ 3D: dấu nhà của OpenStreetMap, Microsoft, Google và tên cửa hàng của Meta, Microsoft, Foursquare, AllThePlaces qua Overture Maps cùng bản trên. Dựng lại bằng `python scripts/build_scene3d.py`. Kịch bản và lịch chạy lấy từ `artifacts/runs/ham-nghi.json.gz`.
+- Nhà trong cảnh 3D được đối chiếu với [Google Open Buildings](https://sites.research.google/gr/open-buildings/) v3, lấy từ bản gộp của VIDA (ODbL 1.0), và Open Buildings 2.5D Temporal mốc 2023 (CC BY 4.0). Cây ở khu Hàm Nghi lấy từ High Resolution Canopy Height Maps của Meta và World Resources Institute (CC BY 4.0). Không dùng dữ liệu Google Maps.
 - Trang Địa bàn: đọc thẳng cùng các lớp Overture Maps nói trên từ S3 công khai, luôn lấy bản phát hành mới nhất; tìm địa danh bằng Nominatim của OpenStreetMap.
 - Ảnh UAV và nhãn: RescueNet (Rahnemoonfar, Chowdhury, Murphy, 2023). Bản phát hành gốc của tác giả trên [figshare](https://doi.org/10.6084/m9.figshare.c.6647354) ghi CC0; bản đóng gói lại dùng để tải ghi CC BY 4.0. Ảnh trong repo đã được thu về 1280 × 960.
 - Ultralytics YOLOv8: AGPL-3.0. Trọng số trong `models/` và `apps/web/public/yolo/` được tinh chỉnh từ trọng số của Ultralytics nên cũng theo AGPL-3.0.

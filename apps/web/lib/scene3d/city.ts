@@ -171,8 +171,8 @@ function buildingMaker(data: SceneData, field: ScanField) {
       return;
     }
     cap(h, new THREE.Color(["#b8a48c", "#a7a49c", "#b0715a", "#94928c", "#c2bdb0"][Math.floor(R() * 5)]));
-    const rim = floors === 1 ? 0.25 : 0.9;
-    for (const w of walls) if (w.l > 0.4) { w.face(b.plain, 0, w.l, 0, h, h + rim, none, col); w.face(b.plain, 0, w.l, -0.14, h, h + rim, none, soft); b.plain.quad(w.at(0, 0, h + rim), w.at(w.l, 0, h + rim), w.at(w.l, -0.14, h + rim), w.at(0, -0.14, h + rim), none, white); }
+    const rim = floors === 1 || (rank === 0 && area < 90) ? 0.25 : 0.9; // nhà nhỏ trong kiệt: gờ mái thấp, khỏi dựng mặt trong
+    for (const w of walls) if (w.l > 0.4) { w.face(b.plain, 0, w.l, 0, h, h + rim, none, col); if (rank === 0 && area < 90) continue; w.face(b.plain, 0, w.l, -0.14, h, h + rim, none, soft); b.plain.quad(w.at(0, 0, h + rim), w.at(w.l, 0, h + rim), w.at(w.l, -0.14, h + rim), w.at(0, -0.14, h + rim), none, white); }
     const long = walls.reduce((a, w) => (w.l > a.l ? w : a)), depth = area / long.l;
     if (floors > 1 && area > 34 && depth > 3.6 && long.l > 6) {
       const u = long.l * (0.3 + R() * 0.25), wd = Math.min(depth * 0.6, 3.6), c = R() < 0.5 ? col : soft;
@@ -206,7 +206,7 @@ export function tiled(geo: THREE.BufferGeometry, mat: THREE.Material, at: { x: n
     const [cx, cz] = key.split(",").map((v) => (Number(v) + 0.5) * cell); m.userData = { cx, cz }; m.frustumCulled = true; m.receiveShadow = shadow; return m;
   });
 }
-type Fine = { m: THREE.Object3D; x: number; z: number; far: number };
+type Fine = { m: THREE.Object3D; x: number; z: number; far: number; from?: number };
 const near = (list: THREE.InstancedMesh[], far: number, fine: Fine[]) => { list.forEach((m) => fine.push({ m, x: m.userData.cx, z: m.userData.cz, far })); return list; };
 
 /** Tán lá: khối cầu nhiều mặt, đỉnh xô lệch để không tròn trịa. */
@@ -250,12 +250,17 @@ function canopy() {
   return g;
 }
 
+const NEAR_TREE = 260;
 function greenery(data: SceneData, group: THREE.Group, wrap: <T extends THREE.Material>(m: T) => T, fine: Fine[]) {
-  const R = rng(77), T = data.trees.map(([x, y]) => ({ x: x / 10, z: -y / 10, h: 4.6 + R() * 3, r: 1.7 + R() * 1.3, a: R() * 6.28 }));
+  const R = rng(77), T = data.trees.map(([x, y, h, r]) => { const u = R(), v = R(), a = R() * 6.28, w = r ? r / 10 : 1.7 + v * 1.3; return { x: x / 10, z: -y / 10, r: w, h: h ? Math.max(h / 10 - w * 0.9, w * 0.8) : 4.6 + u * 3, tone: v, a }; });
   const map = leaves(), leaf = wrap(new THREE.MeshStandardMaterial({ map, roughness: 1, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide })), tree = canopy();
   const cut = wrap(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42, side: THREE.DoubleSide }));
-  group.add(...near(tiled(new THREE.CylinderGeometry(0.12, 0.22, 1, 6).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ color: "#6d5a47", roughness: 1 })), T, (i, o) => { o.position.set(T[i].x, KERB, T[i].z); o.scale.y = T[i].h - 0.6; }, { shadow: false }), 700, fine),
-    ...tiled(tree, leaf, T, (i, o) => { const t = T[i]; o.position.set(t.x, t.h, t.z); o.rotation.y = t.a; o.scale.setScalar(t.r); }, { tint: (i, c) => c.setHSL(0.23 + (T[i].a / 6.28) * 0.07, 0.5, 0.42 + ((T[i].r - 1.7) / 1.3) * 0.12) }).map((m) => { m.customDepthMaterial = cut; return m; }));
+  const crowns = (g: THREE.BufferGeometry, m: THREE.Material, k: number) => tiled(g, m, T, (i, o) => { const t = T[i]; o.position.set(t.x, t.h, t.z); o.rotation.y = t.a; o.scale.setScalar(t.r * k); }, { cell: 190, tint: (i, c) => c.setHSL(0.23 + (T[i].a / 6.28) * 0.07, 0.5, 0.42 + T[i].tone * 0.12) });
+  group.add(...near(tiled(new THREE.CylinderGeometry(0.12, 0.22, 1, 6).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ color: "#6d5a47", roughness: 1 })), T, (i, o) => { o.position.set(T[i].x, KERB, T[i].z); o.scale.y = T[i].h - 0.6; }, { cell: 190, shadow: false }), 420, fine),
+    ...near(crowns(tree, leaf, 1).map((m) => { m.customDepthMaterial = cut; return m; }), NEAR_TREE, fine));
+  // Ở xa thì mỗi cây chỉ còn hai khối tán, mắt không phân biệt được mà nhẹ hơn nhiều
+  const blob = mergeGeometries([new THREE.IcosahedronGeometry(0.95, 0), new THREE.IcosahedronGeometry(0.68, 0).translate(0.45, 0.42, 0.1)])!, far = crowns(blob, wrap(new THREE.MeshStandardMaterial({ color: "#68784f", roughness: 1, flatShading: true })), 1.05);
+  group.add(...far); far.forEach((m) => fine.push({ m, x: m.userData.cx, z: m.userData.cz, far: Infinity, from: NEAR_TREE }));
 }
 
 export interface Junction { x: number; z: number; arms: { yaw: number; width: number }[] }
@@ -361,5 +366,5 @@ export async function buildCity(data: SceneData, field: ScanField, junctions: Ju
     }
     const t = tankOf.get(id); if (t) { for (let i = t[0]; i < t[1]; i++) { const [m, at] = slot.get(i)!; m.setMatrixAt(at, k > 0 ? M.makeScale(0, 0, 0) : M.makeRotationY(i).setPosition(...tanks[i])); m.instanceMatrix.needsUpdate = true; } }
   };
-  return { group, sink, setNight, cull: (cam) => fine.forEach((f) => { f.m.visible = Math.hypot(f.x - cam.x, f.z - cam.z, cam.y) < f.far; }) };
+  return { group, sink, setNight, cull: (cam) => fine.forEach((f) => { const d = Math.hypot(f.x - cam.x, f.z - cam.z, cam.y); f.m.visible = d < f.far && d >= (f.from ?? 0); }) };
 }

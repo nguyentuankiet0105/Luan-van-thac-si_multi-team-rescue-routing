@@ -1,4 +1,5 @@
 import type { SceneData } from "../scene3d/types";
+import type { Raster } from "./satellite";
 import type { Graph, Observations, Run, UavDetection } from "../types";
 
 export type LatLon = { lat: number; lon: number };
@@ -31,5 +32,5 @@ export const DEFAULTS: Options = { seed: 11, intensity: "medium", n_sites: 16, e
 
 export type Step = "data" | "python" | "place" | "plan" | "field";
 export interface AskData { lat: number; lon: number; size: number }
-export interface GotData { release: string; rows: Uint8Array<ArrayBuffer>; tiles: Record<string, Uint8Array> }
+export interface GotData { release: string; rows: Uint8Array<ArrayBuffer>; tiles: Record<string, Uint8Array>; raster: Raster | null }
 export type Reply<T> = { step: Step; mb?: number } | { done: T } | { error: string; known: boolean };

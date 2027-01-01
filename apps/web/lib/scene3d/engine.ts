@@ -42,7 +42,7 @@ interface Car { g: THREE.Group; track?: Track; line?: Polyline; yaw: number; sid
 export class MissionEngine {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(52, 1, 0.8, 6000);
+  readonly camera = new THREE.PerspectiveCamera(52, 1, 0.8, 6000);
   private eye = new THREE.PerspectiveCamera(62, 1.5, 1, 800);
   // Hình camera UAV vẽ vào ảnh riêng để có thể cập nhật thưa hơn cảnh chính.
   private film = new THREE.WebGLRenderTarget(300, 200, { type: THREE.HalfFloatType, samples: 2 });
