@@ -19,7 +19,7 @@ import { type Target, report } from "./report";
 import { type FxSet, LEVELS } from "./fx";
 import { fuse } from "./fuse";
 import { Mirror } from "./mirror";
-import { Post, SOFT, SUN_SPAN } from "./post";
+import { Post } from "./post";
 import { Sound } from "./sound";
 import { Spray } from "./spray";
 import { Station } from "./station";
@@ -708,20 +708,18 @@ export class MissionEngine {
   }
   /** Vẽ cảnh chính, kèm soi bóng nước và hậu kỳ nếu đang bật. */
   private paint(w: number, h: number) {
-    const r = this.renderer, cam = this.camera, f = this.fx, u = this.field.uniforms, team = this.cam.startsWith("team:"), at = team ? this.cars[+this.cam.slice(5)].g.position : this.controls.target;
-    const soft = f.soft && SOFT; this.sun.shadow.radius = soft ? 2 + 100 * (0.045 * 2048) / (2 * this.sun.shadow.camera.right) : 1; this.sun.shadow.intensity = soft && f.sharp ? 1 + (this.frame % 8) / 8 : 1;
+    const r = this.renderer, cam = this.camera, f = this.fx, u = this.field.uniforms, team = this.cam.startsWith("team:"), fx = { ...f, blur: f.blur && team && this.phase === "drive" } /* nhòe tốc độ chỉ dành cho lúc theo xe, không dùng khi xem UAV */, at = team ? this.cars[+this.cam.slice(5)].g.position : this.controls.target;
     // Chỉ soi bóng khi camera ở thấp và quanh đó có nước; mặt gương đặt ở mực nước gần nơi đang nhìn.
     const near = f.mirror && cam.position.y < 45 && this.phase !== "scan" ? Math.max(this.flood.at(at.x, at.z), this.flood.at(cam.position.x, cam.position.z), this.flood.at((at.x + cam.position.x) / 2, (at.z + cam.position.z) / 2)) : 0, on = near > 0.04 && cam.position.y > near + 0.3;
     u.uFx2.value.x = 0;
     if (on && (this.frame % 2 === 0 || this.jumped)) { const cut = u.uFocus.value.w, k = r.getPixelRatio(), hide = [this.flood.mesh, this.lake, this.spray.group, this.passages.mesh, ...this.labels3d()], was = hide.map((o) => o.visible), fresh = this.sun.shadow.needsUpdate; u.uFocus.value.w = 0; hide.forEach((o) => { o.visible = false; }); cam.updateMatrixWorld();
       this.mirror.render(r, this.scene, cam, near, w * k, h * k, u.uMirrorM.value); hide.forEach((o, i) => { o.visible = was[i]; }); u.uFocus.value.w = cut; if (fresh) this.sun.shadow.needsUpdate = false; r.setViewport(0, 0, w, h); }
     u.uFx2.value.x = +on;
-    if (Post.needed(f)) { const s = this.still.set(at.x, at.y + 1.2, at.z, team ? 5 : 0); if (this.cam === "uav") s.set(this.drone.g.position.x, this.drone.g.position.y, this.drone.g.position.z, 9);
-      this.post.render(this.scene, cam, w, h, { fx: f, sun: this.sun, ray: RAY[this.hour], tint: this.shaft.copy(this.sun.color).multiplyScalar(this.hour === "night" ? 0 : this.bright), dark: +(this.hour === "night"), still: s, cut: this.jumped }); }
+    if (Post.needed(fx)) this.post.render(this.scene, cam, w, h, { fx, dark: +(this.hour === "night"), still: this.still.set(at.x, at.y + 1.2, at.z, team ? 5 : 0), cut: this.jumped });
     else r.render(this.scene, cam);
     u.uFx2.value.x = 0; this.jumped = false;
   }
-  private still = new THREE.Vector4(); private shaft = new THREE.Color();
+  private still = new THREE.Vector4();
   /** Dải màu và vòng đánh dấu: không có ngoài đời nên không soi xuống nước. */
   private labels3d() { return [...this.roads, ...this.routes, this.ants.points, this.lidar.points]; }
   /** Khung nhận diện trên hình camera UAV. */
@@ -807,7 +805,7 @@ export class MissionEngine {
     this.sky.position.copy(cam); const fog = this.scene.fog as THREE.Fog; fog.near = 700 + cam.y * 1.6; fog.far = 2300 + cam.y;
     const r = THREE.MathUtils.clamp(cam.distanceTo(target) * 0.95, 95, 560), s = this.sun.shadow.camera, grid = r / 40, c = this.cam === "uav" ? next : target, cx = Math.round(c.x / grid) * grid, cz = Math.round(c.z / grid) * grid;
     this.sun.target.position.set(cx, 0, cz); this.sun.position.copy(RAY[this.hour]).multiplyScalar(847).add(this.sun.target.position); // buổi sáng nắng từ phía biển
-    if (Math.abs(s.right - r) > 2) { s.left = s.bottom = -r; s.right = s.top = r; s.near = 50; s.far = 50 + SUN_SPAN; s.updateProjectionMatrix(); }
+    if (Math.abs(s.right - r) > 2) { s.left = s.bottom = -r; s.right = s.top = r; s.near = 50; s.far = 1700; s.updateProjectionMatrix(); }
   }
   private placeLabels() {
     const { clientWidth: w, clientHeight: h } = this.ui.box, p = new THREE.Vector3(), used: [number, number][] = [];
