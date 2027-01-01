@@ -1,19 +1,24 @@
 # Kết quả thực nghiệm và cách đọc
 
-Mọi con số lấy từ [TABLES.md](../artifacts/report/TABLES.md), sinh tự động từ kết quả chạy ngày 29/12/2026 trên mạng đường trung tâm Đà Nẵng, với bài toán **có sức chứa xe và chuyến về trạm**. Hai lần chạy trước còn trong lịch sử git: Đà Nẵng, xe không giới hạn chỗ (commit `a8d3894`) và Đông Hà (commit `e4fe30b`). Không trộn số của các lần chạy trong cùng một bảng.
+Mọi con số lấy từ [TABLES.md](../artifacts/report/TABLES.md), sinh tự động từ kết quả chạy ngày 01/01/2027 trên mạng đường trung tâm Đà Nẵng, với bài toán có sức chứa xe, chuyến về trạm và **xuồng chỉ đi trên nước**. Ba lần chạy trước còn trong lịch sử git: xuồng còn được khiêng qua đường khô (commit `7676399`), xe không giới hạn chỗ (commit `a8d3894`) và Đông Hà (commit `e4fe30b`). Không trộn số của các lần chạy trong cùng một bảng.
 
-## Đổi gì so với bài toán không giới hạn chỗ
+## Đổi gì so với lần chạy trước
 
-Mỗi xe chỉ chở được một số người mỗi chuyến (giả định: xe hạng nặng 16, bán tải 6, xuồng 6, xe máy 1), đầy thì về trạm rồi đi tiếp, và phải còn đủ thời gian, nhiên liệu để về trạm sau điểm cuối. Kịch bản, seed và quỹ thời gian giữ nguyên, nên khác biệt chỉ đến từ mô hình.
+Trước đây luật R09 cho xuồng đi chậm trên đường khô và chở người về tận trạm. Nay xuồng chỉ tự đi khi nước sâu từ 0,35 m, trả người ở điểm tập kết sát mép nước, và khi trống thì được xe kéo qua đường khô (mất 3 phút để hạ hoặc kéo). Chi tiết ở [KIEN-TRUC.md](KIEN-TRUC.md). Kịch bản, seed và quỹ thời gian giữ nguyên.
 
-| Bộ `main` | Không giới hạn chỗ | Có sức chứa và chuyến về |
+| Bộ `main` | Trước (`7676399`) | Nay |
 |---|---|---|
-| Vòng lặp đạt 95%: khởi động ấm / MMAS chuẩn | 0,2 / 14,5 | 0,6 / 11,9 |
-| Hypervolume cuối: khởi động ấm so với MMAS chuẩn | Hơn, có ý nghĩa | Chênh lệch không còn ý nghĩa sau hiệu chỉnh Holm |
-| So với NSGA-II về hypervolume | Thắng 30/30 | Thắng 25/30 |
+| Vòng lặp đạt 95%: khởi động ấm / MMAS chuẩn | 0,6 / 11,9 | 0,4 / 10,0 |
+| Hypervolume cuối: khởi động ấm so với MMAS chuẩn | Không có ý nghĩa (p Holm = 0,218) | Hơn, có ý nghĩa (p Holm = 0,022) |
+| So với NSGA-II về hypervolume | Thắng 25/30, có ý nghĩa (p Holm = 0,010) | Thắng 22/30, **không còn ý nghĩa** (p Holm = 0,060) |
 | γ theo mức ảnh hưởng so với γ = 0 | Không hơn | Không hơn |
+| Số điểm bỏ lại ít nhất, trung bình trên 24 điểm | 5,4 | 5,0 |
 
-Số điểm bỏ lại cũng tăng nhiều, trung bình 5,4 trên 24 điểm ở bộ `main`, vì xe phải tốn thời gian chạy về trạm. Hypervolume của hai lần chạy không so trực tiếp được vì mốc chuẩn hóa khác nhau.
+Ba điều cần nhớ khi đọc bảng trên:
+
+- **Số điểm bỏ lại không so trực tiếp được.** Nay một nhóm đi xuồng được tính là đã phục vụ khi lên tới điểm tập kết, chưa tính chặng xe đường bộ chở tiếp về trạm. Hypervolume của hai lần chạy cũng không so trực tiếp được vì mốc chuẩn hóa khác nhau.
+- Phần so với thuật toán chính xác (mục 5) và phần ba phương tiện (mục 7) không dùng xuồng nên kết quả giữ nguyên, trừ cột thời gian.
+- Việc sửa luật xuất phát từ lỗi mô hình, không phải để có số đẹp hơn: có kết luận mạnh lên và có kết luận yếu đi.
 
 ## Cách làm
 
@@ -28,15 +33,15 @@ Bộ `main`, đồ thị `danang-medium` (1.039 nút), 24 điểm, 4 đội, 60 
 
 | | MMAS chuẩn | Khởi động ấm | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|
-| Vòng lặp đạt 95% | 11,9 | 0,6 | 30/0/0 | < 0,001 | < 0,001 |
-| Vòng lặp đạt 99% | 53,4 | 30,8 | 24/0/6 | < 0,001 | < 0,001 |
-| Hypervolume cuối | 0,4712 | 0,4737 | 20/0/10 | 0,013 | 0,218 |
+| Vòng lặp đạt 95% | 10,0 | 0,4 | 29/0/1 | < 0,001 | < 0,001 |
+| Vòng lặp đạt 99% | 54,4 | 30,8 | 27/1/2 | < 0,001 | < 0,001 |
+| Hypervolume cuối | 0,4787 | 0,4817 | 22/0/8 | 0,001 | 0,022 |
 
 Khởi động ấm hồi phục nhanh hơn, có ý nghĩa, ở mọi quy mô, cường độ và ngân sách đã thử. Đây là kết luận chắc nhất.
 
-**Lợi thế về hypervolume cuối thì yếu hơn trước.** Sau hiệu chỉnh Holm, nó rõ ở 20 vòng (0,4670 so với 0,4601) và 40 vòng (0,4716 so với 0,4673), nhưng không còn ý nghĩa ở 60, 100 và 200 vòng với cấu hình mặc định (p Holm lần lượt 0,218, 0,192 và 0,051). Vẫn có ý nghĩa ở mạng đường lớn, khi ngập nhẹ và khi ngập nặng. Vì vậy nên nói khởi động ấm giúp *nhanh có phương án tốt*, không nên nói nó luôn cho phương án cuối tốt hơn.
+**Hypervolume cuối cũng cao hơn, nhưng chênh lệch nhỏ.** Sau hiệu chỉnh Holm, lợi thế có ý nghĩa ở 20 vòng (0,4762 so với 0,4688), 40 vòng (0,4804 so với 0,4761), 60 vòng (p Holm = 0,022) và 100 vòng (p Holm = 0,009), nhưng không còn ở 200 vòng (p Holm = 0,073). Lợi thế cũng có ý nghĩa ở cả ba cỡ mạng đường và cả ba mức ngập. Vì vậy câu chắc nhất vẫn là khởi động ấm giúp *nhanh có phương án tốt*; chạy đủ lâu thì hai bên gần nhau.
 
-Hệ số β càng lớn thì lợi thế càng hẹp: ở β = 5, MMAS chuẩn chỉ cần trung bình 1,4 vòng để đạt 95%, và chênh lệch hypervolume không có ý nghĩa (p = 0,152), vì heuristic đã dẫn đường gần như thay pheromone. Đây là điều kiện biên cần nêu trong luận văn.
+Hệ số β càng lớn thì lợi thế càng hẹp: ở β = 5, MMAS chuẩn chỉ cần trung bình 1,2 vòng để đạt 95%, và chênh lệch hypervolume không có ý nghĩa (p = 0,064, p Holm = 0,318), vì heuristic đã dẫn đường gần như thay pheromone. Khi tính rủi ro theo đoạn nguy hiểm nhất (`risk-max`), chênh lệch hypervolume cũng chưa đủ ý nghĩa (p Holm = 0,065). Đây là điều kiện biên cần nêu trong luận văn.
 
 ![Hội tụ sau sự cố](../artifacts/report/hinh-hoi-tu.png)
 
@@ -44,19 +49,21 @@ Hệ số β càng lớn thì lợi thế càng hẹp: ở β = 5, MMAS chuẩn 
 
 Đây là kết quả quan trọng nhất đối với Đóng góp 2. Khởi động ấm gồm hai phần: kế thừa nghiệm cũ (sửa rồi định giá lại) và kế thừa pheromone có chọn lọc theo γ. Tách riêng hai phần cho thấy:
 
-**Kế thừa nghiệm là nguồn lợi thế chính.** Biến thể giữ nghiệm nhưng xóa sạch pheromone (γ = 1) cũng đạt 95% gần như ngay lập tức. Từ 40 vòng lặp trở lên, nó không khác phương án đề xuất một cách có ý nghĩa.
+**Kế thừa nghiệm là nguồn lợi thế chính.** Biến thể giữ nghiệm nhưng xóa sạch pheromone (γ = 1) cũng đạt 95% gần như ngay lập tức. Ở cấu hình mặc định, từ 40 vòng lặp trở lên nó không khác phương án đề xuất một cách có ý nghĩa.
 
 **Kế thừa pheromone chỉ có ích ở ngân sách nhỏ nhất.** So phương án đề xuất với γ = 1 về hypervolume:
 
 | Ngân sách | γ = 1 | Đề xuất | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|
-| 20 | 0,4642 | 0,4670 | 21/0/9 | 0,005 | 0,035 |
-| 20, mạng đường lớn | 0,4505 | 0,4568 | 25/1/4 | < 0,001 | < 0,001 |
-| 20, ngập nặng | 0,4439 | 0,4449 | 18/0/12 | 0,184 | 0,920 |
-| 40 | 0,4710 | 0,4716 | 15/0/15 | 0,777 | 1,000 |
-| 60 | 0,4745 | 0,4737 | 11/0/19 | 0,360 | 1,000 |
+| 20 | 0,4737 | 0,4762 | 22/0/8 | 0,003 | 0,035 |
+| 20, mạng đường lớn | 0,4877 | 0,4922 | 24/0/6 | < 0,001 | 0,002 |
+| 20, ngập nặng | 0,4548 | 0,4558 | 19/0/11 | 0,135 | 0,674 |
+| 40 | 0,4805 | 0,4804 | 14/0/16 | 0,777 | 1,000 |
+| 60 | 0,4827 | 0,4817 | 10/0/20 | 0,055 | 0,934 |
 
-**Reset chọn lọc theo mức ảnh hưởng chưa hơn việc giữ nguyên toàn bộ pheromone (γ = 0).** Ở 20 vòng lặp, γ = 0 còn tốt hơn có ý nghĩa về hypervolume: thắng 26/30 kịch bản cường độ vừa (0,4706 so với 0,4670) và 21/30 kịch bản trên mạng đường lớn. Khi ngập nặng, γ = 0 đạt 99% sớm hơn (6,3 so với 12,6 vòng) nhưng chênh lệch hypervolume không còn ý nghĩa sau hiệu chỉnh. Từ 40 vòng lặp trở lên hai bên không khác nhau.
+**Ở một số điều kiện, xóa sạch pheromone còn tốt hơn.** Đây là điểm mới so với lần chạy trước. Với 60 vòng, γ = 1 hơn phương án đề xuất có ý nghĩa về hypervolume khi β = 3 (thắng 23/30, p Holm = 0,030), β = 5 (24/30, p Holm = 0,003), ngập nặng (23/30, p Holm = 0,009) và khi cộng rủi ro theo `neglog` (21/30, p Holm = 0,010).
+
+**Reset chọn lọc theo mức ảnh hưởng chưa hơn việc giữ nguyên toàn bộ pheromone (γ = 0).** Ở 20 vòng lặp, γ = 0 còn tốt hơn có ý nghĩa khi ngập nặng (thắng 21/30, p Holm = 0,010) và trên mạng đường lớn (21/30, p Holm = 0,032); ở cường độ vừa nó thắng 21/30 nhưng chưa qua ngưỡng (p Holm = 0,053). Từ 40 vòng lặp trở lên hai bên không khác nhau.
 
 ![Theo ngân sách](../artifacts/report/hinh-ngan-sach.png)
 
@@ -64,29 +71,29 @@ Hệ số β càng lớn thì lợi thế càng hẹp: ở β = 5, MMAS chuẩn 
 
 Số liệu ủng hộ câu sau:
 
-> Cơ chế khởi động ấm bảo toàn ràng buộc chặn, gồm sửa nghiệm tốt nhất, tái chuẩn hóa affine và kế thừa pheromone, giúp MMAS hồi phục sau sự cố nhanh hơn nhiều so với chạy lại từ đầu. Khi ngân sách tính toán nhỏ, phương án cuối cũng tốt hơn. Phần kế thừa pheromone chỉ góp thêm ở ngân sách nhỏ nhất đã thử.
+> Cơ chế khởi động ấm bảo toàn ràng buộc chặn, gồm sửa nghiệm tốt nhất, tái chuẩn hóa affine và kế thừa pheromone, giúp MMAS hồi phục sau sự cố nhanh hơn nhiều so với chạy lại từ đầu, và cho phương án cuối tốt hơn một chút khi ngân sách tính toán không lớn. Lợi thế chủ yếu đến từ việc kế thừa nghiệm. Phần kế thừa pheromone chỉ góp thêm ở ngân sách nhỏ nhất đã thử, và có điều kiện làm kết quả kém đi.
 
-Số liệu **không** ủng hộ khẳng định rằng công thức γ theo mức ảnh hưởng tốt hơn các cách đơn giản. Thứ tự "affine trước, trộn sau" cũng không khác thứ tự ngược lại có ý nghĩa (p = 0,080 về hypervolume, nghiêng về phía "trộn trước"). Nên báo cáo hai điểm này là kết quả âm, và trao đổi với giảng viên trước khi viết chương kết quả.
+Số liệu **không** ủng hộ khẳng định rằng công thức γ theo mức ảnh hưởng tốt hơn các cách đơn giản. Thứ tự "affine trước, trộn sau" cũng không khác thứ tự ngược lại có ý nghĩa (p = 0,133 về hypervolume, nghiêng về phía "trộn trước"). Nên báo cáo hai điểm này là kết quả âm, và trao đổi với giảng viên trước khi viết chương kết quả.
 
 ## 3. So với các phương pháp khác
 
-Ở bộ `main`, MMAS khởi động ấm hơn NSGA-II (0,4737 so với 0,4675, thắng 25/30 kịch bản, p Holm = 0,010) và Dijkstra chi phí gộp (0,4458, thắng 30/30). Khoảng cách với NSGA-II hẹp hơn hẳn so với bài toán không giới hạn chỗ. Phương án cứu nhiều nhất của khởi động ấm bỏ lại trung bình 5,4 điểm, của NSGA-II là 7,1. Dijkstra chi phí gộp chỉ mất khoảng 4 ms phần phân công, chưa tính các lần dựng ma trận riêng cho từng trọng số, nên là lựa chọn hợp lý nếu chỉ cần một phương án nhanh. NSGA-II dùng cấu hình cơ bản, chưa tinh chỉnh.
+Ở bộ `main`, MMAS khởi động ấm bỏ lại ít điểm hơn NSGA-II ở cả 30 kịch bản (trung bình 5,0 so với 7,1, p Holm < 0,001) và đạt 95% sau 0,4 vòng so với 15,3. **Về hypervolume thì chưa đủ cơ sở để nói hơn NSGA-II**: 0,4817 so với 0,4744, thắng 22/30, p = 0,003 nhưng p Holm = 0,060. So với Dijkstra chi phí gộp thì hơn rõ (0,4566, thắng 30/30). Dijkstra chi phí gộp chỉ mất vài mili giây cho phần phân công, chưa tính các lần dựng ma trận riêng cho từng trọng số, nên là lựa chọn hợp lý nếu chỉ cần một phương án nhanh. NSGA-II dùng cấu hình cơ bản, chưa tinh chỉnh.
 
 ## 4. D\* Lite và Dijkstra
 
 ![Oracle](../artifacts/report/hinh-oracle.png)
 
-D\* Lite mở rộng ít nút hơn 42%, 44% và 37% trên ba quy mô, nhưng chậm hơn về thời gian 1,1 đến 1,6 lần trong bản cài đặt Python này. Phần cứng và ngôn ngữ ảnh hưởng tới con số thời gian, nên báo cáo cả hai. Hệ thống dùng Dijkstra làm mặc định.
+D\* Lite mở rộng ít nút hơn 35%, 39% và 32% trên ba quy mô, nhưng chậm hơn về thời gian 1,3 đến 1,4 lần trong bản cài đặt Python này. Phần cứng và ngôn ngữ ảnh hưởng tới con số thời gian, nên báo cáo cả hai. Hệ thống dùng Dijkstra làm mặc định.
 
 ## 5. K = 1: khoảng cách tới nghiệm tối ưu
 
 ![Chính xác](../artifacts/report/hinh-chinh-xac.png)
 
-MMAS cách mặt Pareto thật trung bình 1,5% đến 1,7% hypervolume, lớn nhất 11,5% (một kịch bản 6 điểm). Với 8 điểm trở xuống thuật toán chính xác vừa nhanh hơn vừa tối ưu, nên không có lý do dùng MMAS. Thời gian của thuật toán chính xác tăng từ 94 ms (10 điểm) lên 2.459 ms (14 điểm), tăng nhanh hơn lần chạy trước vì phải theo dõi thêm số người trên xe, còn MMAS giữ khoảng 56 đến 87 ms. MMAS tìm lại được 50% đến 71% số nghiệm trên mặt Pareto thật; phần còn lại là nghiệm xấp xỉ. "Tối ưu" ở đây là trong phạm vi quy tắc về trạm cố định, xem [KIEN-TRUC.md](KIEN-TRUC.md).
+MMAS cách mặt Pareto thật trung bình 1,5% đến 1,7% hypervolume, lớn nhất 11,5% (một kịch bản 6 điểm). Với 8 điểm trở xuống thuật toán chính xác vừa nhanh hơn vừa tối ưu, nên không có lý do dùng MMAS. Thời gian của thuật toán chính xác tăng từ 66 ms (10 điểm) lên 1.590 ms (14 điểm), còn MMAS giữ khoảng 37 đến 58 ms. MMAS tìm lại được 50% đến 71% số nghiệm trên mặt Pareto thật; phần còn lại là nghiệm xấp xỉ. "Tối ưu" ở đây là trong phạm vi quy tắc về trạm cố định, xem [KIEN-TRUC.md](KIEN-TRUC.md).
 
 ## 6. Độ nhạy của hệ chuyên gia
 
-Đổi từng nhóm hệ số ±30%, tập điểm được phục vụ trùng 83% đến 87% và đội phụ trách trùng 64% đến 74%. Nhưng chỉ đổi seed của thuật toán mà không đổi hệ số cũng chỉ trùng 88% và 70%. Vì vậy phần lớn sự thay đổi không thể quy cho hệ số luật; nó phản ánh việc có nhiều phương án gần tương đương, nhất là khi không đủ thời gian để cứu hết và phải chọn bỏ lại điểm nào. Giảm hệ số tốc độ 30% làm số điểm bỏ lại tăng rõ nhất, từ 7,40 lên 8,27.
+Đổi từng nhóm hệ số ±30%, tập điểm được phục vụ trùng 89% đến 93% và đội phụ trách trùng 72% đến 78%. Nhưng chỉ đổi seed của thuật toán mà không đổi hệ số cũng chỉ trùng 93% và 74%. Vì vậy phần lớn sự thay đổi không thể quy cho hệ số luật; nó phản ánh việc có nhiều phương án gần tương đương, nhất là khi không đủ thời gian để cứu hết và phải chọn bỏ lại điểm nào. Số điểm bỏ lại nằm trong khoảng 5,6 đến 5,9 ở mọi trường hợp, nên kết quả ít phụ thuộc vào hệ số hơn lần chạy trước (6,8 đến 8,3). Một phần có thể là vì hệ số tốc độ không còn quyết định việc xuồng có đi được trên đường khô hay không.
 
 ## 7. Đóng góp 1: ba phương tiện, ba tuyến
 

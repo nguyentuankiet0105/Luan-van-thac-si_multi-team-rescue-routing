@@ -33,5 +33,6 @@ function Own({ id, replay }: { id: string; replay: Run | null }) {
   const photos = useMemo(() => area?.uav?.images?.map((i) => ({ ...i, src: area.photos[i.file] })) ?? NONE, [area]);
   if (area === undefined) return <Status what="địa bàn" />;
   if (!area) return <p className="status">Trình duyệt này chưa có địa bàn đó. <Link href="/areas">Mở file hoặc tạo địa bàn mới</Link>.</p>;
-  return <Mission3D scene={area.scene} run={replay?.graph === area.run.graph ? replay : area.run} graph={area.graph} photos={photos} />;
+  const stale = area.run.schema !== 4 && area.run.teams.some((t) => t.vehicle === "boat");
+  return <>{stale && <p className="error" role="status">Kế hoạch của khu này lập trước khi sửa cách đi của xuồng, nên xuồng còn chạy qua đường khô. Hãy vào <Link href="/areas">Địa bàn</Link>, bấm Sửa rồi lập lại kế hoạch.</p>}<Mission3D scene={area.scene} run={replay?.graph === area.run.graph ? replay : area.run} graph={area.graph} photos={photos} /></>;
 }

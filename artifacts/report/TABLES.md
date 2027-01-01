@@ -8,24 +8,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4726 ± 0,0400 | 0,7 ± 1,7 | 16,9 ± 14,1 | 5,43 ± 1,83 | 242 ± 20 |
-| MMAS chuẩn | 0,4683 ± 0,0391 | 16,0 ± 9,9 | 54,7 ± 5,9 | 5,55 ± 1,76 | 244 ± 16 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4717 ± 0,0396 | 1,4 ± 3,6 | 25,6 ± 19,7 | 5,50 ± 1,76 | 238 ± 21 |
+| Khởi động ấm (đề xuất) | 0,4807 ± 0,0445 | 0,3 ± 0,8 | 18,3 ± 15,2 | 4,96 ± 2,23 | 158 ± 15 |
+| MMAS chuẩn | 0,4767 ± 0,0442 | 13,4 ± 9,1 | 53,1 ± 7,9 | 5,00 ± 2,20 | 158 ± 14 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4803 ± 0,0442 | 0,2 ± 0,7 | 27,3 ± 16,5 | 5,00 ± 2,20 | 158 ± 14 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4683 | 0,4726 | 27/0/3 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 15,9917 | 0,7417 | 29/0/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 54,7167 | 16,8917 | 29/0/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5500 | 5,4333 | 11/13/6 | 0,048 | 0,238 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4717 | 0,4726 | 17/0/13 | 0,360 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 1,3583 | 0,7417 | 7/19/4 | 0,533 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 25,6250 | 16,8917 | 15/6/9 | 0,024 | 0,144 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,5000 | 5,4333 | 10/13/7 | 0,358 | 1,000 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4683 | 0,4717 | 26/0/4 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 15,9917 | 1,3583 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 54,7167 | 25,6250 | 26/1/3 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5500 | 5,5000 | 10/12/8 | 0,315 | 1,000 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4767 | 0,4807 | 27/0/3 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 13,3833 | 0,2583 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 53,1000 | 18,2667 | 28/0/2 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0000 | 4,9583 | 8/15/7 | 0,512 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4803 | 0,4807 | 15/0/15 | 0,641 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,2000 | 0,2583 | 5/21/4 | 0,589 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 27,3000 | 18,2667 | 22/0/8 | 0,024 | 0,146 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,0000 | 4,9583 | 5/21/4 | 0,509 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4767 | 0,4803 | 26/0/4 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 13,3833 | 0,2000 | 29/1/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 53,1000 | 27,3000 | 27/1/2 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0000 | 5,0000 | 6/18/6 | 1,000 | 1,000 |
 
 ## beta-2.0
 
@@ -33,24 +33,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4758 ± 0,0413 | 0,3 ± 0,6 | 17,0 ± 15,7 | 5,52 ± 1,84 | 219 ± 35 |
-| MMAS chuẩn | 0,4729 ± 0,0409 | 6,2 ± 6,3 | 47,4 ± 10,4 | 5,61 ± 1,82 | 215 ± 34 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4761 ± 0,0412 | 0,6 ± 1,4 | 18,3 ± 16,7 | 5,49 ± 1,79 | 213 ± 34 |
+| Khởi động ấm (đề xuất) | 0,4826 ± 0,0447 | 0,1 ± 0,3 | 14,3 ± 13,0 | 5,03 ± 2,17 | 157 ± 14 |
+| MMAS chuẩn | 0,4797 ± 0,0456 | 3,5 ± 2,2 | 45,0 ± 10,2 | 5,10 ± 2,20 | 155 ± 14 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4833 ± 0,0446 | 0,2 ± 0,5 | 13,2 ± 11,3 | 5,02 ± 2,19 | 158 ± 15 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4729 | 0,4758 | 25/0/5 | < 0,001 | 0,003 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,1583 | 0,2667 | 29/1/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 47,4167 | 17,0250 | 28/0/2 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,6083 | 5,5167 | 9/17/4 | 0,083 | 0,416 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4761 | 0,4758 | 14/0/16 | 0,808 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,5583 | 0,2667 | 8/20/2 | 0,100 | 0,416 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 18,2750 | 17,0250 | 13/4/13 | 0,829 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,4917 | 5,5167 | 4/21/5 | 0,582 | 1,000 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4729 | 0,4761 | 25/0/5 | < 0,001 | 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,1583 | 0,5583 | 29/0/1 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 47,4167 | 18,2750 | 27/0/3 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,6083 | 5,4917 | 11/15/4 | 0,025 | 0,152 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4797 | 0,4826 | 23/0/7 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 3,4500 | 0,1167 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 45,0000 | 14,3000 | 28/0/2 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1000 | 5,0333 | 7/19/4 | 0,119 | 0,524 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4833 | 0,4826 | 11/0/19 | 0,105 | 0,524 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,1583 | 0,1167 | 2/26/2 | 0,854 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 13,2500 | 14,3000 | 15/2/13 | 0,900 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,0167 | 5,0333 | 3/23/4 | 0,726 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4797 | 0,4833 | 27/0/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 3,4500 | 0,1583 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 45,0000 | 13,2500 | 29/0/1 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1000 | 5,0167 | 7/22/1 | 0,026 | 0,156 |
 
 ## beta-3.0
 
@@ -58,24 +58,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4765 ± 0,0432 | 0,2 ± 0,3 | 15,5 ± 15,9 | 5,59 ± 1,91 | 259 ± 21 |
-| MMAS chuẩn | 0,4744 ± 0,0422 | 2,6 ± 1,6 | 41,5 ± 13,2 | 5,71 ± 1,79 | 259 ± 22 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4766 ± 0,0428 | 0,2 ± 0,4 | 14,1 ± 13,1 | 5,62 ± 1,86 | 265 ± 18 |
+| Khởi động ấm (đề xuất) | 0,4831 ± 0,0456 | 0,1 ± 0,1 | 14,7 ± 16,8 | 5,03 ± 2,21 | 169 ± 14 |
+| MMAS chuẩn | 0,4809 ± 0,0456 | 1,8 ± 1,0 | 39,0 ± 15,5 | 5,17 ± 2,19 | 168 ± 14 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4846 ± 0,0462 | 0,1 ± 0,2 | 6,6 ± 7,8 | 5,03 ± 2,21 | 170 ± 14 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4744 | 0,4765 | 22/0/8 | 0,001 | 0,008 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 2,5750 | 0,1750 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 41,5500 | 15,5250 | 27/0/3 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,7083 | 5,5917 | 11/14/5 | 0,070 | 0,422 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4766 | 0,4765 | 16/0/14 | 0,792 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,1583 | 0,1750 | 3/22/5 | 0,479 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 14,1167 | 15,5250 | 13/3/14 | 0,801 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,6167 | 5,5917 | 5/21/4 | 0,465 | 1,000 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4744 | 0,4766 | 24/0/6 | < 0,001 | 0,004 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 2,5750 | 0,1583 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 41,5500 | 14,1167 | 27/0/3 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,7083 | 5,6167 | 8/18/4 | 0,138 | 0,688 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4809 | 0,4831 | 21/0/9 | 0,005 | 0,030 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 1,8000 | 0,0750 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 39,0083 | 14,6667 | 26/0/4 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1750 | 5,0333 | 12/16/2 | 0,012 | 0,037 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4846 | 0,4831 | 7/0/23 | 0,005 | 0,030 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,0917 | 0,0750 | 2/27/1 | 0,414 | 0,828 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 6,6417 | 14,6667 | 6/7/17 | 0,008 | 0,033 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,0333 | 5,0333 | 3/23/4 | 0,861 | 0,861 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4809 | 0,4846 | 27/0/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 1,8000 | 0,0917 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 39,0083 | 6,6417 | 28/0/2 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1750 | 5,0333 | 11/19/0 | 0,003 | 0,019 |
 
 ## beta-5.0
 
@@ -83,24 +83,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4753 ± 0,0429 | 0,1 ± 0,2 | 15,4 ± 15,2 | 5,85 ± 1,92 | 238 ± 44 |
-| MMAS chuẩn | 0,4743 ± 0,0437 | 1,4 ± 0,8 | 36,3 ± 13,4 | 5,78 ± 1,87 | 246 ± 35 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4765 ± 0,0431 | 0,1 ± 0,3 | 10,5 ± 10,3 | 5,76 ± 1,88 | 237 ± 37 |
+| Khởi động ấm (đề xuất) | 0,4813 ± 0,0457 | 0,1 ± 0,1 | 16,3 ± 16,5 | 5,26 ± 2,23 | 166 ± 14 |
+| MMAS chuẩn | 0,4802 ± 0,0464 | 1,2 ± 0,6 | 29,6 ± 14,6 | 5,23 ± 2,22 | 165 ± 13 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4826 ± 0,0459 | 0,1 ± 0,1 | 8,4 ± 11,6 | 5,23 ± 2,20 | 167 ± 13 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4743 | 0,4753 | 19/0/11 | 0,152 | 0,456 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 1,4333 | 0,1083 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 36,3167 | 15,3750 | 25/0/5 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,7750 | 5,8500 | 5/12/13 | 0,084 | 0,335 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4765 | 0,4753 | 10/0/20 | 0,013 | 0,090 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,1167 | 0,1083 | 1/27/2 | 1,000 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 10,4833 | 15,3750 | 9/4/17 | 0,048 | 0,285 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,7583 | 5,8500 | 3/16/11 | 0,057 | 0,286 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4743 | 0,4765 | 24/0/6 | < 0,001 | 0,003 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 1,4333 | 0,1167 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 36,3167 | 10,4833 | 28/0/2 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,7750 | 5,7583 | 8/17/5 | 0,617 | 1,000 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4802 | 0,4813 | 18/0/12 | 0,064 | 0,318 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 1,2500 | 0,0500 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 29,5917 | 16,2667 | 22/0/8 | 0,006 | 0,045 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,2333 | 5,2583 | 4/20/6 | 0,405 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4826 | 0,4813 | 6/0/24 | < 0,001 | 0,003 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,0667 | 0,0500 | 2/28/0 | 0,157 | 0,629 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 8,4417 | 16,2667 | 10/3/17 | 0,025 | 0,148 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,2333 | 5,2583 | 2/23/5 | 0,429 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4802 | 0,4826 | 23/0/7 | < 0,001 | 0,005 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 1,2500 | 0,0667 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 29,5917 | 8,4417 | 25/1/4 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,2333 | 5,2333 | 3/24/3 | 1,000 | 1,000 |
 
 ## budget-020-high
 
@@ -108,29 +108,29 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4449 ± 0,0505 | 0,7 ± 1,7 | 12,6 ± 5,7 | 7,10 ± 2,67 | 77 ± 14 |
-| MMAS chuẩn | 0,4405 ± 0,0493 | 4,1 ± 3,4 | 18,0 ± 3,4 | 7,22 ± 2,59 | 75 ± 13 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4439 ± 0,0501 | 0,7 ± 1,4 | 12,2 ± 6,3 | 7,13 ± 2,62 | 77 ± 14 |
-| Giữ nguyên pheromone (γ = 0) | 0,4469 ± 0,0502 | 0,3 ± 1,2 | 6,3 ± 4,3 | 7,08 ± 2,63 | 75 ± 17 |
+| Khởi động ấm (đề xuất) | 0,4558 ± 0,0578 | 0,7 ± 1,3 | 12,1 ± 6,2 | 6,26 ± 3,22 | 59 ± 7 |
+| MMAS chuẩn | 0,4513 ± 0,0554 | 4,4 ± 3,5 | 18,3 ± 2,7 | 6,34 ± 3,14 | 56 ± 6 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4548 ± 0,0561 | 0,4 ± 0,6 | 13,8 ± 6,7 | 6,31 ± 3,09 | 58 ± 7 |
+| Giữ nguyên pheromone (γ = 0) | 0,4586 ± 0,0575 | 0,4 ± 1,1 | 5,8 ± 4,0 | 6,17 ± 3,18 | 59 ± 7 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4405 | 0,4449 | 23/0/7 | < 0,001 | 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,0667 | 0,6750 | 28/0/2 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 17,9583 | 12,6250 | 23/1/6 | < 0,001 | 0,002 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 7,2167 | 7,1000 | 11/14/5 | 0,103 | 0,621 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4439 | 0,4449 | 18/0/12 | 0,184 | 0,920 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,6833 | 0,6750 | 7/16/7 | 0,975 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 12,1750 | 12,6250 | 12/1/17 | 0,574 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 7,1333 | 7,1000 | 10/12/8 | 0,805 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4469 | 0,4449 | 12/0/18 | 0,019 | 0,148 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,3500 | 0,6750 | 2/16/12 | 0,004 | 0,035 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 6,2833 | 12,6250 | 6/1/23 | < 0,001 | 0,002 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 7,0750 | 7,1000 | 7/15/8 | 0,659 | 1,000 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4405 | 0,4439 | 24/0/6 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,0667 | 0,6833 | 29/0/1 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 17,9583 | 12,1750 | 26/2/2 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 7,2167 | 7,1333 | 10/16/4 | 0,045 | 0,316 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4513 | 0,4558 | 25/0/5 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,4083 | 0,6833 | 29/0/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 18,3250 | 12,0750 | 25/1/4 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,3417 | 6,2583 | 10/16/4 | 0,148 | 0,674 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4548 | 0,4558 | 19/0/11 | 0,135 | 0,674 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,3750 | 0,6833 | 5/15/10 | 0,103 | 0,618 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 13,7917 | 12,0750 | 17/2/11 | 0,284 | 0,745 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 6,3083 | 6,2583 | 9/15/6 | 0,311 | 0,745 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4586 | 0,4558 | 9/0/21 | < 0,001 | 0,010 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,4250 | 0,6833 | 4/15/11 | 0,042 | 0,336 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 5,8083 | 12,0750 | 5/1/24 | < 0,001 | 0,002 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 6,1667 | 6,2583 | 5/13/12 | 0,075 | 0,526 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4513 | 0,4548 | 25/0/5 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,4083 | 0,3750 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 18,3250 | 13,7917 | 20/3/7 | 0,001 | 0,013 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,3417 | 6,3083 | 8/18/4 | 0,248 | 0,745 |
 
 ## budget-020-large
 
@@ -138,29 +138,29 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4568 ± 0,0796 | 0,7 ± 1,3 | 12,7 ± 6,3 | 7,47 ± 3,70 | 69 ± 13 |
-| MMAS chuẩn | 0,4468 ± 0,0765 | 10,0 ± 5,7 | 18,9 ± 4,6 | 7,78 ± 3,55 | 67 ± 11 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4505 ± 0,0785 | 1,9 ± 3,9 | 17,5 ± 6,1 | 7,62 ± 3,66 | 68 ± 12 |
-| Giữ nguyên pheromone (γ = 0) | 0,4602 ± 0,0807 | 0,3 ± 0,6 | 6,3 ± 4,2 | 7,38 ± 3,73 | 68 ± 13 |
+| Khởi động ấm (đề xuất) | 0,4922 ± 0,0732 | 0,7 ± 2,0 | 10,2 ± 6,8 | 5,38 ± 3,46 | 59 ± 8 |
+| MMAS chuẩn | 0,4813 ± 0,0736 | 9,4 ± 5,2 | 19,6 ± 2,5 | 5,66 ± 3,46 | 57 ± 7 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4877 ± 0,0735 | 1,7 ± 4,0 | 16,4 ± 6,6 | 5,61 ± 3,45 | 58 ± 7 |
+| Giữ nguyên pheromone (γ = 0) | 0,4953 ± 0,0730 | 0,1 ± 0,2 | 6,2 ± 4,7 | 5,29 ± 3,46 | 59 ± 8 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4468 | 0,4568 | 26/0/4 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,0250 | 0,6750 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 18,8917 | 12,6833 | 28/1/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 7,7833 | 7,4750 | 19/10/1 | < 0,001 | 0,001 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4505 | 0,4568 | 25/1/4 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 1,8667 | 0,6750 | 9/18/3 | 0,060 | 0,119 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 17,5417 | 12,6833 | 26/2/2 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 7,6167 | 7,4750 | 12/15/3 | 0,026 | 0,119 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4602 | 0,4568 | 7/2/21 | 0,002 | 0,016 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,2750 | 0,6750 | 1/19/10 | 0,026 | 0,119 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 6,3250 | 12,6833 | 3/3/24 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 7,3750 | 7,4750 | 6/13/11 | 0,166 | 0,166 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4468 | 0,4505 | 21/0/9 | < 0,001 | 0,002 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,0250 | 1,8667 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 18,8917 | 17,5417 | 10/16/4 | 0,022 | 0,119 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 7,7833 | 7,6167 | 13/13/4 | 0,020 | 0,119 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4813 | 0,4922 | 28/0/2 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 9,3583 | 0,7250 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 19,6500 | 10,2500 | 25/4/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,6583 | 5,3833 | 21/9/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4877 | 0,4922 | 24/0/6 | < 0,001 | 0,002 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 1,7417 | 0,7250 | 9/18/3 | 0,041 | 0,123 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 16,3500 | 10,2500 | 22/4/4 | < 0,001 | 0,003 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,6083 | 5,3833 | 16/13/1 | < 0,001 | 0,005 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4953 | 0,4922 | 8/1/21 | 0,005 | 0,032 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,1417 | 0,7250 | 0/21/9 | 0,007 | 0,036 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 6,1917 | 10,2500 | 8/4/18 | 0,009 | 0,037 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,2917 | 5,3833 | 2/19/9 | 0,056 | 0,123 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4813 | 0,4877 | 26/0/4 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 9,3583 | 1,7417 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 19,6500 | 16,3500 | 14/11/5 | 0,005 | 0,032 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,6583 | 5,6083 | 9/16/5 | 0,175 | 0,175 |
 
 ## budget-020
 
@@ -168,29 +168,29 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4670 ± 0,0404 | 0,2 ± 0,4 | 11,6 ± 5,8 | 5,68 ± 1,76 | 83 ± 15 |
-| MMAS chuẩn | 0,4601 ± 0,0399 | 5,6 ± 5,0 | 19,6 ± 2,3 | 5,88 ± 1,72 | 81 ± 13 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4642 ± 0,0407 | 0,2 ± 0,5 | 16,1 ± 6,3 | 5,75 ± 1,79 | 83 ± 14 |
-| Giữ nguyên pheromone (γ = 0) | 0,4706 ± 0,0413 | 0,1 ± 0,3 | 4,8 ± 2,8 | 5,64 ± 1,87 | 83 ± 14 |
+| Khởi động ấm (đề xuất) | 0,4762 ± 0,0436 | 0,2 ± 0,4 | 10,2 ± 6,5 | 5,17 ± 2,18 | 72 ± 20 |
+| MMAS chuẩn | 0,4688 ± 0,0433 | 4,4 ± 3,0 | 19,2 ± 2,4 | 5,25 ± 2,17 | 67 ± 16 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4737 ± 0,0438 | 0,3 ± 0,7 | 15,2 ± 5,4 | 5,27 ± 2,20 | 70 ± 15 |
+| Giữ nguyên pheromone (γ = 0) | 0,4784 ± 0,0442 | 0,1 ± 0,2 | 5,6 ± 4,3 | 5,14 ± 2,19 | 72 ± 17 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4601 | 0,4670 | 27/0/3 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 5,5667 | 0,1917 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 19,5500 | 11,6083 | 27/2/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,8750 | 5,6833 | 17/10/3 | 0,003 | 0,025 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4642 | 0,4670 | 21/0/9 | 0,005 | 0,035 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,2250 | 0,1917 | 6/20/4 | 0,499 | 0,738 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 16,0583 | 11,6083 | 20/4/6 | 0,003 | 0,025 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,7500 | 5,6833 | 10/16/4 | 0,231 | 0,692 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4706 | 0,4670 | 4/0/26 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,1333 | 0,1917 | 1/23/6 | 0,058 | 0,231 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 4,8333 | 11,6083 | 3/2/25 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,6417 | 5,6833 | 6/14/10 | 0,369 | 0,738 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4601 | 0,4642 | 24/0/6 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 5,5667 | 0,2250 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 19,5500 | 16,0583 | 14/9/7 | 0,009 | 0,055 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,8750 | 5,7500 | 13/13/4 | 0,013 | 0,063 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4688 | 0,4762 | 29/0/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,3917 | 0,1750 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 19,1833 | 10,2083 | 26/1/3 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,2500 | 5,1750 | 9/18/3 | 0,090 | 0,358 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4737 | 0,4762 | 22/0/8 | 0,003 | 0,035 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,3000 | 0,1750 | 7/21/2 | 0,058 | 0,289 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 15,2250 | 10,2083 | 21/3/6 | 0,004 | 0,035 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,2667 | 5,1750 | 10/17/3 | 0,033 | 0,195 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4784 | 0,4762 | 9/0/21 | 0,008 | 0,053 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,1000 | 0,1750 | 1/26/3 | 0,257 | 0,745 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 5,6000 | 10,2083 | 9/1/20 | 0,004 | 0,035 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,1417 | 5,1750 | 4/18/8 | 0,248 | 0,745 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4688 | 0,4737 | 27/0/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,3917 | 0,3000 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 19,1833 | 15,2250 | 22/4/4 | < 0,001 | 0,009 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,2500 | 5,2667 | 6/17/7 | 0,793 | 0,793 |
 
 ## budget-040
 
@@ -198,29 +198,29 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4716 ± 0,0412 | 0,5 ± 1,4 | 18,2 ± 12,8 | 5,53 ± 1,82 | 171 ± 46 |
-| MMAS chuẩn | 0,4673 ± 0,0398 | 7,0 ± 4,8 | 37,0 ± 4,0 | 5,70 ± 1,82 | 171 ± 52 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4710 ± 0,0404 | 0,6 ± 1,6 | 22,4 ± 11,8 | 5,59 ± 1,74 | 169 ± 46 |
-| Giữ nguyên pheromone (γ = 0) | 0,4722 ± 0,0423 | 0,2 ± 0,4 | 14,4 ± 13,3 | 5,50 ± 1,84 | 174 ± 42 |
+| Khởi động ấm (đề xuất) | 0,4804 ± 0,0442 | 0,2 ± 0,5 | 14,8 ± 11,9 | 5,03 ± 2,25 | 208 ± 66 |
+| MMAS chuẩn | 0,4761 ± 0,0442 | 6,0 ± 3,6 | 36,3 ± 5,3 | 5,12 ± 2,19 | 210 ± 61 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4805 ± 0,0440 | 0,2 ± 0,5 | 18,1 ± 12,2 | 5,07 ± 2,18 | 199 ± 47 |
+| Giữ nguyên pheromone (γ = 0) | 0,4807 ± 0,0439 | 0,1 ± 0,3 | 12,7 ± 10,6 | 5,03 ± 2,22 | 214 ± 70 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4673 | 0,4716 | 25/0/5 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,9917 | 0,5000 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 36,9917 | 18,1583 | 27/2/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,7000 | 5,5250 | 17/10/3 | 0,001 | 0,014 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4710 | 0,4716 | 15/0/15 | 0,777 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,6333 | 0,5000 | 4/21/5 | 0,673 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 22,4083 | 18,1583 | 15/2/13 | 0,223 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,5917 | 5,5250 | 10/15/5 | 0,171 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4722 | 0,4716 | 11/0/19 | 0,213 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,1667 | 0,5000 | 0/22/8 | 0,011 | 0,101 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 14,4500 | 18,1583 | 9/1/20 | 0,043 | 0,302 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,5000 | 5,5250 | 4/20/6 | 0,490 | 1,000 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4673 | 0,4710 | 29/0/1 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,9917 | 0,6333 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 36,9917 | 22,4083 | 27/2/1 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,7000 | 5,5917 | 14/12/4 | 0,027 | 0,214 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4761 | 0,4804 | 24/0/6 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 5,9583 | 0,1750 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 36,2750 | 14,8500 | 28/1/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1250 | 5,0250 | 12/13/5 | 0,071 | 0,714 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4805 | 0,4804 | 14/0/16 | 0,777 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,2000 | 0,1750 | 3/25/2 | 0,588 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 18,1167 | 14,8500 | 18/2/10 | 0,190 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,0667 | 5,0250 | 10/15/5 | 0,498 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4807 | 0,4804 | 14/0/16 | 0,556 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,1167 | 0,1750 | 1/27/2 | 0,593 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 12,6583 | 14,8500 | 12/1/17 | 0,627 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,0333 | 5,0250 | 7/17/6 | 0,971 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4761 | 0,4805 | 28/0/2 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 5,9583 | 0,2000 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 36,2750 | 18,1167 | 26/1/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1250 | 5,0667 | 6/21/3 | 0,142 | 1,000 |
 
 ## budget-100
 
@@ -228,29 +228,29 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4755 ± 0,0416 | 0,6 ± 1,4 | 37,3 ± 29,1 | 5,37 ± 1,89 | 523 ± 128 |
-| MMAS chuẩn | 0,4737 ± 0,0413 | 10,4 ± 6,5 | 74,5 ± 15,7 | 5,47 ± 1,81 | 525 ± 184 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4764 ± 0,0412 | 0,4 ± 1,0 | 32,0 ± 23,6 | 5,39 ± 1,82 | 513 ± 191 |
-| Giữ nguyên pheromone (γ = 0) | 0,4756 ± 0,0410 | 0,3 ± 0,8 | 30,8 ± 26,9 | 5,33 ± 1,81 | 488 ± 194 |
+| Khởi động ấm (đề xuất) | 0,4834 ± 0,0444 | 0,6 ± 1,8 | 28,8 ± 20,5 | 4,92 ± 2,21 | 330 ± 66 |
+| MMAS chuẩn | 0,4805 ± 0,0448 | 8,1 ± 6,0 | 73,5 ± 19,3 | 4,99 ± 2,22 | 308 ± 54 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4835 ± 0,0442 | 0,1 ± 0,2 | 28,3 ± 20,1 | 4,91 ± 2,24 | 319 ± 49 |
+| Giữ nguyên pheromone (γ = 0) | 0,4833 ± 0,0443 | 0,1 ± 0,3 | 23,1 ± 23,1 | 4,92 ± 2,19 | 330 ± 57 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4737 | 0,4755 | 22/0/8 | 0,017 | 0,192 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,4250 | 0,5750 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 74,5417 | 37,3250 | 25/0/5 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,4667 | 5,3667 | 10/17/3 | 0,088 | 0,703 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4764 | 0,4755 | 10/0/20 | 0,088 | 0,703 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4250 | 0,5750 | 3/19/8 | 0,247 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 32,0167 | 37,3250 | 13/3/14 | 0,374 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,3917 | 5,3667 | 7/18/5 | 0,655 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4756 | 0,4755 | 11/0/19 | 0,700 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,2833 | 0,5750 | 1/22/7 | 0,049 | 0,445 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 30,8167 | 37,3250 | 10/4/16 | 0,099 | 0,703 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,3250 | 5,3667 | 4/18/8 | 0,273 | 1,000 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4737 | 0,4764 | 23/0/7 | 0,002 | 0,022 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,4250 | 0,4250 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 74,5417 | 32,0167 | 26/0/4 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,4667 | 5,3917 | 9/19/2 | 0,029 | 0,293 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4805 | 0,4834 | 21/0/9 | < 0,001 | 0,009 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,1000 | 0,5917 | 29/0/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 73,5417 | 28,8417 | 29/0/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 4,9917 | 4,9167 | 11/15/4 | 0,143 | 0,855 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4835 | 0,4834 | 12/0/18 | 0,598 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,1417 | 0,5917 | 1/22/7 | 0,057 | 0,457 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 28,3083 | 28,8417 | 11/2/17 | 0,608 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 4,9083 | 4,9167 | 3/23/4 | 0,931 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4833 | 0,4834 | 14/0/16 | 0,984 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,1500 | 0,5917 | 0/23/7 | 0,016 | 0,160 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 23,0750 | 28,8417 | 9/2/19 | 0,065 | 0,457 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 4,9167 | 4,9167 | 4/21/5 | 1,000 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4805 | 0,4835 | 24/0/6 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,1000 | 0,1417 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 73,5417 | 28,3083 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 4,9917 | 4,9083 | 10/17/3 | 0,032 | 0,291 |
 
 ## budget-200
 
@@ -258,29 +258,29 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4775 ± 0,0409 | 0,9 ± 2,2 | 51,0 ± 43,3 | 5,34 ± 1,81 | 828 ± 156 |
-| MMAS chuẩn | 0,4751 ± 0,0406 | 12,7 ± 8,9 | 123,0 ± 48,3 | 5,43 ± 1,86 | 852 ± 190 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4778 ± 0,0409 | 0,8 ± 2,0 | 57,2 ± 49,8 | 5,29 ± 1,81 | 849 ± 148 |
-| Giữ nguyên pheromone (γ = 0) | 0,4774 ± 0,0407 | 1,0 ± 3,9 | 52,9 ± 50,1 | 5,29 ± 1,81 | 814 ± 120 |
+| Khởi động ấm (đề xuất) | 0,4848 ± 0,0445 | 0,3 ± 0,7 | 65,6 ± 59,7 | 4,83 ± 2,25 | 656 ± 188 |
+| MMAS chuẩn | 0,4827 ± 0,0455 | 10,1 ± 6,3 | 138,5 ± 46,3 | 4,93 ± 2,19 | 624 ± 145 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4855 ± 0,0448 | 0,5 ± 1,4 | 50,4 ± 54,4 | 4,87 ± 2,26 | 585 ± 65 |
+| Giữ nguyên pheromone (γ = 0) | 0,4852 ± 0,0452 | 0,1 ± 0,3 | 57,1 ± 54,8 | 4,83 ± 2,25 | 620 ± 115 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4751 | 0,4775 | 20/0/10 | 0,005 | 0,051 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 12,7333 | 0,9250 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 123,0500 | 51,0500 | 25/0/5 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,4333 | 5,3417 | 10/16/4 | 0,046 | 0,410 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4778 | 0,4775 | 10/0/20 | 0,119 | 0,834 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,7917 | 0,9250 | 4/21/5 | 0,766 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 57,2333 | 51,0500 | 18/2/10 | 0,495 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,2917 | 5,3417 | 5/20/5 | 0,427 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4774 | 0,4775 | 18/0/12 | 0,777 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 1,0250 | 0,9250 | 3/22/5 | 0,623 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 52,9167 | 51,0500 | 11/2/17 | 0,577 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,2917 | 5,3417 | 1/24/5 | 0,084 | 0,669 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4751 | 0,4778 | 24/0/6 | < 0,001 | 0,004 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 12,7333 | 0,7917 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 123,0500 | 57,2333 | 24/0/6 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,4333 | 5,2917 | 12/13/5 | 0,030 | 0,298 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4827 | 0,4848 | 21/0/9 | 0,007 | 0,073 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,1000 | 0,3167 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 138,5420 | 65,6000 | 23/1/6 | < 0,001 | 0,004 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 4,9333 | 4,8250 | 11/17/2 | 0,011 | 0,110 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4855 | 0,4848 | 13/0/17 | 0,416 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4667 | 0,3167 | 3/25/2 | 0,498 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 50,4333 | 65,6000 | 12/2/16 | 0,284 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 4,8667 | 4,8250 | 5/23/2 | 0,160 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4852 | 0,4848 | 14/0/16 | 0,452 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,1250 | 0,3167 | 3/23/4 | 0,175 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 57,1500 | 65,6000 | 11/3/16 | 0,280 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 4,8250 | 4,8250 | 3/23/4 | 0,730 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4827 | 0,4855 | 23/0/7 | 0,001 | 0,017 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,1000 | 0,4667 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 138,5420 | 50,4333 | 27/0/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 4,9333 | 4,8667 | 8/18/4 | 0,118 | 1,000 |
 
 ## intensity-high
 
@@ -288,24 +288,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4511 ± 0,0508 | 0,7 ± 2,0 | 24,3 ± 16,7 | 6,85 ± 2,72 | 254 ± 27 |
-| MMAS chuẩn | 0,4492 ± 0,0503 | 7,1 ± 4,8 | 46,3 ± 10,0 | 6,97 ± 2,61 | 246 ± 27 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4519 ± 0,0516 | 0,4 ± 0,8 | 25,6 ± 17,1 | 6,90 ± 2,64 | 243 ± 29 |
+| Khởi động ấm (đề xuất) | 0,4607 ± 0,0568 | 0,9 ± 1,8 | 24,6 ± 14,0 | 6,09 ± 3,17 | 171 ± 21 |
+| MMAS chuẩn | 0,4592 ± 0,0564 | 6,5 ± 5,0 | 43,3 ± 11,8 | 6,17 ± 3,15 | 168 ± 21 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4622 ± 0,0574 | 0,5 ± 1,0 | 19,8 ± 11,0 | 6,06 ± 3,20 | 171 ± 22 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4492 | 0,4511 | 23/0/7 | 0,007 | 0,043 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 7,0750 | 0,7333 | 28/0/2 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 46,2833 | 24,2833 | 25/0/5 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,9667 | 6,8500 | 13/15/2 | 0,005 | 0,033 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4519 | 0,4511 | 13/0/17 | 0,237 | 0,716 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,3917 | 0,7333 | 3/21/6 | 0,312 | 0,716 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 25,6083 | 24,2833 | 14/0/16 | 1,000 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 6,9000 | 6,8500 | 7/18/5 | 0,179 | 0,716 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4492 | 0,4519 | 25/0/5 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 7,0750 | 0,3917 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 46,2833 | 25,6083 | 28/0/2 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,9667 | 6,9000 | 10/16/4 | 0,073 | 0,363 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4592 | 0,4607 | 23/0/7 | 0,003 | 0,019 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,4917 | 0,8833 | 29/0/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 43,2750 | 24,6000 | 27/0/3 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,1667 | 6,0917 | 11/16/3 | 0,067 | 0,269 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4622 | 0,4607 | 7/0/23 | 0,001 | 0,009 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4583 | 0,8833 | 6/16/8 | 0,070 | 0,269 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 19,7583 | 24,6000 | 12/1/17 | 0,094 | 0,269 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 6,0583 | 6,0917 | 5/17/8 | 0,396 | 0,396 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4592 | 0,4622 | 28/0/2 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,4917 | 0,4583 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 43,2750 | 19,7583 | 28/0/2 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,1667 | 6,0583 | 10/19/1 | 0,008 | 0,041 |
 
 ## intensity-low
 
@@ -313,24 +313,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4673 ± 0,0363 | 0,0 ± 0,1 | 16,7 ± 15,1 | 5,40 ± 1,78 | 268 ± 24 |
-| MMAS chuẩn | 0,4639 ± 0,0347 | 11,1 ± 7,9 | 52,4 ± 6,4 | 5,57 ± 1,83 | 268 ± 17 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4670 ± 0,0357 | 0,1 ± 0,6 | 21,1 ± 16,2 | 5,48 ± 1,77 | 263 ± 27 |
+| Khởi động ấm (đề xuất) | 0,4786 ± 0,0347 | 0,1 ± 0,1 | 14,9 ± 15,5 | 5,12 ± 1,58 | 173 ± 11 |
+| MMAS chuẩn | 0,4754 ± 0,0339 | 8,9 ± 8,0 | 47,8 ± 8,0 | 5,19 ± 1,59 | 171 ± 11 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4782 ± 0,0344 | 0,1 ± 0,2 | 17,4 ± 15,2 | 5,12 ± 1,59 | 173 ± 12 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4639 | 0,4673 | 23/0/7 | < 0,001 | 0,003 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 11,0917 | 0,0333 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 52,4083 | 16,6750 | 29/0/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5667 | 5,4000 | 10/19/1 | 0,006 | 0,036 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4670 | 0,4673 | 16/0/14 | 0,871 | 0,871 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,1500 | 0,0333 | 2/28/0 | 0,180 | 0,603 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 21,1083 | 16,6750 | 16/4/10 | 0,209 | 0,603 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,4833 | 5,4000 | 6/21/3 | 0,151 | 0,603 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4639 | 0,4670 | 21/0/9 | < 0,001 | 0,006 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 11,0917 | 0,1500 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 52,4083 | 21,1083 | 28/0/2 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5667 | 5,4833 | 7/22/1 | 0,031 | 0,155 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4754 | 0,4786 | 23/0/7 | < 0,001 | 0,007 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,9417 | 0,0583 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 47,8333 | 14,8667 | 25/0/5 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1917 | 5,1167 | 9/17/4 | 0,164 | 0,818 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4782 | 0,4786 | 17/1/12 | 0,284 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,0750 | 0,0583 | 2/27/1 | 0,414 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 17,3917 | 14,8667 | 13/7/10 | 0,274 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,1250 | 5,1167 | 4/22/4 | 0,887 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4754 | 0,4782 | 24/0/6 | < 0,001 | 0,003 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,9417 | 0,0750 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 47,8333 | 17,3917 | 28/0/2 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,1917 | 5,1250 | 9/19/2 | 0,085 | 0,511 |
 
 ## main
 
@@ -338,47 +338,47 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4737 ± 0,0406 | 0,6 ± 1,1 | 30,8 ± 21,1 | 5,42 ± 1,81 | 232 ± 49 |
-| MMAS chuẩn | 0,4712 ± 0,0402 | 11,9 ± 6,6 | 53,4 ± 8,4 | 5,59 ± 1,79 | 238 ± 46 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4745 ± 0,0408 | 0,5 ± 1,3 | 33,5 ± 19,5 | 5,44 ± 1,81 | 238 ± 45 |
-| Giữ nguyên pheromone (γ = 0) | 0,4740 ± 0,0405 | 0,2 ± 0,7 | 29,7 ± 19,5 | 5,36 ± 1,89 | 240 ± 48 |
-| η-strategy | 0,4747 ± 0,0416 | 0,6 ± 1,7 | 31,7 ± 20,3 | 5,44 ± 1,84 | 235 ± 49 |
-| Reset nhị phân | 0,4739 ± 0,0406 | 1,1 ± 2,5 | 34,4 ± 17,8 | 5,45 ± 1,82 | 231 ± 51 |
-| NSGA-II | 0,4675 ± 0,0424 | 12,6 ± 14,3 | 50,1 ± 15,9 | 7,08 ± 1,74 | 213 ± 56 |
-| Dijkstra chi phí gộp | 0,4458 ± 0,0406 | – | – | 7,22 ± 1,83 | 4 ± 1 |
+| Khởi động ấm (đề xuất) | 0,4817 ± 0,0445 | 0,4 ± 1,4 | 30,8 ± 17,8 | 5,00 ± 2,22 | 377 ± 153 |
+| MMAS chuẩn | 0,4787 ± 0,0453 | 10,0 ± 8,1 | 54,4 ± 7,4 | 5,08 ± 2,21 | 366 ± 148 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4827 ± 0,0442 | 0,4 ± 1,1 | 29,9 ± 19,3 | 4,96 ± 2,20 | 354 ± 152 |
+| Giữ nguyên pheromone (γ = 0) | 0,4819 ± 0,0442 | 0,3 ± 1,3 | 27,4 ± 16,5 | 5,02 ± 2,14 | 330 ± 130 |
+| η-strategy | 0,4826 ± 0,0444 | 0,3 ± 0,6 | 29,5 ± 18,3 | 4,98 ± 2,20 | 347 ± 134 |
+| Reset nhị phân | 0,4820 ± 0,0448 | 0,5 ± 1,1 | 30,6 ± 15,9 | 4,98 ± 2,18 | 332 ± 139 |
+| NSGA-II | 0,4744 ± 0,0474 | 15,3 ± 19,9 | 47,5 ± 17,7 | 7,12 ± 2,13 | 324 ± 151 |
+| Dijkstra chi phí gộp | 0,4566 ± 0,0441 | – | – | 6,45 ± 2,07 | 7 ± 4 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4712 | 0,4737 | 20/0/10 | 0,013 | 0,218 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 11,9333 | 0,5667 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 53,4083 | 30,8250 | 24/0/6 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5917 | 5,4250 | 16/12/2 | 0,001 | 0,023 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4745 | 0,4737 | 11/0/19 | 0,360 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4500 | 0,5667 | 3/21/6 | 0,440 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 33,4833 | 30,8250 | 19/0/11 | 0,191 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,4417 | 5,4250 | 5/22/3 | 0,608 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4740 | 0,4737 | 16/0/14 | 0,952 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,2417 | 0,5667 | 1/20/9 | 0,059 | 0,947 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 29,7333 | 30,8250 | 13/3/14 | 0,755 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,3583 | 5,4250 | 3/20/7 | 0,101 | 1,000 |
-| Khởi động ấm (đề xuất) so với η-strategy | Hypervolume | 0,4747 | 0,4737 | 16/0/14 | 0,404 | 1,000 |
-| Khởi động ấm (đề xuất) so với η-strategy | Vòng lặp đạt 95% | 0,6417 | 0,5667 | 3/21/6 | 0,953 | 1,000 |
-| Khởi động ấm (đề xuất) so với η-strategy | Vòng lặp đạt 99% | 31,7083 | 30,8250 | 16/3/11 | 0,810 | 1,000 |
-| Khởi động ấm (đề xuất) so với η-strategy | Số điểm bỏ lại ít nhất | 5,4417 | 5,4250 | 5/23/2 | 0,732 | 1,000 |
-| Khởi động ấm (đề xuất) so với Reset nhị phân | Hypervolume | 0,4739 | 0,4737 | 15/0/15 | 0,761 | 1,000 |
-| Khởi động ấm (đề xuất) so với Reset nhị phân | Vòng lặp đạt 95% | 1,0750 | 0,5667 | 6/20/4 | 0,357 | 1,000 |
-| Khởi động ấm (đề xuất) so với Reset nhị phân | Vòng lặp đạt 99% | 34,4167 | 30,8250 | 16/3/11 | 0,259 | 1,000 |
-| Khởi động ấm (đề xuất) so với Reset nhị phân | Số điểm bỏ lại ít nhất | 5,4500 | 5,4250 | 5/22/3 | 0,558 | 1,000 |
-| Khởi động ấm (đề xuất) so với NSGA-II | Hypervolume | 0,4675 | 0,4737 | 25/0/5 | < 0,001 | 0,010 |
-| Khởi động ấm (đề xuất) so với NSGA-II | Vòng lặp đạt 95% | 12,5917 | 0,5667 | 25/5/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với NSGA-II | Vòng lặp đạt 99% | 50,1083 | 30,8250 | 24/1/5 | 0,001 | 0,025 |
-| Khởi động ấm (đề xuất) so với NSGA-II | Số điểm bỏ lại ít nhất | 7,0833 | 5,4250 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với Dijkstra chi phí gộp | Hypervolume | 0,4458 | 0,4737 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với Dijkstra chi phí gộp | Số điểm bỏ lại ít nhất | 7,2250 | 5,4250 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4712 | 0,4745 | 24/0/6 | < 0,001 | 0,017 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 11,9333 | 0,4500 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 53,4083 | 33,4833 | 24/2/4 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5917 | 5,4417 | 15/14/1 | 0,003 | 0,055 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4787 | 0,4817 | 22/0/8 | 0,001 | 0,022 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,0417 | 0,4417 | 29/0/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 54,3667 | 30,7917 | 27/1/2 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0750 | 5,0000 | 8/15/7 | 0,311 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4827 | 0,4817 | 10/0/20 | 0,055 | 0,934 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4083 | 0,4417 | 2/24/4 | 0,752 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 29,8583 | 30,7917 | 11/3/16 | 0,605 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 4,9583 | 5,0000 | 6/19/5 | 0,496 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Hypervolume | 0,4819 | 0,4817 | 15/0/15 | 0,808 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 95% | 0,3417 | 0,4417 | 2/24/4 | 0,400 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Vòng lặp đạt 99% | 27,4333 | 30,7917 | 8/4/18 | 0,242 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nguyên pheromone (γ = 0) | Số điểm bỏ lại ít nhất | 5,0167 | 5,0000 | 6/20/4 | 0,641 | 1,000 |
+| Khởi động ấm (đề xuất) so với η-strategy | Hypervolume | 0,4826 | 0,4817 | 9/0/21 | 0,058 | 0,934 |
+| Khởi động ấm (đề xuất) so với η-strategy | Vòng lặp đạt 95% | 0,2917 | 0,4417 | 3/23/4 | 0,865 | 1,000 |
+| Khởi động ấm (đề xuất) so với η-strategy | Vòng lặp đạt 99% | 29,4667 | 30,7917 | 13/1/16 | 0,905 | 1,000 |
+| Khởi động ấm (đề xuất) so với η-strategy | Số điểm bỏ lại ít nhất | 4,9833 | 5,0000 | 7/17/6 | 0,886 | 1,000 |
+| Khởi động ấm (đề xuất) so với Reset nhị phân | Hypervolume | 0,4820 | 0,4817 | 15/0/15 | 0,903 | 1,000 |
+| Khởi động ấm (đề xuất) so với Reset nhị phân | Vòng lặp đạt 95% | 0,4667 | 0,4417 | 3/25/2 | 0,686 | 1,000 |
+| Khởi động ấm (đề xuất) so với Reset nhị phân | Vòng lặp đạt 99% | 30,5917 | 30,7917 | 16/3/11 | 0,746 | 1,000 |
+| Khởi động ấm (đề xuất) so với Reset nhị phân | Số điểm bỏ lại ít nhất | 4,9833 | 5,0000 | 6/18/6 | 0,935 | 1,000 |
+| Khởi động ấm (đề xuất) so với NSGA-II | Hypervolume | 0,4744 | 0,4817 | 22/0/8 | 0,003 | 0,060 |
+| Khởi động ấm (đề xuất) so với NSGA-II | Vòng lặp đạt 95% | 15,2667 | 0,4417 | 21/7/2 | < 0,001 | 0,001 |
+| Khởi động ấm (đề xuất) so với NSGA-II | Vòng lặp đạt 99% | 47,5167 | 30,7917 | 21/0/9 | 0,008 | 0,161 |
+| Khởi động ấm (đề xuất) so với NSGA-II | Số điểm bỏ lại ít nhất | 7,1250 | 5,0000 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với Dijkstra chi phí gộp | Hypervolume | 0,4566 | 0,4817 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với Dijkstra chi phí gộp | Số điểm bỏ lại ít nhất | 6,4500 | 5,0000 | 29/1/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4787 | 0,4827 | 26/0/4 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 10,0417 | 0,4083 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 54,3667 | 29,8583 | 27/0/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0750 | 4,9583 | 9/17/4 | 0,035 | 0,638 |
 
 ## order
 
@@ -386,15 +386,15 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4737 ± 0,0406 | 0,4 ± 0,7 | 19,0 ± 17,9 | 5,42 ± 1,81 | 199 ± 37 |
-| Trộn trước, affine sau | 0,4746 ± 0,0414 | 0,3 ± 1,0 | 13,8 ± 13,5 | 5,45 ± 1,84 | 200 ± 36 |
+| Khởi động ấm (đề xuất) | 0,4817 ± 0,0445 | 0,1 ± 0,3 | 10,2 ± 10,3 | 5,00 ± 2,22 | 171 ± 13 |
+| Trộn trước, affine sau | 0,4821 ± 0,0445 | 0,1 ± 0,2 | 7,9 ± 7,2 | 5,01 ± 2,19 | 171 ± 13 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Hypervolume | 0,4746 | 0,4737 | 10/2/18 | 0,080 | 0,301 |
-| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Vòng lặp đạt 95% | 0,3500 | 0,3750 | 3/21/6 | 0,550 | 0,907 |
-| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Vòng lặp đạt 99% | 13,7833 | 18,9750 | 9/7/14 | 0,075 | 0,301 |
-| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Số điểm bỏ lại ít nhất | 5,4500 | 5,4250 | 6/21/3 | 0,454 | 0,907 |
+| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Hypervolume | 0,4821 | 0,4817 | 11/2/17 | 0,133 | 0,487 |
+| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Vòng lặp đạt 95% | 0,0833 | 0,1250 | 2/26/2 | 0,705 | 1,000 |
+| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Vòng lặp đạt 99% | 7,8583 | 10,2167 | 8/5/17 | 0,122 | 0,487 |
+| Khởi động ấm (đề xuất) so với Trộn trước, affine sau | Số điểm bỏ lại ít nhất | 5,0083 | 5,0000 | 7/18/5 | 0,936 | 1,000 |
 
 ## reopen
 
@@ -402,24 +402,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4767 ± 0,0395 | 0,5 ± 1,0 | 24,2 ± 19,0 | 5,33 ± 1,83 | 221 ± 54 |
-| MMAS chuẩn | 0,4743 ± 0,0394 | 9,5 ± 6,3 | 49,7 ± 8,7 | 5,49 ± 1,76 | 222 ± 47 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4769 ± 0,0402 | 0,6 ± 1,6 | 28,8 ± 15,4 | 5,42 ± 1,76 | 219 ± 45 |
+| Khởi động ấm (đề xuất) | 0,4835 ± 0,0424 | 0,5 ± 1,2 | 21,1 ± 14,8 | 5,00 ± 2,07 | 175 ± 14 |
+| MMAS chuẩn | 0,4807 ± 0,0427 | 8,3 ± 7,5 | 49,7 ± 7,4 | 5,06 ± 2,07 | 173 ± 13 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4843 ± 0,0424 | 0,5 ± 1,3 | 21,6 ± 16,4 | 5,00 ± 2,06 | 176 ± 14 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4743 | 0,4767 | 20/0/10 | 0,026 | 0,184 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 9,5417 | 0,4833 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 49,6750 | 24,1667 | 25/0/5 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,4917 | 5,3333 | 15/12/3 | 0,028 | 0,184 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4769 | 0,4767 | 16/0/14 | 0,919 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,5583 | 0,4833 | 5/21/4 | 0,812 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 28,8417 | 24,1667 | 18/2/10 | 0,108 | 0,434 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,4167 | 5,3333 | 11/15/4 | 0,141 | 0,434 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4743 | 0,4769 | 25/0/5 | < 0,001 | 0,002 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 9,5417 | 0,5583 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 49,6750 | 28,8417 | 28/0/2 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,4917 | 5,4167 | 8/20/2 | 0,038 | 0,192 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4807 | 0,4835 | 22/0/8 | 0,005 | 0,033 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,3167 | 0,4833 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 49,6833 | 21,0667 | 29/0/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0583 | 5,0000 | 8/17/5 | 0,185 | 0,832 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4843 | 0,4835 | 9/0/21 | 0,023 | 0,140 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4500 | 0,4833 | 4/21/5 | 0,858 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 21,6167 | 21,0667 | 12/1/17 | 0,779 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,0000 | 5,0000 | 5/22/3 | 0,763 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4807 | 0,4843 | 25/0/5 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,3167 | 0,4500 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 49,6833 | 21,6167 | 27/0/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0583 | 5,0000 | 9/17/4 | 0,166 | 0,832 |
 
 ## risk-max
 
@@ -427,24 +427,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4854 ± 0,0434 | 4,0 ± 6,1 | 25,1 ± 15,9 | 5,44 ± 1,87 | 247 ± 43 |
-| MMAS chuẩn | 0,4817 ± 0,0415 | 12,0 ± 8,1 | 52,7 ± 7,7 | 5,55 ± 1,75 | 248 ± 41 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4855 ± 0,0419 | 1,7 ± 3,0 | 31,2 ± 18,5 | 5,52 ± 1,78 | 251 ± 32 |
+| Khởi động ấm (đề xuất) | 0,4898 ± 0,0493 | 5,0 ± 10,2 | 26,5 ± 17,3 | 5,00 ± 2,23 | 169 ± 14 |
+| MMAS chuẩn | 0,4877 ± 0,0463 | 12,6 ± 11,8 | 49,1 ± 9,9 | 5,06 ± 2,18 | 168 ± 14 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4912 ± 0,0473 | 2,7 ± 6,4 | 31,1 ± 16,4 | 5,09 ± 2,19 | 169 ± 14 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4817 | 0,4854 | 20/0/10 | 0,011 | 0,079 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 12,0333 | 4,0167 | 27/0/3 | < 0,001 | 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 52,6750 | 25,0917 | 25/0/5 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5500 | 5,4417 | 12/12/6 | 0,095 | 0,380 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4855 | 0,4854 | 17/0/13 | 0,777 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 1,7333 | 4,0167 | 4/11/15 | 0,022 | 0,130 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 31,1917 | 25,0917 | 21/0/9 | 0,070 | 0,351 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,5167 | 5,4417 | 9/16/5 | 0,238 | 0,713 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4817 | 0,4855 | 22/0/8 | 0,003 | 0,028 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 12,0333 | 1,7333 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 52,6750 | 31,1917 | 22/1/7 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,5500 | 5,5167 | 6/19/5 | 0,609 | 1,000 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4877 | 0,4898 | 24/0/6 | 0,009 | 0,065 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 12,5583 | 4,9750 | 26/0/4 | 0,002 | 0,014 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 49,0667 | 26,5333 | 25/0/5 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0583 | 5,0000 | 7/21/2 | 0,185 | 0,923 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4912 | 0,4898 | 16/0/14 | 0,871 | 0,970 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 2,6750 | 4,9750 | 11/5/14 | 0,200 | 0,923 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 31,1167 | 26,5333 | 16/0/14 | 0,323 | 0,970 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,0917 | 5,0000 | 8/18/4 | 0,110 | 0,662 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4877 | 0,4912 | 26/0/4 | < 0,001 | 0,005 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 12,5583 | 2,6750 | 26/0/4 | < 0,001 | 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 49,0667 | 31,1167 | 26/0/4 | < 0,001 | 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0583 | 5,0917 | 4/20/6 | 0,405 | 0,970 |
 
 ## risk-neglog
 
@@ -452,24 +452,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4734 ± 0,0407 | 0,6 ± 1,5 | 26,9 ± 22,1 | 5,52 ± 1,84 | 274 ± 20 |
-| MMAS chuẩn | 0,4727 ± 0,0411 | 8,9 ± 5,6 | 48,4 ± 9,2 | 5,60 ± 1,82 | 267 ± 24 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4745 ± 0,0409 | 0,4 ± 1,2 | 26,3 ± 14,8 | 5,46 ± 1,80 | 271 ± 17 |
+| Khởi động ấm (đề xuất) | 0,4826 ± 0,0450 | 0,6 ± 1,8 | 20,1 ± 17,7 | 4,99 ± 2,22 | 172 ± 14 |
+| MMAS chuẩn | 0,4794 ± 0,0447 | 7,2 ± 5,6 | 50,1 ± 10,9 | 5,07 ± 2,18 | 170 ± 13 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4845 ± 0,0450 | 0,2 ± 0,5 | 16,4 ± 10,9 | 4,96 ± 2,23 | 172 ± 13 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4727 | 0,4734 | 16/0/14 | 0,516 | 1,000 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,8583 | 0,5917 | 30/0/0 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 48,4417 | 26,8750 | 22/0/8 | < 0,001 | 0,008 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,6000 | 5,5167 | 7/20/3 | 0,075 | 0,452 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4745 | 0,4734 | 12/0/18 | 0,416 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4000 | 0,5917 | 4/20/6 | 0,259 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 26,2917 | 26,8750 | 17/0/13 | 0,951 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,4583 | 5,5167 | 2/21/7 | 0,159 | 0,796 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4727 | 0,4745 | 20/0/10 | 0,040 | 0,283 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 8,8583 | 0,4000 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 48,4417 | 26,2917 | 27/0/3 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,6000 | 5,4583 | 11/19/0 | 0,003 | 0,020 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4794 | 0,4826 | 24/0/6 | < 0,001 | 0,003 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 7,2417 | 0,5500 | 28/1/1 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 50,1500 | 20,1167 | 27/0/3 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0667 | 4,9917 | 11/16/3 | 0,073 | 0,290 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4845 | 0,4826 | 9/0/21 | 0,002 | 0,010 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,1917 | 0,5500 | 3/21/6 | 0,341 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 16,4333 | 20,1167 | 16/1/13 | 0,746 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 4,9583 | 4,9917 | 6/18/6 | 0,614 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4794 | 0,4845 | 27/0/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 7,2417 | 0,1917 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 50,1500 | 16,4333 | 28/0/2 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,0667 | 4,9583 | 10/19/1 | 0,008 | 0,038 |
 
 ## size-large
 
@@ -477,24 +477,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4644 ± 0,0821 | 0,9 ± 2,5 | 17,0 ± 14,6 | 7,30 ± 3,73 | 232 ± 52 |
-| MMAS chuẩn | 0,4618 ± 0,0816 | 16,4 ± 8,9 | 46,7 ± 16,3 | 7,34 ± 3,75 | 225 ± 41 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4645 ± 0,0824 | 0,6 ± 1,6 | 17,9 ± 14,6 | 7,35 ± 3,75 | 227 ± 41 |
+| Khởi động ấm (đề xuất) | 0,4993 ± 0,0747 | 0,3 ± 0,7 | 17,4 ± 15,8 | 5,22 ± 3,54 | 172 ± 22 |
+| MMAS chuẩn | 0,4954 ± 0,0734 | 14,3 ± 9,0 | 47,5 ± 14,1 | 5,31 ± 3,48 | 171 ± 21 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4997 ± 0,0748 | 0,5 ± 1,4 | 20,5 ± 17,4 | 5,22 ± 3,51 | 173 ± 22 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4618 | 0,4644 | 21/0/9 | 0,001 | 0,009 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 16,4250 | 0,9500 | 29/0/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 46,6917 | 16,9750 | 28/0/2 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 7,3417 | 7,3000 | 6/17/7 | 0,606 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4645 | 0,4644 | 16/1/13 | 0,854 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,6000 | 0,9500 | 4/20/6 | 0,411 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 17,9000 | 16,9750 | 11/8/11 | 0,858 | 1,000 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 7,3500 | 7,3000 | 7/18/5 | 0,249 | 1,000 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4618 | 0,4645 | 24/0/6 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 16,4250 | 0,6000 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 46,6917 | 17,9000 | 29/0/1 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 7,3417 | 7,3500 | 5/19/6 | 0,813 | 1,000 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4954 | 0,4993 | 24/0/6 | < 0,001 | 0,003 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 14,2750 | 0,3333 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 47,4667 | 17,4000 | 28/0/2 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,3083 | 5,2250 | 10/16/4 | 0,148 | 0,740 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4997 | 0,4993 | 13/0/17 | 0,393 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,4917 | 0,3333 | 5/20/5 | 0,607 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 20,5417 | 17,4000 | 15/7/8 | 0,362 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 5,2250 | 5,2250 | 5/20/5 | 1,000 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4954 | 0,4997 | 24/0/6 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 14,2750 | 0,4917 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 47,4667 | 20,5417 | 26/1/3 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 5,3083 | 5,2250 | 10/16/4 | 0,058 | 0,348 |
 
 ## size-small
 
@@ -502,24 +502,24 @@ File này do lệnh `report` sinh tự động từ `runs/`. Không sửa tay.
 
 | Thuật toán | Hypervolume | Vòng lặp đạt 95% | Vòng lặp đạt 99% | Bỏ lại ít nhất | ms |
 |---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) | 0,4726 ± 0,0601 | 0,6 ± 1,2 | 21,2 ± 19,6 | 6,44 ± 3,28 | 239 ± 52 |
-| MMAS chuẩn | 0,4709 ± 0,0594 | 6,8 ± 8,4 | 41,3 ± 13,7 | 6,53 ± 3,17 | 240 ± 49 |
-| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4745 ± 0,0610 | 0,3 ± 0,5 | 16,3 ± 15,3 | 6,46 ± 3,25 | 242 ± 46 |
+| Khởi động ấm (đề xuất) | 0,4729 ± 0,0787 | 0,2 ± 0,2 | 12,6 ± 13,8 | 6,67 ± 4,31 | 163 ± 27 |
+| MMAS chuẩn | 0,4695 ± 0,0775 | 4,0 ± 4,2 | 40,8 ± 16,6 | 6,71 ± 4,29 | 160 ± 26 |
+| Giữ nghiệm, xóa pheromone (γ = 1) | 0,4732 ± 0,0784 | 0,3 ± 0,4 | 13,2 ± 12,3 | 6,71 ± 4,30 | 162 ± 27 |
 
 | So sánh | Chỉ số | Đối chứng | Phương án | Thắng/Hòa/Thua | p | p (Holm) |
 |---|---|---|---|---|---|---|
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4709 | 0,4726 | 18/0/12 | 0,064 | 0,318 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,7667 | 0,6333 | 29/0/1 | < 0,001 | < 0,001 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 41,2667 | 21,2333 | 24/0/6 | < 0,001 | 0,002 |
-| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,5250 | 6,4417 | 8/20/2 | 0,039 | 0,233 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4745 | 0,4726 | 10/0/20 | 0,028 | 0,194 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,3417 | 0,6333 | 4/17/9 | 0,209 | 0,535 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 16,3167 | 21,2333 | 10/3/17 | 0,178 | 0,535 |
-| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 6,4583 | 6,4417 | 3/24/3 | 0,739 | 0,739 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4709 | 0,4745 | 23/0/7 | < 0,001 | 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 6,7667 | 0,3417 | 30/0/0 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 41,2667 | 16,3167 | 27/0/3 | < 0,001 | < 0,001 |
-| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,5250 | 6,4583 | 9/19/2 | 0,094 | 0,378 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Hypervolume | 0,4695 | 0,4729 | 24/0/6 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,0167 | 0,1667 | 30/0/0 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Vòng lặp đạt 99% | 40,7750 | 12,6000 | 27/0/3 | < 0,001 | < 0,001 |
+| Khởi động ấm (đề xuất) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,7083 | 6,6750 | 6/20/4 | 0,305 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Hypervolume | 0,4732 | 0,4729 | 14/1/15 | 0,456 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 95% | 0,3083 | 0,1667 | 9/19/2 | 0,022 | 0,133 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Vòng lặp đạt 99% | 13,2083 | 12,6000 | 13/3/14 | 0,885 | 1,000 |
+| Khởi động ấm (đề xuất) so với Giữ nghiệm, xóa pheromone (γ = 1) | Số điểm bỏ lại ít nhất | 6,7083 | 6,6750 | 6/21/3 | 0,248 | 1,000 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Hypervolume | 0,4695 | 0,4732 | 25/0/5 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 95% | 4,0167 | 0,3083 | 30/0/0 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Vòng lặp đạt 99% | 40,7750 | 13,2083 | 29/0/1 | < 0,001 | < 0,001 |
+| Giữ nghiệm, xóa pheromone (γ = 1) so với MMAS chuẩn | Số điểm bỏ lại ít nhất | 6,7083 | 6,7083 | 4/21/5 | 1,000 | 1,000 |
 
 ## Oracle: Dijkstra và D* Lite
 
@@ -527,32 +527,32 @@ Chỉ tính phần cập nhật sau sự cố, cả hai đều chỉ tính lại
 
 | Đồ thị | Nút | Cặp bẩn | Nút mở rộng: Dijkstra | D* Lite | Thời gian (ms): Dijkstra | D* Lite |
 |---|---|---|---|---|---|---|
-| danang-small | 136 | 26,5% | 22905 | 13294 | 79 | 126 |
-| danang-medium | 1039 | 44,6% | 344466 | 192048 | 825 | 1117 |
-| danang-large | 5802 | 43,0% | 1643950 | 1031610 | 3732 | 4095 |
+| danang-small | 136 | 15,1% | 13255 | 8654 | 29 | 41 |
+| danang-medium | 1039 | 26,2% | 240305 | 146312 | 295 | 427 |
+| danang-large | 5802 | 24,8% | 1063090 | 719218 | 1804 | 2345 |
 
 ## K = 1: khoảng cách tới nghiệm tối ưu
 
 | Số điểm | Kịch bản | Khoảng cách HV trung bình (%) | Lớn nhất (%) | Tìm được trên mặt Pareto thật (%) | Chính xác (ms) | MMAS (ms) |
 |---|---|---|---|---|---|---|
-| 6 | 30 | 1,535 | 11,509 | 71,4 | 1,6 | 55,9 |
-| 8 | 30 | 1,604 | 9,023 | 60,8 | 12,2 | 59,5 |
-| 10 | 30 | 1,590 | 3,906 | 57,8 | 94,2 | 72,7 |
-| 12 | 30 | 1,593 | 6,802 | 53,5 | 492,8 | 75,5 |
-| 14 | 30 | 1,675 | 3,205 | 50,0 | 2458,7 | 87,0 |
+| 6 | 30 | 1,535 | 11,509 | 71,4 | 1,2 | 37,3 |
+| 8 | 30 | 1,604 | 9,023 | 60,8 | 9,8 | 44,6 |
+| 10 | 30 | 1,590 | 3,906 | 57,8 | 65,6 | 50,4 |
+| 12 | 30 | 1,593 | 6,802 | 53,5 | 348,5 | 54,0 |
+| 14 | 30 | 1,675 | 3,205 | 50,0 | 1589,5 | 57,7 |
 
 ## Độ nhạy của hệ số hệ chuyên gia (±30%)
 
 | Trường hợp | Phút | Rủi ro | Bỏ lại | Trùng điểm phục vụ | Trùng đội phụ trách |
 |---|---|---|---|---|---|
-| base | 198,5 | 0,538 | 7,40 | 100,0% | 100,0% |
-| seed khác | 194,9 | 0,519 | 7,60 | 88,3% | 69,5% |
-| risk-30% | 200,5 | 0,535 | 7,23 | 86,2% | 69,3% |
-| risk+30% | 197,3 | 0,567 | 7,57 | 85,9% | 68,9% |
-| speed-30% | 183,0 | 0,456 | 8,27 | 83,4% | 64,1% |
-| speed+30% | 208,4 | 0,629 | 6,83 | 84,9% | 67,7% |
-| threshold-30% | 189,3 | 0,489 | 7,80 | 86,6% | 73,6% |
-| threshold+30% | 197,3 | 0,568 | 7,43 | 84,8% | 72,9% |
+| base | 219,4 | 0,565 | 5,80 | 100,0% | 100,0% |
+| seed khác | 222,9 | 0,591 | 5,60 | 93,0% | 73,6% |
+| risk-30% | 221,8 | 0,534 | 5,70 | 89,9% | 75,1% |
+| risk+30% | 224,0 | 0,628 | 5,63 | 92,6% | 74,9% |
+| speed-30% | 219,0 | 0,543 | 5,93 | 91,3% | 76,2% |
+| speed+30% | 223,1 | 0,611 | 5,63 | 91,1% | 77,7% |
+| threshold-30% | 218,4 | 0,557 | 5,90 | 89,4% | 72,2% |
+| threshold+30% | 220,2 | 0,601 | 5,67 | 90,5% | 73,8% |
 
 ## Đóng góp 1: ba phương tiện, ba tuyến
 

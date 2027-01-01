@@ -40,5 +40,5 @@ export function advice(run: Run, epoch: Epoch, i: number, t = 0): string {
   }
   if (g.why === "far") return "Ở yên tại chỗ: có lối ra an toàn nhưng điểm tập kết quá xa để đi bộ. Xe tới tận nơi đón.";
   if (g.why === "unsure") return "Ở yên tại chỗ: chưa ai xác nhận được lối đi bộ an toàn.";
-  return "Ở yên tại chỗ: mọi lối đi bộ ra ngoài đều đang nguy hiểm. Đội cứu hộ tới tận nơi đón.";
+  return "Ở yên tại chỗ: mọi lối đi bộ ra ngoài đều có nguy cơ. Đội cứu hộ tới tận nơi đón.";
 }

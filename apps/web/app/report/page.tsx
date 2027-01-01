@@ -48,7 +48,7 @@ export default function ReportPage() {
         </section>)}
       <ul className="findings">
         {warm.recovery95 && plain.recovery95 && <li><b>{num(warm.recovery95[0], 0)} so với {num(plain.recovery95[0], 0)} vòng</b>Số vòng lặp cần để đạt lại 95% chất lượng, khi kế thừa so với khi tính từ đầu.</li>}
-        {nsga && <li><b>{nsga.wins}/{nsga.wins + nsga.ties + nsga.losses} kịch bản</b>Phương pháp đề xuất cho tập phương án tốt hơn NSGA-II với cùng số vòng lặp.</li>}
+        {nsga && <li><b>{nsga.wins}/{nsga.wins + nsga.ties + nsga.losses} kịch bản</b>Phương pháp đề xuất cho tập phương án có điểm chất lượng cao hơn NSGA-II với cùng số vòng lặp.{nsga.p_holm >= 0.05 && " Chênh lệch này chưa đủ ý nghĩa thống kê, nhưng số điểm bỏ lại thì ít hơn rõ rệt."}</li>}
         <li><b>Nhờ giữ nghiệm cũ</b>Phần lớn lợi thế đến từ việc giữ lại các nghiệm cũ. Công thức reset pheromone theo mức ảnh hưởng chưa tốt hơn cách giữ nguyên pheromone.</li>
       </ul>
       </div>
