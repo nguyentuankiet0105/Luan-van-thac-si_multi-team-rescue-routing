@@ -4,7 +4,7 @@ import type { EdgeInfo, EdgeState, Epoch, Graph, Plan, Run } from "./types";
 export type Pt = [number, number];
 /** go: tới điểm đón | serve: đang đón | home: đưa người về trạm hoặc điểm tập kết | wait: tới sớm, chờ người đi bộ hoặc xuồng tới |
     launch: hạ hoặc kéo xuồng | drop: đưa người từ xuồng lên bờ. `tow` là xuồng đang nằm trên xe kéo. */
-interface Seg { kind: "go" | "serve" | "home" | "wait" | "launch" | "drop"; tow?: boolean; site?: number; again?: boolean; index: number; t0: number; t1: number; d0: number; d1: number }
+interface Seg { kind: "go" | "serve" | "home" | "wait" | "launch" | "drop"; tow?: boolean; site?: number; again?: boolean; /** các cạnh phải đi, và đã đi được bao nhiêu của cạnh đầu */ p?: number[]; at?: number; index: number; t0: number; t1: number; d0: number; d1: number }
 /** `load` là số người trên xe lúc đầu mốc. Hành trình của một đội: đường đi, quãng đường cộng dồn và các đoạn thời gian chạy / cứu hộ. */
 export interface Track { path: Pt[]; cum: number[]; segs: Seg[]; stops: Stop[]; time: number; load: number; afloat: boolean }
 
@@ -39,12 +39,12 @@ export function buildTracks(run: Run, graph: Graph, epoch: Epoch, plan: Plan): T
       }
       return cum[cum.length - 1];
     };
-    if (start.move) segs.push({ kind: "go", site: tp.stops[0]?.site, index: 0, tow: run.teams[k].vehicle === "boat" && run.schema === 4 && !start.afloat, t0: 0, t1: start.ready, d0: 0, d1: walk(rest) });
+    if (start.move) segs.push({ kind: "go", p: [start.move[0]], at: start.move[1], site: tp.stops[0]?.site, index: 0, tow: run.teams[k].vehicle === "boat" && run.schema === 4 && !start.afloat, t0: 0, t1: start.ready, d0: 0, d1: walk(rest) });
     tp.stops.forEach((s, index) => {
       const d0 = cum[cum.length - 1], d1 = walk(legPath(graph, s.leg.p));
       // Đang được kéo ra bến thì nói về nơi xuồng sẽ tới, không nói về cái bến.
       const to = s.launch ? tp.stops.slice(index).find((x) => !x.launch) ?? s : s, site = to.site ?? to.handover, home = to.site == null;
-      if (s.leg.p.length) segs.push({ kind: home ? "home" : "go", tow: s.leg.tow, site, again: s.again, index, t0: s.arrive - s.leg.t, t1: s.arrive, d0, d1 });
+      if (s.leg.p.length) segs.push({ kind: home ? "home" : "go", p: s.leg.p, tow: s.leg.tow, site, again: s.again, index, t0: s.arrive - s.leg.t, t1: s.arrive, d0, d1 });
       const begin = s.begin ?? s.arrive;
       if (begin > s.arrive) segs.push({ kind: "wait", site, index, t0: s.arrive, t1: begin, d0: d1, d1 });
       if (s.leave > begin) segs.push({ kind: s.launch ? "launch" : s.handover != null ? "drop" : "serve", site, index, t0: begin, t1: s.leave, d0: d1, d1 });
