@@ -6,8 +6,9 @@ import { ORIGIN, SIZES, type Spec, csv, fit, fitText, largest, specs, streetOf, 
 import { KINDS, type Kind } from "@/lib/scene3d/disasters";
 import { MissionEngine, TEAM_TONES } from "@/lib/scene3d/engine";
 import { MOST } from "@/lib/scene3d/fleet";
+import { FX, type FxSet, LEVELS, type Level, levelOf, readFx } from "@/lib/scene3d/fx";
 import type { Report } from "@/lib/scene3d/report";
-import type { Cam, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
+import type { Cam, Hour, Hud, SceneData, TeamHud, Toast } from "@/lib/scene3d/types";
 import type { Graph, Run, UavImage } from "@/lib/types";
 import { verdict } from "@/lib/yolo";
 import { SatCheck } from "./SatCheck";
@@ -23,7 +24,7 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
   const stage = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), pip = useRef<HTMLCanvasElement>(null), map = useRef<HTMLCanvasElement>(null);
   const engine = useRef<MissionEngine | null>(null), count = useRef(0);
   const [load, setLoad] = useState(0), [failed, setFailed] = useState<"" | "gpu" | "scene">(""), [hud, setHud] = useState<Hud | null>(null), [toasts, setToasts] = useState<Toast[]>([]);
-  const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [night, setNight] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [tried, setTried] = useState(false), [best, setBest] = useState<number | null>(null);
+  const [speed, setSpeed] = useState(1), [playing, setPlaying] = useState(true), [hour, setHour] = useState<Hour>("day"), [fx, setFx] = useState<FxSet>(() => readFx(saved("mission-fx")) ?? LEVELS.medium), [own3d, setOwn3d] = useState(() => !!readFx(saved("mission-fx"))), [plain, setPlain] = useState(false), [muted, setMuted] = useState(() => saved("mission-muted") === "1"), [tried, setTried] = useState(false), [best, setBest] = useState<number | null>(null);
   const places = useMemo(() => placeNames(run, graph), [run, graph]), total = useMemo(() => run.sites.reduce((n, s) => n + (s.source === "handover" ? 0 : s.people), 0), [run]), replay = !!run.notes;
   const name = scene.meta.name ?? "Đường Hàm Nghi, Đà Nẵng", bestKey = scene.meta.name ? `mission-best-${run.id}` : "mission-best";
   const street = scene.meta.street.replace(/^(Đường|Phố) /i, "");
@@ -33,14 +34,17 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
   useEffect(() => {
     let off = false;
     const toast = (t: Omit<Toast, "id">) => { const id = ++count.current; setToasts((l) => [...l.slice(-2), { ...t, id }]); setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 4200); };
-    MissionEngine.create({ box: box.current!, pip: pip.current!, map: map.current! }, scene, run, graph, photos, { onHud: setHud, onToast: toast }, setLoad, () => off)
+    MissionEngine.create({ box: box.current!, pip: pip.current!, map: map.current! }, scene, run, graph, photos, { onHud: setHud, onToast: toast, onFx: setFx }, setLoad, () => off)
       .then((e) => { if (off) e.dispose(); else { engine.current = e; if (location.hash === "#thu") Object.assign(window, { mission: e }); } }, (x) => { console.error(x); if (!off) setFailed(/webgl/i.test(String(x)) ? "gpu" : "scene"); });
     return () => { off = true; engine.current?.dispose(); engine.current = null; };
   }, [scene, run, graph, photos]);
   const ready = !!hud;
   useEffect(() => engine.current?.setSpeed(speed), [speed, ready]);
   useEffect(() => engine.current?.setPlaying(playing), [playing, ready]);
-  useEffect(() => { if (ready) engine.current?.setNight(night); }, [night, ready]);
+  useEffect(() => { if (ready) engine.current?.setHour(hour); }, [hour, ready]);
+  // Người dùng chưa tự chọn thì máy chậm được tự bỏ bớt kỹ thuật; đã chọn thì giữ đúng lựa chọn.
+  useEffect(() => { engine.current?.setFx(plain ? LEVELS.light : fx, !own3d && !plain); }, [fx, plain, own3d, ready]);
+  const pickFx = (f: FxSet) => { setFx(f); setOwn3d(true); setPlain(false); save("mission-fx", JSON.stringify(f)); }, level = levelOf(fx);
 
   useEffect(() => { engine.current?.setMuted(muted); save("mission-muted", muted ? "1" : "0"); }, [muted, ready]);
   const mine = hud?.phase === "end" && hud.byHand ? hud.time : 0;
@@ -145,11 +149,20 @@ export default function Mission3D({ scene, run, graph, photos }: { scene: SceneD
         <span className="grow" />
         <Link className="btn" href={scene.meta.name ? `/command/?area=${run.id.replace(/-dien-tap$/, "")}` : "/command"}>Phòng chỉ huy</Link>
         <Link className="btn" href="/areas">Đổi địa bàn</Link>
-        <div className="seg" role="group" aria-label="Thời điểm"><button aria-pressed={!night} onClick={() => setNight(false)}>Ngày</button><button aria-pressed={night} onClick={() => setNight(true)}>Đêm</button></div>
+        <div className="seg" role="group" aria-label="Thời điểm">{([["day", "Ngày"], ["dusk", "Hoàng hôn"], ["night", "Đêm"]] as const).map(([h, n]) => <button key={h} aria-pressed={hour === h} onClick={() => setHour(h)}>{n}</button>)}</div>
         <button className="btn" aria-pressed={!muted} onClick={() => setMuted(!muted)}>{muted ? "Bật tiếng" : "Tắt tiếng"}</button>
         <button className="btn full3d" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stage.current?.requestFullscreen?.())}>Toàn màn hình</button>
       </div>
 
+      <details className="panel looks">
+        <summary>Hình ảnh: {plain ? "đang xem bản trước" : level ? LEVEL[level].toLowerCase() : "tự chọn"}</summary>
+        <div className="tryrow">
+          <div className="seg" role="group" aria-label="Mức hình ảnh">{(Object.keys(LEVELS) as Level[]).map((l) => <button key={l} aria-pressed={!plain && level === l} onClick={() => pickFx({ ...LEVELS[l] })}>{LEVEL[l]}</button>)}</div>
+          <button className="btn" aria-pressed={plain} onClick={() => setPlain(!plain)}>{plain ? "Xem bản sau" : "Xem bản trước"}</button>
+        </div>
+        <ul className="fxlist">{FX.map((f) => <li key={f.id}><label><input type="checkbox" checked={!plain && fx[f.id]} onChange={(e) => pickFx({ ...fx, [f.id]: e.target.checked })} /><span><b>{f.name}</b>{f.heavy && <em>nặng máy</em>}<small>{f.hint}</small></span></label></li>)}</ul>
+        <p className="muted">Các kỹ thuật này chỉ đổi cách vẽ, không đổi dữ liệu, mực nước hay tuyến cứu hộ. Vết vá, nắp cống và độ bóng của đường là minh họa. Ý tưởng theo bài <a href="https://annguyen.work/kol/series/saigon-drive/" target="_blank" rel="noreferrer">12 prompt của An À Ha</a>.</p>
+      </details>
       <SatCheck scene={scene} here={here} />
       {hud && hud.lanes.total > 0 && <Lanes run={run} graph={graph} done={hud.lanes.done} ids={() => engine.current?.scannedLanes() ?? []} onShow={show} />}
       <details className="panel about">
@@ -184,6 +197,7 @@ function situation(run: Run) {
   const list = [has("flood_m") && "ngập", has("tree") && "cây đổ", has("collapse") && "nhà sập", has("fire") && "cháy", has("electric") && "rò điện", has("debris") && "đất đá trên đường"].filter(Boolean) as string[];
   return list.length ? `Khu này đang có ${list.length > 1 ? `${list.slice(0, -1).join(", ")} và ${list.at(-1)}` : list[0]}.` : "Đường trong khu này còn thông thoáng.";
 }
+const LEVEL: Record<Level, string> = { light: "Nhẹ", medium: "Vừa", high: "Cao" };
 const JOB = { sweep: "bay cao", alley: "quét kiệt", idle: "chờ" } as const;
 
 /** Chọn số UAV trước khi bay, kèm thời gian bay thật ước tính. */

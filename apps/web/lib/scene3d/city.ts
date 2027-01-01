@@ -4,7 +4,7 @@ import type { ScanField } from "./scan";
 import { type Block, CELLS, FRONTS, FRONT_ROWS, SHOPS, SIGN_COLS, type Skin, asphalt, blockFront, concrete, halo, houseFront, lawn, leaves, paving, railing, rng, roofing, shopFront, sideWall, signSheet } from "./textures";
 import type { Rings, SceneData } from "./types";
 
-const FLOOR = 3.4, KERB = 0.15, CHUNK = 300;
+const FLOOR = 3.4, KERB = 0.15, CHUNK = 400;
 export const LAKE = -1.1; // mặt hồ thấp hơn mặt đường, mét (giả định)
 
 export class Polyline {
@@ -85,8 +85,8 @@ const AWNING = ["#2f7d5b", "#c0453a", "#2c69a8", "#e08a2c", "#7a4a9c", "#d9d4c6"
 const GENERIC = ["TẠP HÓA", "PHỞ BÒ", "CƠM GÀ", "MÌ QUẢNG", "BÚN CHẢ CÁ", "CÀ PHÊ", "NHÀ THUỐC", "ĐIỆN THOẠI", "HỚT TÓC", "THỜI TRANG", "BÁNH MÌ", "PHOTOCOPY", "SỬA XE", "MẮT KÍNH", "TRÀ SỮA", "GIẶT ỦI", "ĐIỆN NƯỚC", "VĂN PHÒNG PHẨM", "TIỆM BÁNH", "NHÀ NGHỈ"];
 const BALCONY = [0, 1, 0, 0, 1, 0, 1, 0]; // kiểu mặt tiền nào có ban công
 
-type Layer = "house" | "shop" | "side" | Block | "plain" | "roof" | "detail" | "rail" | "sign";
-const LAYERS: Layer[] = ["house", "shop", "side", "hotel", "office", "plain", "roof", "detail", "rail", "sign"];
+type Layer = "house" | "shop" | "side" | Block | "plain" | "rim" | "roof" | "detail" | "rail" | "sign";
+const LAYERS: Layer[] = ["house", "shop", "side", "hotel", "office", "plain", "rim", "roof", "detail", "rail", "sign"];
 
 function buildingMaker(data: SceneData, field: ScanField) {
   const fixed: Record<string, string> = { "Bệnh viện Hoàn Mỹ": "BỆNH VIỆN HOÀN MỸ", "Siêu thị GO!": "GO!", "Chợ Tân Chính": "CHỢ TÂN CHÍNH", "Căn hộ Hoàng Anh Gia Lai": "HOÀNG ANH GIA LAI" };
@@ -172,7 +172,7 @@ function buildingMaker(data: SceneData, field: ScanField) {
     }
     cap(h, new THREE.Color(["#b8a48c", "#a7a49c", "#b0715a", "#94928c", "#c2bdb0"][Math.floor(R() * 5)]));
     const rim = floors === 1 || (rank === 0 && area < 90) ? 0.25 : 0.9; // nhà nhỏ trong kiệt: gờ mái thấp, khỏi dựng mặt trong
-    for (const w of walls) if (w.l > 0.4) { w.face(b.plain, 0, w.l, 0, h, h + rim, none, col); if (rank === 0 && area < 90) continue; w.face(b.plain, 0, w.l, -0.14, h, h + rim, none, soft); b.plain.quad(w.at(0, 0, h + rim), w.at(w.l, 0, h + rim), w.at(w.l, -0.14, h + rim), w.at(0, -0.14, h + rim), none, white); }
+    for (const w of walls) if (w.l > 0.4) { w.face(b.plain, 0, w.l, 0, h, h + rim, none, col); if (rank === 0 && area < 90) continue; w.face(b.rim, 0, w.l, -0.14, h, h + rim, none, soft); b.rim.quad(w.at(0, 0, h + rim), w.at(w.l, 0, h + rim), w.at(w.l, -0.14, h + rim), w.at(0, -0.14, h + rim), none, white); }
     const long = walls.reduce((a, w) => (w.l > a.l ? w : a)), depth = area / long.l;
     if (floors > 1 && area > 34 && depth > 3.6 && long.l > 6) {
       const u = long.l * (0.3 + R() * 0.25), wd = Math.min(depth * 0.6, 3.6), c = R() < 0.5 ? col : soft;
@@ -251,15 +251,15 @@ function canopy() {
 }
 
 const NEAR_TREE = 260;
-function greenery(data: SceneData, group: THREE.Group, wrap: <T extends THREE.Material>(m: T) => T, fine: Fine[]) {
+function greenery(data: SceneData, group: THREE.Group, wrap: ScanField["wrap"], fine: Fine[]) {
   const R = rng(77), T = data.trees.map(([x, y, h, r]) => { const u = R(), v = R(), a = R() * 6.28, w = r ? r / 10 : 1.7 + v * 1.3; return { x: x / 10, z: -y / 10, r: w, h: h ? Math.max(h / 10 - w * 0.9, w * 0.8) : 4.6 + u * 3, tone: v, a }; });
-  const map = leaves(), leaf = wrap(new THREE.MeshStandardMaterial({ map, roughness: 1, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide })), tree = canopy();
+  const map = leaves(), leaf = wrap(new THREE.MeshStandardMaterial({ map, roughness: 1, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide }), { leaf: true }), tree = canopy();
   const cut = wrap(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42, side: THREE.DoubleSide }));
   const crowns = (g: THREE.BufferGeometry, m: THREE.Material, k: number) => tiled(g, m, T, (i, o) => { const t = T[i]; o.position.set(t.x, t.h, t.z); o.rotation.y = t.a; o.scale.setScalar(t.r * k); }, { cell: 190, tint: (i, c) => c.setHSL(0.23 + (T[i].a / 6.28) * 0.07, 0.5, 0.42 + T[i].tone * 0.12) });
   group.add(...near(tiled(new THREE.CylinderGeometry(0.12, 0.22, 1, 6).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ color: "#6d5a47", roughness: 1 })), T, (i, o) => { o.position.set(T[i].x, KERB, T[i].z); o.scale.y = T[i].h - 0.6; }, { cell: 190, shadow: false }), 420, fine),
     ...near(crowns(tree, leaf, 1).map((m) => { m.customDepthMaterial = cut; return m; }), NEAR_TREE, fine));
   // Ở xa thì mỗi cây chỉ còn hai khối tán, mắt không phân biệt được mà nhẹ hơn nhiều
-  const blob = mergeGeometries([new THREE.IcosahedronGeometry(0.95, 0), new THREE.IcosahedronGeometry(0.68, 0).translate(0.45, 0.42, 0.1)])!, far = crowns(blob, wrap(new THREE.MeshStandardMaterial({ color: "#68784f", roughness: 1, flatShading: true })), 1.05);
+  const blob = mergeGeometries([new THREE.IcosahedronGeometry(0.95, 0), new THREE.OctahedronGeometry(0.72, 0).translate(0.45, 0.42, 0.1)])!, far = crowns(blob, wrap(new THREE.MeshStandardMaterial({ color: "#68784f", roughness: 1, flatShading: true }), { leaf: true }), 1.05);
   group.add(...far); far.forEach((m) => fine.push({ m, x: m.userData.cx, z: m.userData.cz, far: Infinity, from: NEAR_TREE }));
 }
 
@@ -300,7 +300,7 @@ function furniture(data: SceneData, field: ScanField, group: THREE.Group, wrap: 
   // Đèn đường và dây điện
   const L = data.lamps.map(([x, y]) => [x / 10, -y / 10]), std = (color: string, o = {}) => wrap(new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o }));
   const bulb = std("#e9ecee", { emissive: "#ffd9a0", emissiveIntensity: 0 });
-  group.add(instanced(new THREE.CylinderGeometry(0.09, 0.14, 8, 6).translate(0, 4, 0), std("#8b9093"), L.length, (i, o) => o.position.set(L[i][0], KERB, L[i][1])), instanced(new THREE.IcosahedronGeometry(0.3, 1), bulb, L.length, (i, o) => o.position.set(L[i][0], 8.1, L[i][1]), false));
+  group.add(instanced(new THREE.CylinderGeometry(0.09, 0.14, 8, 6).translate(0, 4, 0), std("#8b9093"), L.length, (i, o) => o.position.set(L[i][0], KERB, L[i][1])), instanced(new THREE.IcosahedronGeometry(0.3, 0), bulb, L.length, (i, o) => o.position.set(L[i][0], 8.1, L[i][1]), false));
   const wire: number[] = [];
   L.forEach(([x, z], i) => { const q = L[i + 1], d = q && Math.hypot(q[0] - x, q[1] - z); if (!q || d > 45 || d < 8) return; for (const dy of [0, 0.35, 0.8]) for (let k = 0; k < 5; k++) for (const f of [k / 5, (k + 1) / 5]) wire.push(x + (q[0] - x) * f, 7.6 - dy - Math.sin(Math.PI * f) * 0.9, z + (q[1] - z) * f); });
   group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wire, 3)), wrap(new THREE.LineBasicMaterial({ color: "#23282b" }))));
@@ -316,10 +316,10 @@ export interface City { group: THREE.Group; /** Cho một tòa nhà sập xuốn
 
 export async function buildCity(data: SceneData, field: ScanField, junctions: Junction[], progress: (f: number) => Promise<void>): Promise<City> {
   const group = new THREE.Group(), wrap: ScanField["wrap"] = (m, o) => field.wrap(m, o);
-  const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => wrap(new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...o }), { rise: false, shade: true });
+  const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}, road = false) => wrap(new THREE.MeshStandardMaterial({ color, roughness: 0.95, ...o }), { rise: false, shade: true, road });
   group.add(flat(data.ground, -0.12, std("#ffffff", { map: concrete() }), 23));
   group.add(flat(data.land, KERB, std("#ffffff", { map: concrete() }), 11), flat(data.green, KERB, std("#ffffff", { map: lawn() }), 14),
-    flat(data.walk, KERB, std("#ffffff", { map: paving() }), 3.2), flat(data.road, 0, std("#ffffff", { map: asphalt() }), 14));
+    flat(data.walk, KERB, std("#ffffff", { map: paving() }), 3.2), flat(data.road, 0, std("#ffffff", { map: asphalt() }, true), 14));
   const bed = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2), std("#46544f")); bed.position.y = -5; group.add(bed);
 
   // Bờ kè hồ và bó vỉa trong vùng dựng chi tiết
@@ -338,17 +338,18 @@ export async function buildCity(data: SceneData, field: ScanField, junctions: Ju
     const b = Object.fromEntries(LAYERS.map((k) => [k, new Builder()])) as Record<Layer, Builder>, [cx, cy] = key.split(",").map((v) => (Number(v) + 0.5) * CHUNK);
     const spans: { id: number; k: Layer; from: number; to: number }[] = [];
     for (const id of ids) { const was = LAYERS.map((k) => b[k].p.length / 3), t = tanks.length; maker.make(id, b, tanks); LAYERS.forEach((k, i) => { const to = b[k].p.length / 3; if (to > was[i]) spans.push({ id, k, from: was[i], to }); }); if (tanks.length > t) tankOf.set(id, [t, tanks.length]); }
-    for (const k of LAYERS) if (b[k].i.length) { const m = b[k].mesh(maker.mats[k], !["rail", "sign"].includes(k)); group.add(m); for (const q of spans) if (q.k === k) parts.set(q.id, [...(parts.get(q.id) ?? []), { m, from: q.from, to: q.to }]); if (k === "detail" || k === "rail") fine.push({ m, x: cx, z: -cy, far: 480 }); }
+    for (const k of LAYERS) if (b[k].i.length) { const m = b[k].mesh(maker.mats[k], !["rail", "sign", "rim"].includes(k)); group.add(m); for (const q of spans) if (q.k === k) parts.set(q.id, [...(parts.get(q.id) ?? []), { m, from: q.from, to: q.to }]); if (k === "detail" || k === "rail" || k === "rim") fine.push({ m, x: cx, z: -cy, far: k === "rim" ? 300 : 380 }); }
     await progress(++done / (chunks.size + 1));
   }
-  group.add(instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wrap(new THREE.MeshStandardMaterial({ roughness: 0.95 })), data.ring.length, (i, o) => { const [x, y, w, d, a, h] = data.ring[i]; o.position.set(x, 0, -y); o.rotation.y = (a * Math.PI) / 180; o.scale.set(w, h, d); }, false));
-  const far = group.children[group.children.length - 1] as THREE.InstancedMesh, tone = new THREE.Color(), R = rng(5);
-  data.ring.forEach((_, i) => far.setColorAt(i, tone.set(PAINT[Math.floor(R() * PAINT.length)]).lerp(new THREE.Color("#b5b0a6"), 0.5)));
+  // Nhà ở xa chỉ là khối hộp không đáy, chia ô để phần sau lưng camera khỏi phải vẽ
+  const hull = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0); hull.setIndex([...hull.index!.array].filter((_, i) => i < 18 || i >= 24)); hull.clearGroups();
+  const R = rng(5), shade = data.ring.map(() => PAINT[Math.floor(R() * PAINT.length)]), dull = new THREE.Color("#b5b0a6");
+  group.add(...tiled(hull, wrap(new THREE.MeshStandardMaterial({ roughness: 0.95 })), data.ring.map(([x, y]) => ({ x, z: -y })), (i, o) => { const [x, y, w, d, a, h] = data.ring[i]; o.position.set(x, 0, -y); o.rotation.y = (a * Math.PI) / 180; o.scale.set(w, h, d); }, { shadow: false, cell: 700, tint: (i, c) => c.set(shade[i]).lerp(dull, 0.5) }));
   const drum = wrap(new THREE.MeshStandardMaterial({ color: "#dfe4e8", metalness: 0.75, roughness: 0.3 })), slot = new Map<number, [THREE.InstancedMesh, number]>(), seen = new Map<string, number[]>();
   tanks.forEach(([x, , z], i) => { const k = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`; seen.set(k, [...(seen.get(k) ?? []), i]); });
   for (const [key, ids] of seen) {
-    const m = instanced(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 9).rotateZ(Math.PI / 2).translate(0, 1.05, 0), drum, ids.length, (i, o) => { o.position.set(...tanks[ids[i]]); o.rotation.y = ids[i]; }), [x, z] = key.split(",").map((v) => (Number(v) + 0.5) * CHUNK);
-    ids.forEach((id, i) => slot.set(id, [m, i])); m.frustumCulled = true; group.add(m); fine.push({ m, x, z, far: 650 });
+    const m = instanced(new THREE.CylinderGeometry(0.55, 0.55, 1.6, 9).rotateZ(Math.PI / 2).translate(0, 1.05, 0), drum, ids.length, (i, o) => { o.position.set(...tanks[ids[i]]); o.rotation.y = ids[i]; }, false), [x, z] = key.split(",").map((v) => (Number(v) + 0.5) * CHUNK);
+    ids.forEach((id, i) => slot.set(id, [m, i])); m.frustumCulled = true; group.add(m); fine.push({ m, x, z, far: 420 });
   }
 
   greenery(data, group, wrap, fine);

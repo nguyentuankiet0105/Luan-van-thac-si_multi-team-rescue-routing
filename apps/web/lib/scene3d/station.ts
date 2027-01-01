@@ -12,7 +12,7 @@ export class Station {
 
   constructor(readonly name: string, readonly node: number, readonly door: THREE.Vector3, private field: ScanField, roads: THREE.Vector3[], trees: SceneData["trees"]) {
     this.at = this.ground(roads, trees);
-    const m = (color: string, side: THREE.Side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, side }), white = m("#f7f8f6", THREE.DoubleSide), blue = m("#1267b5", THREE.DoubleSide), pole = m("#c9ced2");
+    const kinds = new Map<string, THREE.Material>(), m = (color: string, side: THREE.Side = THREE.FrontSide) => { const k = color + side; if (!kinds.has(k)) kinds.set(k, new THREE.MeshLambertMaterial({ color, side })); return kinds.get(k)!; }, white = m("#f7f8f6", THREE.DoubleSide), blue = m("#1267b5", THREE.DoubleSide), pole = m("#c9ced2");
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; this.g.add(o); return o; };
     // Hai lều chữ A cạnh nhau, cửa quay ra đường (+X)
     for (const z of [-2.7, 2.7]) {
@@ -30,8 +30,10 @@ export class Station {
     add(new THREE.PlaneGeometry(6.4, 1.2).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), 2.2, 4.3, 0); for (const z of [-3, 3]) add(new THREE.CylinderGeometry(0.06, 0.06, 4.9, 6), pole, 2.1, 2.45, z);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(8.6, 9.3, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#5fe3ff", transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); this.ring.position.y = 0.2;
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 110, 16, 1, true).translate(0, 55, 0), new THREE.MeshBasicMaterial({ color: "#5fe3ff", transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.g.add(this.ring, beam); this.g.position.copy(this.at); this.g.rotation.y = Math.atan2(-(door.z - this.at.z), door.x - this.at.x);
+    this.ring.layers.set(1); beam.layers.set(1); this.g.add(this.ring, beam); this.g.position.copy(this.at); this.g.rotation.y = Math.atan2(-(door.z - this.at.z), door.x - this.at.x);
   }
+  /** Những phần tự cử động, không được gộp. */
+  get moving() { return [this.flag, this.ring]; }
   /** Khoảnh đất trống gần nút đường nhất, đủ chỗ cho lều; chật quá thì chọn chỗ thoáng nhất. */
   private ground(roads: THREE.Vector3[], trees: SceneData["trees"]) {
     const wood = trees.map(([x, y]) => [x / 10, -y / 10]).filter(([x, z]) => Math.hypot(x - this.door.x, z - this.door.z) < 90);
