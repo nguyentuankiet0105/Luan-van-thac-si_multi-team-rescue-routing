@@ -103,7 +103,14 @@ Trên 547 cặp (căn cứ, điểm nạn nhân) mà xe hạng nặng, bán tả
 
 ## 8. Diễn tập thực địa (tách riêng)
 
-Phần này trả lời các câu hỏi vận hành của Phòng chỉ huy. Nó **không thuộc bộ n = 30** và không trộn số với các mục trên: địa bàn là khu Hàm Nghi có kiệt hẻm, các đội di chuyển liên tục, seed từ 1000. Mỗi câu hỏi chạy 60 kịch bản, trung bình 71,3 người và 5 đội (riêng 8.6 và 8.7 dùng 4 đội), mỗi kịch bản hai seed thuật toán rồi lấy trung bình. So sánh ghép cặp bằng Wilcoxon, hiệu chỉnh Holm trong từng thước đo; khoảng trong ngoặc là khoảng tin cậy 95% bằng bootstrap. Số đầy đủ: `artifacts/field/`.
+Phần này trả lời các câu hỏi vận hành của Phòng chỉ huy. Nó **không thuộc bộ n = 30** và không trộn số với các mục trên: địa bàn là khu Hàm Nghi có kiệt hẻm, các đội di chuyển liên tục, seed từ 1000. Mỗi câu hỏi chạy 60 kịch bản, trung bình 71,3 người và 5 đội (riêng 8.5 và 8.6 dùng 4 đội), mỗi kịch bản hai seed thuật toán rồi lấy trung bình. So sánh ghép cặp bằng Wilcoxon, hiệu chỉnh Holm trong từng thước đo; khoảng trong ngoặc là khoảng tin cậy 95% bằng bootstrap. Số đầy đủ: `artifacts/field/`.
+
+Các số dưới đây chạy lại ngày 01/01/2027 với xuồng chỉ đi trên nước. "Người được đón" tính cả người đã được xuồng đưa tới điểm tập kết; "về trạm" thì không. So với lần chạy trước (commit `7676399`), có bốn điểm đổi:
+
+- **Xin thêm một xuồng không còn đáng như trước**: từ +4,3 người (có ý nghĩa) còn +1,3 (chưa có ý nghĩa), xem 8.5.
+- **UAV có ích hơn hẳn khi chưa ai biết chỗ nào ngập**: 3 UAV đón thêm 5,0 người thay vì 1,6, xem 8.2.
+- Ưu tiên người nguy cấp vẫn không làm giảm số người được đón, nhưng cũng không còn tăng có ý nghĩa, xem 8.4.
+- Mục "Xuồng trả người ở mép nước" của bản trước đã bỏ, vì đó không còn là lựa chọn mà là cách xuồng hoạt động.
 
 ### 8.1. Thêm UAV
 
@@ -111,48 +118,43 @@ Khi lúc đầu đã có bản đồ ngập, UAV giúp đội ít gặp đườn
 
 | | Người được đón | Chờ trung bình (phút) | Lần gặp đường chặn bất ngờ |
 |---|---|---|---|
-| Không có UAV | 62,0 | 26,9 | 14,5 |
-| 1 UAV | 62,0 | 26,8 | 10,5* |
-| 3 UAV | 62,3 | 26,6 | 8,5* |
-| 6 UAV | 62,7 | 26,2* | 5,6* |
-| 3 UAV, YOLO chỉ thấy 45% vật chắn | 62,3 | 26,6 | 10,0* |
-| 3 UAV, chờ quét xong mới đi | 30,4* | 60,6* | 3,7* |
-| Biết hết ngay (mức trần) | 63,6* | 25,8* | 0,0* |
+| Không có UAV | 62,2 | 26,7 | 15,6 |
+| 1 UAV | 62,2 | 26,5 | 11,7* |
+| 3 UAV | 62,5 | 26,5 | 9,8* |
+| 6 UAV | 63,4 | 26,1 | 6,4* |
+| 3 UAV, YOLO chỉ thấy 45% vật chắn | 62,9 | 26,5 | 11,2* |
+| 3 UAV, chờ quét xong mới đi | 30,7* | 60,6* | 4,2* |
+| Biết hết ngay (mức trần) | 65,6* | 25,8 | 0,0* |
 
-\* khác mốc "không có UAV" với p Holm < 0,05. Mức trần chỉ hơn không có UAV 1,6 người (0,8 đến 2,5), nên trong tình huống này thông tin đường không phải là nút thắt. **Không nên bắt các đội chờ UAV quét xong**: số người được đón giảm một nửa.
+\* khác mốc "không có UAV" với p Holm < 0,05. Mức trần hơn không có UAV 3,4 người (2,2 đến 4,7), nhưng 1 đến 6 UAV chưa lấy được phần lợi đó một cách có ý nghĩa. **Không nên bắt các đội chờ UAV quét xong**: số người được đón giảm một nửa.
 
 ### 8.2. Lúc đầu chưa ai biết chỗ nào ngập
 
-UAV có ích hơn. So với không có UAV (59,8 người), 3 UAV đón thêm 1,6 người (0,7 đến 2,5; p = 0,003) và 6 UAV thêm 2,4 người (1,4 đến 3,4; p < 0,001). Với 1 UAV, mức tăng 0,9 người chưa có ý nghĩa (p = 0,052).
+UAV có ích rõ rệt. So với không có UAV (56,3 người), 1 UAV đón thêm 3,1 người (2,0 đến 4,3), 3 UAV thêm 5,0 (3,8 đến 6,2) và 6 UAV thêm 7,0 (5,4 đến 8,6), đều p < 0,001. Số người về tới trạm cũng tăng tương ứng 2,7, 5,1 và 7,2. Lợi ích lớn hơn lần chạy trước, hợp với việc xuồng nay phải biết chỗ nào có nước mới đi được.
 
 ### 8.3. Phải đi tìm người kẹt
 
-Biết vị trí người kẹt quan trọng hơn mọi yếu tố khác đã thử. Với 3 UAV: chỉ dùng camera đón được 38,4 người, thêm dò điện thoại 54,9 người, có sẵn tin báo 62,3 người (đều p < 0,001). Khoảng cách này phụ thuộc trực tiếp vào giả định camera thấy 60% nhóm người và 80% nhóm còn điện thoại bật, nên chỉ đọc theo hướng, không đọc theo độ lớn.
+Biết vị trí người kẹt quan trọng hơn mọi yếu tố khác đã thử. Với 3 UAV: chỉ dùng camera đón được 38,4 người, thêm dò điện thoại 55,4 người, có sẵn tin báo 62,5 người (đều p < 0,001). Khoảng cách này phụ thuộc trực tiếp vào giả định camera thấy 60% nhóm người và 80% nhóm còn điện thoại bật, nên chỉ đọc theo hướng, không đọc theo độ lớn.
 
 ### 8.4. Ưu tiên người nguy cấp
 
-Thay số điểm bỏ lại bằng tổn thất có trọng số: thời gian chờ của người nguy kịch giảm từ 22,7 còn 8,7 phút, số người cần gấp được đón kịp hạn tăng từ 24,2 lên 30,5 trong 32,8 (hơn ở 55/60 kịch bản, không thua kịch bản nào). Tổng số người được đón không giảm mà tăng 1,2 (0,2 đến 2,3; p = 0,028), vì trọng số tính theo số người còn cách cũ đếm điểm. Cách này **đổi mục tiêu của bài toán**, cần giảng viên hướng dẫn đồng ý; trọng số và hạn là quy ước.
+Thay số điểm bỏ lại bằng tổn thất có trọng số: thời gian chờ của người nguy kịch giảm từ 25,5 còn 10,1 phút, số người cần gấp được đón kịp hạn tăng từ 23,7 lên 30,6 trong 32,8 (hơn ở 50/60 kịch bản, thua ở 2). Tổng số người được đón không giảm (+0,6, từ −0,2 đến 1,4; p = 0,165). Cách này **đổi mục tiêu của bài toán**, cần giảng viên hướng dẫn đồng ý; trọng số và hạn là quy ước.
 
-### 8.5. Xuồng trả người ở mép nước
+### 8.5. Chỉ xin thêm được một thứ thì nên xin gì
 
-Được và mất cùng lúc: đón thêm 1,3 người (0,5 đến 2,1; p = 0,002) và chờ ngắn hơn 0,9 phút, nhưng số người về tới trạm trong giờ hoạt động giảm 3,3 (2,0 đến 4,7; p < 0,001), vì có người còn đợi xe ở điểm trung chuyển.
+Mốc là bốn đội (xe hạng nặng, bán tải, xe máy, xuồng) và một UAV, đón được 56,5 người, 51,1 người về tới trạm.
 
-### 8.6. Chỉ xin thêm được một thứ thì nên xin gì
+| Xin thêm | Người được đón thêm (khoảng tin cậy 95%) | p Holm | Người về trạm thêm |
+|---|---|---|---|
+| 1 bán tải | +6,8 (5,3 đến 8,5) | < 0,001 | +6,8* |
+| 1 xe hạng nặng | +6,5 (5,0 đến 8,2) | < 0,001 | +5,8* |
+| 1 xe máy | +3,8 (2,6 đến 5,1) | < 0,001 | +4,8* |
+| 1 xuồng | +1,3 (0,1 đến 2,6) | 0,120 | +0,6 |
+| 1 UAV | −0,5 (−1,4 đến 0,3) | 0,338 | −0,3 |
 
-Mốc là bốn đội (xe hạng nặng, bán tải, xe máy, xuồng) và một UAV, đón được 56,9 người.
+Nên xin xe đường bộ trước. Khi đã có một xuồng, xuồng thứ hai không giúp đón thêm người một cách có ý nghĩa, dù thời gian chờ giảm 1,5 phút (p = 0,012). Lần chạy trước cho xuồng +4,3 người vì xuồng khi đó chạy được cả trên đường khô. Kết luận này chỉ cho tình huống **đã có sẵn một xuồng** và trong khu Hàm Nghi. Hai loại xe đứng đầu có khoảng tin cậy chồng nhau, và chưa so trực tiếp từng cặp.
 
-| Xin thêm | Người được đón thêm (khoảng tin cậy 95%) | p Holm |
-|---|---|---|
-| 1 xe hạng nặng | +5,5 (3,9 đến 7,2) | < 0,001 |
-| 1 bán tải | +4,8 (3,5 đến 6,2) | < 0,001 |
-| 1 xuồng | +4,3 (3,0 đến 5,8) | < 0,001 |
-| 1 xe máy | +2,6 (1,2 đến 4,0) | 0,004 |
-| Điểm trung chuyển | +1,3 (0,1 đến 2,5) | 0,114 |
-| 1 UAV | +0,1 (−0,5 đến 0,6) | 0,664 |
-
-Thêm bất kỳ xe nào cũng hơn thêm UAV, đúng với kết luận ở 8.1 rằng chỗ ngồi và số đội mới là nút thắt. Ba loại xe đứng đầu có khoảng tin cậy chồng nhau, và chưa so trực tiếp từng cặp.
-
-### 8.7. Chọn phương án chịu được bất ngờ
+### 8.6. Chọn phương án chịu được bất ngờ
 
 Mỗi phương án được thử trên 12 diễn biến để chọn, rồi chấm trên 30 diễn biến khác chưa từng thấy. "Diễn biến xấu" là trung bình của 20% diễn biến tệ nhất.
 
@@ -165,7 +167,7 @@ Mỗi phương án được thử trên 12 diễn biến để chọn, rồi ch�
 
 Khi các đội mất liên lạc và phải giữ nguyên phân công, phương án chịu bất ngờ đón thêm 3,0 người (2,1 đến 3,9; p < 0,001). Khi lập lại được kế hoạch, lợi ích còn nhỏ: thêm 1,3 người ở diễn biến xấu (0,3 đến 2,4; p = 0,036), còn trung bình thì chưa có ý nghĩa (+1,0; p = 0,135). Lập lại kế hoạch khi có biến có lợi hơn việc chọn trước phương án chắc chắn. Ở 12/60 kịch bản, phương án thường cũng chính là phương án chịu bất ngờ nhất. Các diễn biến để chọn và để chấm do cùng một bộ sinh tạo ra, nên ngoài đời lợi ích có thể nhỏ hơn.
 
-### 8.8. Một UAV chở thuốc và nước
+### 8.7. Một UAV chở thuốc và nước
 
 Thời gian trung bình một người phải chờ mà chưa có gì giảm từ 25,8 còn 13,5 phút, và 28,1 người nhận được hàng trước khi đội tới. Đây là mức tốt nhất có thể, vì phép tính coi giờ các đội tới nơi là đã biết trước.
 
@@ -173,7 +175,7 @@ Thời gian trung bình một người phải chờ mà chưa có gì giảm t�
 
 - Tốc độ bay, tầm dò, tỉ lệ nhìn thấy, hạn đón và diễn biến nước là giả định. Đổi giả định có thể đổi độ lớn, nên cần quét độ nhạy trước khi đưa vào luận văn.
 - Chỉ một địa bàn và một cỡ bài toán.
-- Trừ mục 8.7, các đội liên lạc được suốt thời gian diễn tập, chưa mô phỏng mất sóng.
+- Trừ mục 8.6, các đội liên lạc được suốt thời gian diễn tập, chưa mô phỏng mất sóng.
 
 ## Điều chưa làm
 
