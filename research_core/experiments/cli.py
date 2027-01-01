@@ -85,6 +85,27 @@ def cmd_studies(a) -> None:
         dump("vehicles", studies.vehicle_routes(base, range(a.scenarios)))
 
 
+def cmd_field(a) -> None:
+    """Thực nghiệm cho các chế độ diễn tập thực địa, không thuộc bộ n = 30 của luận văn."""
+    from .field_studies import ALL, run_study
+
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name in a.which or ALL:
+        t0 = time.time()
+        got = run_study(name, a.scenarios, a.workers)
+        (out / f"{name}.json").write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")
+        short = out / "summary.json"  # bản gọn cho web, không kèm từng kịch bản
+        kept = json.loads(short.read_text(encoding="utf-8")) if short.exists() else {}
+        kept[name] = {k: v for k, v in got.items() if k != "rows"}
+        short.write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"\n{name}: {a.scenarios} kịch bản, {time.time() - t0:.0f} s, so với \"{got['baseline']}\"")
+        for cond, cells in got["conditions"].items():
+            text = [f"{m}={c['mean']:.1f}" + (f" ({c['diff']:+.1f}, p={c['p_holm']:.3g})" if "diff" in c else "")
+                    for m, c in cells.items()]
+            print(f"  {cond:44}", "  ".join(text), flush=True)
+
+
 def cmd_plan(a) -> None:
     """Lập kế hoạch cho một kịch bản và xuất artifact cho web."""
     graph = get_graph(a.graph)
@@ -165,6 +186,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--scenarios", type=int, default=30)
     p.add_argument("--workers", type=int, default=4)
     p.set_defaults(fn=cmd_studies)
+
+    p = sub.add_parser("field", help="thực nghiệm diễn tập thực địa: UAV, ưu tiên, bất ngờ, xin thêm xe")
+    p.add_argument("which", nargs="*", help="bỏ trống là chạy hết")
+    p.add_argument("--out", default=str(ROOT / "artifacts" / "field"))
+    p.add_argument("--scenarios", type=int, default=60)
+    p.add_argument("--workers", type=int, default=4)
+    p.set_defaults(fn=cmd_field)
 
     p = sub.add_parser("plan", help="lập kế hoạch cho một kịch bản, xuất artifact cho web")
     p.add_argument("--graph", default="danang-medium")

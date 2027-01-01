@@ -61,6 +61,11 @@ def get_uav() -> dict:
     return _read_json(ARTIFACTS / "uav" / "observations.json", {})
 
 
+@app.get("/api/field")
+def get_field() -> dict:
+    return _read_json(ARTIFACTS / "field" / "summary.json", {})
+
+
 @app.get("/api/uav/evaluation")
 def get_uav_evaluation() -> dict:
     return _read_json(ARTIFACTS / "uav" / "evaluation.json", {})

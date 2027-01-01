@@ -45,6 +45,12 @@ class ParetoArchive:
         parts = [[inst.route_metrics(k, r[:i]) for i in range(len(r) + 1)] for k, r in enumerate(p.routes)]
         size = [len(r) for r in p.routes]
         worst = inst.risk_mode == "max"
+
+        def gained(size: list[int]) -> int:
+            if not inst.weight:
+                return sum(size)
+            return sum(inst.gain(k, r[:i]) for k, (r, i) in enumerate(zip(p.routes, size)))
+
         while any(size):
             best = None
             for k, i in enumerate(size):
@@ -60,7 +66,7 @@ class ParetoArchive:
                    for k, (i, m) in enumerate(zip(size, now))):
                 risk = max(m[1] for m in now) if worst else sum(m[1] for m in now)
                 self.add(Plan(tuple(r[:i] for r, i in zip(p.routes, size)),
-                              (sum(m[0] for m in now), risk, float(inst.n - sum(size)))))
+                              (sum(m[0] for m in now), risk, float(inst.total - gained(size)))))
         return True
 
     def _drop_crowded(self) -> None:
@@ -84,10 +90,10 @@ def crowding(pts: list) -> list[float]:
 def hypervolume(plans: list[Plan], inst: TaskInstance) -> float:
     """Hypervolume chuẩn hóa về [0, 1] với điểm tham chiếu (tổng T_k, mốc rủi ro, n + 1).
 
-    Trục số điểm bỏ lại là số nguyên nên thể tích là tổng các lát cắt hai chiều.
+    Trục thứ ba (số điểm bỏ lại, hoặc tổn thất có trọng số) là số nguyên nên thể tích là tổng các lát cắt hai chiều.
     """
     ts, rs = inst.scales
-    n = inst.n
+    n = inst.total
     slices: list[list[tuple[float, float]]] = [[] for _ in range(n + 1)]
     for p in plans:
         t, r, u = p.objectives
@@ -116,7 +122,7 @@ def spread(plans: list[Plan], inst: TaskInstance) -> float:
         return 0.0
     ts, rs = inst.scales
     out = 0.0
-    for m, s in enumerate((ts, rs, inst.n)):
+    for m, s in enumerate((ts, rs, inst.total)):
         vals = [p.objectives[m] for p in plans]
         out += min((max(vals) - min(vals)) / s, 1.0)
     return out / 3

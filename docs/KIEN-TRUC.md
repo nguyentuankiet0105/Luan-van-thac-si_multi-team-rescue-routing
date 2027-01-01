@@ -67,8 +67,30 @@ Khu Hàm Nghi và mọi địa bàn tự chọn có thêm kiệt, ngõ, hẻm (l
 - Ở Hàm Nghi có 326 đoạn cần bay thấp, dài 22,9 km. Khi không có sự cố, 189 đoạn cho mọi loại xe, 106 đoạn từ bán tải trở xuống, 30 đoạn từ xe máy trở xuống, 1 đoạn không xe nào vào được. Riêng bề rộng thì là 264, 32, 29 và 1: khoảng 75 đoạn cấm xe hạng nặng chỉ vì khoảng trống phía trên, tức vì một số giả định.
 - Khoảng hở giữa hai dãy nhà sai 0,5 m thì 24 đến 44 đoạn đổi loại xe; sai 1 m thì 52 đến 96 đoạn. Trước khi cho xe lớn vào kiệt hẹp phải có người kiểm tra tại chỗ.
 - `coverage.py` dựng một hành trình quét khu phố trên cao rồi bay dọc từng kiệt, sau đó chia cho 1 đến 6 UAV. Ở Hàm Nghi, thời gian bay thật ước tính là 101, 51, 37, 30, 22 và 19 phút, giả định bay cao 12 m/s, trong kiệt 7 m/s, mỗi viên pin 25 phút.
-- **Số UAV chỉ làm đổi thời gian quét, không làm đổi tuyến cứu hộ.** Kế hoạch vẫn dùng toàn bộ thông tin đường của mốc đó, chưa mô phỏng việc đội xe phải chờ UAV quét tới.
+- **Số UAV chỉ làm đổi thời gian quét, không làm đổi tuyến cứu hộ.** Kế hoạch đã lưu dùng toàn bộ thông tin đường của mốc đó. Muốn đội xe chỉ biết điều UAV đã quét tới thì dùng diễn tập thực địa ở mục dưới.
 - UAV phải bay dọc từng kiệt vì nhà che khuất: kiệt rộng w giữa hai dãy nhà cao h, bay ở độ cao H thì chỉ nhìn thấy mặt đường khi lệch khỏi tim đường không quá w·H/h.
+
+## Diễn tập thực địa và Phòng chỉ huy
+
+Trang `/command` cho người dùng tự giao điểm cho từng đội, để đàn kiến làm cùng việc đó, rồi diễn tập cả hai trong một tình huống. `experiments/field.py` mô phỏng theo từng việc của từng đội với **hai lớp bản đồ**: lớp thật quyết định xe có qua được không, lớp đã biết là thứ duy nhất đàn kiến được nhìn.
+
+| Lựa chọn | Mô phỏng gì | Giả định chính |
+|---|---|---|
+| Ai báo tình trạng đường | Biết hết ngay, UAV báo về khi quét tới (`uav/schedule.py`), hoặc xe tới nơi mới biết | UAV quét lại theo vòng; ảnh YOLO sót thì vật chắn vẫn chưa ai biết |
+| Tìm người kẹt | Đã có tin báo, camera UAV nhìn thấy, hoặc dò thêm điện thoại | Camera thấy 60% nhóm người, 80% nhóm có máy còn bật, tầm dò 150 m |
+| Ưu tiên người nguy cấp | Trục thứ ba đổi từ số điểm bỏ lại thành tổn thất: 2 × trọng số nếu bỏ lại, 1 × nếu trễ hạn | Trọng số 1, 2, 4; hạn 45 phút cho mức cần sớm, 25 phút cho mức nguy kịch |
+| Trung chuyển | Xuồng trả người ở mép nước, xe đường bộ chở tiếp | Mỗi lần chuyển mất 3 phút, tối đa 3 điểm |
+| Chịu được bất ngờ | `robust.py` thử mỗi phương án trên nhiều diễn biến nước lên, chọn theo trung bình của 20% diễn biến tệ nhất | Diễn biến do bộ sinh tạo ra, không phải dự báo thủy văn |
+| Tiếp tế | Một UAV riêng thả thuốc và nước cho nơi còn chờ lâu | Biết trước giờ đội tới, nên là mức tốt nhất có thể |
+| Xin thêm phương tiện | Diễn tập lại với đội có thêm xe | Xe thêm xuất phát từ trạm chỉ huy |
+| Lên chỗ cao | Nhà cao gần điểm kẹt mà đi bộ tới được | Chiều cao nhà gần như đều ước lượng, **không dùng để hướng dẫn người dân** |
+
+- **Mọi lựa chọn mặc định tắt** và dùng luồng số ngẫu nhiên riêng, nên bộ thực nghiệm n = 30 và kế hoạch đã lưu không đổi. Đã chạy lại 24 dòng của bộ `main`: trùng hoàn toàn, trừ cột thời gian.
+- **Ưu tiên người nguy cấp đổi mục tiêu của bài toán**, nên cần giảng viên hướng dẫn đồng ý trước khi đưa vào luận văn.
+- Đàn kiến chỉ lập lại khi một đoạn đang dùng bị chặn hoặc có lối mở cho nơi chưa ai nhận, và chỉ đổi khi phương án mới hơn rõ. Lập lại theo từng tin nhỏ làm các đội quay đầu liên tục và cứu được ít người hơn.
+- Dò điện thoại chỉ là mô phỏng. Làm thật cần thiết bị chuyên dụng và phép của cơ quan quản lý.
+- Đọc tin kêu cứu (`lib/area/messages.ts`) tách số người, địa chỉ và dấu hiệu nguy cấp theo từ khóa ngay trong trình duyệt. Trang chỉ gợi ý, người dùng phải xác nhận từng tin. Số điện thoại bị che và không được lưu.
+- `experiments/replay.py` ghi một lần diễn tập thành artifact cùng khuôn, nên Nhiệm vụ 3D phát lại được.
 
 ## Phát biểu bài toán đang cài đặt
 

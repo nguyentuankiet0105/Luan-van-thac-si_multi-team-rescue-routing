@@ -110,6 +110,8 @@ class VictimSite:
     people: int
     service_min: float
     source: str = "simulation"
+    urgency: int = 0  # 0 chờ được, 1 cần sớm, 2 nguy kịch; chỉ dùng khi bật chế độ ưu tiên người nguy cấp
+    deadline_min: float | None = None  # nên được đón trước phút này
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,7 @@ class Scenario:
     sites: tuple[VictimSite, ...]
     events: tuple[Event, ...]  # events[0] là tình trạng ban đầu
     bases: tuple[int, ...] = ()  # các trạm nhận người; để trống thì là nơi các đội xuất phát
+    handover: tuple[int, ...] = ()  # điểm trung chuyển ở mép nước: chỉ xuồng được trả người ở đây
 
     @property
     def stations(self) -> tuple[int, ...]:
@@ -133,7 +136,7 @@ class Plan:
     """routes[k] là dãy chỉ số điểm nạn nhân (0..n-1) của đội k."""
 
     routes: tuple[tuple[int, ...], ...]
-    objectives: tuple[float, float, float]  # (phút, rủi ro, số điểm bỏ lại)
+    objectives: tuple[float, float, float]  # (phút, rủi ro, số điểm bỏ lại hoặc tổn thất có trọng số)
 
     @property
     def served(self) -> int:

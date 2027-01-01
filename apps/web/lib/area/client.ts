@@ -1,3 +1,5 @@
+import type { Brief, Field, FieldOptions } from "../field";
+import type { Graph, Run } from "../types";
 import type { AskData, GotData, Mark, Options, PhotoInput, Place, Planned, Reply, Step } from "./types";
 
 export class AreaError extends Error {}
@@ -34,5 +36,12 @@ export const makePlan = (a: { graph: Place["graph"]; name: string; options: Opti
   const of = (t: Mark["type"]) => a.marks.filter((m) => m.type === t); on("python");
   return ask<Planned>(engine(), { do: "plan", args: { graph: a.graph, name: a.name, photos: a.photos, options: { ...a.options, sites: of("site"), stations: of("station"), reports: of("report") } } }, on);
 });
+/** Diễn tập thực địa trên một kế hoạch đã có. Chỉ gửi phần bộ tính cần, bỏ các tuyến và lịch sử tìm kiếm. */
+const slim = ({ epochs, ...rest }: Run) => ({ ...rest, epochs: epochs.map(({ t, label, source, changed_edges, edges }) => ({ t, label, source, changed_edges, edges: Object.fromEntries(Object.entries(edges).map(([k, e]) => [k, { h: e.h }])) })) });
+export const makeField = (a: { graph: Graph; run: Run; options: FieldOptions }) => alone(async () => {
+  const out = await ask<Field>(engine(), { do: "field", args: { graph: a.graph, run: slim(a.run), options: a.options } });
+  out.run.notes = out.notes; out.run.drops = out.drops; return out;
+});
+export const makeBrief = (a: { graph: Graph; run: Run }) => alone(() => ask<Brief>(engine(), { do: "field", args: { graph: a.graph, run: slim(a.run), options: { brief: true } } }));
 /** Bỏ việc đang làm, ví dụ khi người dùng bấm Hủy lúc đang tải. */
 export function cancel() { if (!busy) return; loader?.terminate(); python?.terminate(); loader = python = undefined; busy = false; }

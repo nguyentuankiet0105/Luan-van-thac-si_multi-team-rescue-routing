@@ -90,6 +90,14 @@ def test_plan_uses_what_the_user_entered(town):
     assert run["epochs"][0]["algorithms"]["mmas_warm"]["plans"][0]["obj"][2] == 0
 
 
+def test_urgency_from_messages_reaches_the_rehearsal(town):
+    at = {"lat": LAT, "lon": LON}
+    run = area.make_plan(town["graph"], {"sites": [at | {"people": 1}, at | {"people": 2, "urgency": 2}]})["run"]
+    assert [(s["people"], s["urgency"], s["deadline"]) for s in run["sites"]] == [(3, 2, 25.0)]
+    got = area.make_field(town["graph"], run, {"info": "uav", "uavs": 2, "find": "camera", "urgent": True})
+    assert got["metrics"]["people"] == 3 and got["metrics"]["due"] == 3
+
+
 def test_photos_go_where_gps_says_and_the_rest_is_marked_simulated():
     g = load_graph("danang-hamnghi")
     lat, lon = g.midpoint(120)

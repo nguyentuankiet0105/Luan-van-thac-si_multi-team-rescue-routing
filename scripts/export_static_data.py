@@ -18,6 +18,7 @@ def main() -> None:
     shutil.copy(ROOT / "artifacts" / "runs" / "index.json", OUT / "runs")
     shutil.copy(ROOT / "artifacts" / "report" / "report.json", OUT)
     shutil.copy(ROOT / "artifacts" / "uav" / "observations.json", OUT / "uav.json")
+    shutil.copy(ROOT / "artifacts" / "field" / "summary.json", OUT / "field.json")
     (OUT / "uav").mkdir()
     shutil.copy(ROOT / "artifacts" / "uav" / "evaluation.json", OUT / "uav")
     images = ROOT / "artifacts" / "uav" / "images"

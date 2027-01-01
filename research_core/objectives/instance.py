@@ -37,6 +37,11 @@ class TaskInstance:
     base: dict[str, list[int]] = field(default_factory=dict)
     home: dict[str, tuple[list[float], ...]] = field(default_factory=dict)
     via: dict[str, tuple[list[list[float]], ...]] = field(default_factory=dict)
+    # Chế độ ưu tiên người nguy cấp (mặc định tắt). Có `weight` thì trục thứ ba không đếm điểm bỏ lại nữa mà là
+    # tổn thất: 2 x trọng số nếu bỏ lại, 1 x trọng số nếu đón trễ hạn, 0 nếu kịp. Trọng số nguyên nên trục vẫn nguyên.
+    weight: tuple[int, ...] = ()
+    deadline: tuple[float, ...] = ()  # phút, tính từ lúc lập kế hoạch
+    ready: tuple[float, ...] = ()  # đội còn bận bao nhiêu phút trước khi đi được
 
     @property
     def K(self) -> int:
@@ -45,6 +50,22 @@ class TaskInstance:
     @property
     def n(self) -> int:
         return len(self.service)
+
+    @property
+    def total(self) -> int:
+        """Giá trị xấu nhất của trục thứ ba: không phục vụ điểm nào."""
+        return max(2 * sum(self.weight), 1) if self.weight else self.n
+
+    def gain(self, k: int, route) -> int:
+        """Đội k đi `route` thì trục thứ ba giảm bao nhiêu."""
+        if not self.weight:
+            return len(route)
+        t, cur, load, out = self.ready[k] if self.ready else 0.0, k, self.start_load(k), 0
+        for s in route:
+            dt, _, _, load = self.extend(k, cur, load, s)
+            t, cur = t + dt, self.K + s
+            out += self.weight[s] * (2 if t - self.service[s] <= self.deadline[s] else 1)
+        return out
 
     def start_load(self, k: int) -> int:
         return self.load[k] if self.load else 0
@@ -152,8 +173,8 @@ class TaskInstance:
             t, r, _ = self.route_metrics(k, route)
             ts += t
             rs = max(rs, r) if self.risk_mode == "max" else rs + r
-            served += len(route)
-        return Plan(tuple(tuple(r) for r in routes), (ts, rs, float(self.n - served)))
+            served += self.gain(k, route)
+        return Plan(tuple(tuple(r) for r in routes), (ts, rs, float(self.total - served)))
 
     # --- Vô hướng hóa f(s): CHỈ dùng nội bộ (chọn nghiệm bồi pheromone, tính tau_max) ---
 
@@ -194,4 +215,4 @@ class TaskInstance:
     def scalar(self, p: Plan) -> float:
         t, r, u = p.objectives
         ts, rs = self.scales
-        return 0.2 * t / ts + 0.2 * r / rs + 0.6 * u / self.n + 0.02
+        return 0.2 * t / ts + 0.2 * r / rs + 0.6 * u / self.total + 0.02

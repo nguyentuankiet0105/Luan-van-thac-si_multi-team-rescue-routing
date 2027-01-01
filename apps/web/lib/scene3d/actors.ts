@@ -137,8 +137,9 @@ export class Victims {
   private people = new THREE.Group(); private pole: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; private pad: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   found = false; left: number;
   get saved() { return !this.left; }
-  constructor(readonly at: THREE.Vector3, readonly count: number, seed: number) {
-    this.left = count;
+  /** `hub`: điểm trung chuyển, lúc đầu chưa có ai. */
+  constructor(readonly at: THREE.Vector3, readonly count: number, seed: number, readonly hub = false) {
+    this.left = hub ? 0 : count;
     const R = rng(seed * 31 + 7), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     for (let i = 0; i < count; i++) {
       const o = new THREE.Mesh(person(R, true), cloth), a = (i / count) * 6.28, r = count > 1 ? 0.75 + R() * 0.35 : 0;

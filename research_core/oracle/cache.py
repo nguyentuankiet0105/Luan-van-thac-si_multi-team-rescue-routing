@@ -11,6 +11,8 @@ from research_core.roadgraph.passability import INF, PassabilityLayer
 
 from .routers import ROUTERS
 
+HANDOVER_MIN = 3.0  # phút chuyển người từ xuồng lên bờ; GIẢ ĐỊNH, để xuồng chỉ trung chuyển khi thật sự lợi
+
 
 class CostMatrixCache:
     """Đỉnh của G_task: 0..K-1 là điểm xuất phát của các đội, K..K+n-1 là điểm nạn nhân, sau đó là các trạm."""
@@ -19,7 +21,7 @@ class CostMatrixCache:
         self.layer, self.scenario, self.risk_mode, self.router_name = layer, scenario, risk_mode, router
         self.K, self.n = len(scenario.teams), len(scenario.sites)
         self.terminals = [t.depot_node for t in scenario.teams] + [s.node for s in scenario.sites]
-        self.terminals += scenario.stations
+        self.terminals += scenario.stations + scenario.handover
         self.sources: dict[VehicleType, list[int]] = {}
         for k, t in enumerate(scenario.teams):
             self.sources.setdefault(t.vehicle, []).append(k)
@@ -108,6 +110,9 @@ class CostMatrixCache:
         for v, metric in self.metric.items():
             m = np.array(metric)  # [chỉ số, đỉnh đi, đỉnh đến]
             out = m[:, N:, :N]  # từ từng trạm
+            if sc.handover:  # điểm trung chuyển là trạm của riêng xuồng
+                first = len(sc.stations)
+                out[0, first:] += HANDOVER_MIN if VEHICLES[v].floats else INF
             near = out[0].argmin(axis=0)
             home[v.value] = tuple(x[near, np.arange(N)].tolist() for x in out)
             base[v.value] = near.tolist()

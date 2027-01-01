@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Epoch, Graph, Leg, Plan, Run } from "./types";
+import type { Epoch, Graph, Plan, Run, Stop } from "./types";
+
+export type { Stop };
 
 const STATIC = process.env.NEXT_PUBLIC_STATIC === "1";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -62,13 +64,16 @@ export const num = (x: number, d = 1) =>
 export const hazardText = (h: Record<string, number>) =>
   Object.entries(h).map(([k, v]) => `${HAZARD[k]} ${k === "flood_m" ? `${num(v, 2)} m` : `${Math.round(v * 100)}%`}`).join(", ");
 
-/** Một lần dừng: ở điểm `site` thì đón `took` người, về trạm (không có `site`) thì trả `-took` người. `load` là số người trên xe khi rời đi. */
-export interface Stop { site?: number; leg: Leg; arrive: number; leave: number; took: number; load: number; again?: boolean }
 export interface TeamPlan { stops: Stop[]; time: number; load: number }
 
 /** Dựng lịch trình từng đội từ các đỉnh ghé trong artifact. Hết chỗ thì đón được bao nhiêu hay bấy nhiêu. */
 export function schedule(run: Run, epoch: Epoch, plan: Plan): TeamPlan[] {
   const K = run.teams.length, N = K + run.sites.length;
+  if (plan.stops) return plan.stops.map((list, k) => {
+    const start = epoch.teams[k], held = (start.load ?? 0), stops: Stop[] = [];
+    if (start.serving != null) stops.push({ site: start.serving, leg: { p: [], t: 0, r: 0, f: 0 }, arrive: 0, leave: start.ready, took: start.boarding ?? 0, load: held });
+    stops.push(...list); return { stops, time: stops.at(-1)?.leave ?? start.ready, load: held - (start.boarding ?? 0) };
+  });
   return plan.visits.map((visits, k) => {
     const start = epoch.teams[k], left = [...epoch.left], stops: Stop[] = [], seen = new Set<number>();
     let prev = k, t = start.ready, load = start.load ?? 0;
