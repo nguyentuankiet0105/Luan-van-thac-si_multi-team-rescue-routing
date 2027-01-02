@@ -17,11 +17,11 @@
   "epochs": 3,
   "uav": true,
   "hv": [
-   0.47728,
-   0.36114,
-   0.18633
+   0.47071,
+   0.32093,
+   0.20243
   ],
-  "pareto_size": 8
+  "pareto_size": 14
  },
  {
   "id": "thanh-pho-nang",

@@ -7,6 +7,7 @@ from research_core.domain.models import NO_HAZARD, TOW, VEHICLES, EdgeState, Haz
 from research_core.expert.engine import ExpertSystem, Verdict
 
 from .graph import RoadGraph
+from .motion import Motion
 
 INF = math.inf
 
@@ -23,6 +24,7 @@ class PassabilityLayer:
             vehicles = [*vehicles, TOW]  # cần biết xe kéo xuồng đi được ở đâu
         self.graph, self.vehicles, self.expert = graph, vehicles, expert or ExpertSystem()
         self.risk_weight = risk_weight
+        self.motion = Motion(graph)
         self.hazard: dict[int, Hazard] = {}
         n = len(graph.edges)
         self.time = {v: [0.0] * n for v in vehicles}
@@ -74,9 +76,9 @@ class PassabilityLayer:
         return out
 
     def path_metrics(self, v: VehicleType, path: list[int], risk_mode: str = "sum") -> tuple[float, float, float]:
-        """(phút, rủi ro, nhiên liệu) dọc một dãy cạnh."""
-        t, f = self.time[v], self.fuel[v]
-        return sum(t[e] for e in path), self.path_risk(v, path, risk_mode), sum(f[e] for e in path)
+        """(phút, rủi ro, nhiên liệu) dọc một dãy cạnh. Phút gồm cả tăng tốc, phanh và vào cua."""
+        f = self.fuel[v]
+        return self.motion.run(v, path, self.time[v]), self.path_risk(v, path, risk_mode), sum(f[e] for e in path)
 
     def path_risk(self, v: VehicleType, path: list[int], mode: str) -> float:
         lv, edges = self.risk_level[v], self.graph.edges

@@ -53,6 +53,7 @@ class TeamState:
     load: int = 0  # số người trên xe sau khi làm xong việc dở
     boarding: int = 0  # trong đó có bao nhiêu người đang được đưa lên xe ở điểm `serving`
     afloat: bool = False  # xuồng đang ở dưới nước; False là đang nằm trên xe kéo
+    came: int = -1  # đoạn đường vừa đi tới `node`; quay lại đúng đoạn đó thì phải quay đầu
 
     def as_dict(self) -> dict:
         out = {"node": self.node, "ready": round(self.ready, 2)}
@@ -123,14 +124,15 @@ def _advance_team(graph, team, stops, minutes) -> tuple[TeamState, list[tuple[in
             move = code, at + (1 - at) * minutes / team.ready, total
         return replace(team, time_left=budget, ready=team.ready - minutes, move=move), []
     t, fuel, moved = team.ready, team.fuel_left, []
-    now = TeamState(team.node, budget, fuel, load=team.load, afloat=team.afloat)
+    now = TeamState(team.node, budget, fuel, load=team.load, afloat=team.afloat, came=team.came)
     for x in stops:
         leg = x.leg
         if minutes < x.arrive:
             return _on_road(graph, leg.edges, now.node, (minutes - t) / leg.minutes, leg.minutes, budget, fuel,
                             leg.fuel, now), moved
         fuel -= leg.fuel
-        now = replace(now, node=x.node, fuel_left=fuel)
+        came = x.leg.edges[-1] if x.leg.edges else now.came
+        now = replace(now, node=x.node, fuel_left=fuel, came=-1 if x.kind == "launch" else came)
         if minutes < x.begin:
             return now, moved  # đã tới nơi, đang chờ người đi bộ hoặc xuồng tới
         now = replace(now, load=x.load, afloat=x.afloat)
@@ -155,7 +157,7 @@ def _on_road(graph, path, node, share, leg, left, fuel, burn, now) -> TeamState:
             reach = (cum + edge.length_m) / total
             ready = max(leg * (reach - share), 0.0)
             return TeamState(end, left, fuel - burn * reach, ready, move=(code, at, ready), load=now.load,
-                             afloat=now.afloat)
+                             afloat=now.afloat, came=e)
         cum += edge.length_m
         node = end
     raise AssertionError("chặng rỗng")
@@ -167,10 +169,12 @@ def _turn_back(graph: RoadGraph, layer: PassabilityLayer, vehicle: VehicleType, 
         return x
     code, at, _ = x.move
     edge = graph.edges[abs(code) - 1]
-    if layer.cost[TOW if VEHICLES[vehicle].floats and not x.afloat else vehicle][abs(code) - 1] < math.inf:
+    e, v = abs(code) - 1, TOW if VEHICLES[vehicle].floats and not x.afloat else vehicle
+    if layer.cost[v][e] < math.inf:
         return x
     ready = x.ready * at / max(1 - at, 1e-6) if at < 1 else x.ready
-    return replace(x, node=edge.u if code > 0 else edge.v, ready=ready, move=(-code, 1 - at, ready))
+    ready += layer.motion.retreat(v, e, edge.length_m * at, ready)
+    return replace(x, node=edge.u if code > 0 else edge.v, ready=ready, move=(-code, 1 - at, ready), came=e)
 
 
 def run_rolling(cfg: SuiteConfig, sc: Scenario, graph: RoadGraph, algorithms: tuple[str, ...],
@@ -229,7 +233,7 @@ def run_rolling(cfg: SuiteConfig, sc: Scenario, graph: RoadGraph, algorithms: tu
         empty = {s for s, p in enumerate(left) if not p}
         inst = cache.instance()
         inst = replace(inst, service=[math.inf if s in empty else x for s, x in enumerate(inst.service)],
-                       there=there, ready=tuple(x.ready for x in teams))
+                       there=there, ready=tuple(x.ready for x in teams), came=tuple(x.came for x in teams))
         step = Step(ev, teams, done, left, inst, cache, tuple(walkers.guides), dict(slots), tuple(nodes),
                     dict(layer.hazard))
         for name, solver in solvers.items():

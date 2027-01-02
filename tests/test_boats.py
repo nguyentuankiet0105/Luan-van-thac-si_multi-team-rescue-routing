@@ -11,6 +11,7 @@ from research_core.hazard.generator import ScenarioSpec, generate
 from research_core.oracle.assembly import MAX_WALK_M, Guide, Walkers
 from research_core.oracle.boats import BoatNetwork, hot_nodes
 from research_core.roadgraph.graph import RoadGraph
+from research_core.roadgraph.motion import BODY, MAX_STROKES
 from research_core.roadgraph.passability import PassabilityLayer
 
 BOAT, HEAVY, PICKUP = VehicleType.BOAT, VehicleType.HEAVY, VehicleType.PICKUP
@@ -144,7 +145,8 @@ def test_vehicle_turns_back_when_its_road_is_cut(graph):
     assert _turn_back(graph, layer, HEAVY, x) == x
     layer.apply({0: Hazard(flood_m=2.0)})
     y = _turn_back(graph, layer, HEAVY, x)
-    assert y.node == graph.edges[0].u and y.move[:2] == (-1, .75) and y.ready == pytest.approx(.5) and y.load == 3
+    assert y.node == graph.edges[0].u and y.move[:2] == (-1, .75) and y.load == 3 and y.came == 0
+    assert .5 < y.ready <= .5 + BODY[HEAVY].spin(MAX_STROKES)  # đi ngược lại một phần tư đoạn, cộng lúc quay đầu
 
 
 def test_boat_can_launch_from_a_station_cut_off_by_water():

@@ -65,13 +65,13 @@ class NSGA2Solver:
         K = inst.K
         routes: list[list[int]] = [[] for _ in range(K)]
         t, f, cur = [0.0] * K, [0.0] * K, list(range(K))
-        load = [inst.start_load(k) for k in range(K)]
+        at = [inst.start(k) for k in range(K)]
         for s in perm:
             k = assign[s]
-            dt, _, df, new = inst.extend(k, cur[k], load[k], s, t[k])
-            if inst.fits(k, K + s, t[k] + dt, f[k] + df):
+            dt, _, df, new = inst.extend(k, cur[k], at[k], s, t[k])
+            if inst.fits(k, K + s, new, t[k] + dt, f[k] + df):
                 routes[k].append(s)
-                t[k], f[k], cur[k], load[k] = t[k] + dt, f[k] + df, K + s, new
+                t[k], f[k], cur[k], at[k] = t[k] + dt, f[k] + df, K + s, new
         return inst.evaluate(tuple(map(tuple, routes)))
 
     @staticmethod

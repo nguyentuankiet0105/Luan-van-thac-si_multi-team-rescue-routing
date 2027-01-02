@@ -6,7 +6,7 @@ Bước chèn là tất định, không đổi bài toán mà các thuật toán
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from research_core.objectives.instance import INF, TaskInstance
 from research_core.oracle.boats import LAUNCH_MIN, UNLOAD_MIN, Part
@@ -53,17 +53,22 @@ def itinerary(inst: TaskInstance, cache: CostMatrixCache, k: int, tasks: list[Ta
     """Các lần dừng của đội k khi làm lần lượt `tasks`. None nếu có chặng không đi được hoặc quá quỹ thời gian."""
     name, v, N = inst.vehicles[k], cache.scenario.teams[k].vehicle, inst.K + inst.n
     boat, base = v in cache.boats, inst.base[inst.vehicles[k]]
-    t, cur, load, fuel, out = inst.free(k), k, inst.start_load(k), 0.0, []
+    (load, came), t, cur, fuel, out = inst.start(k), inst.free(k), k, 0.0, []
     afloat, seen = cache.scenario.teams[k].afloat, set()
     limit = t + inst.time_budget[k] + 1e-6
 
     def go(j: int, kind: str, **x) -> None:
-        nonlocal t, cur, fuel, load, afloat
+        nonlocal t, cur, fuel, load, afloat, came
         if boat:
             parts = cache.boat_leg[v, cur, j].parts
         else:
             path, minutes, risk, burn = cache.leg(v, cur, j)
             parts = (Part(False, tuple(path), minutes, risk, burn),)
+        first, last = cache.ends(v, cur, j)
+        if came >= 0 and first == came:  # quay đầu xong mới đi, tính chung vào giờ của chặng
+            parts = (replace(parts[0], minutes=parts[0].minutes + cache.about(v, cur, j)), *parts[1:])
+        if last >= 0 or boat:
+            came = last
         for i, p in enumerate(parts):
             arrive = t + p.minutes
             fuel += p.fuel
@@ -89,7 +94,7 @@ def itinerary(inst: TaskInstance, cache: CostMatrixCache, k: int, tasks: list[Ta
         if boat:
             go(j, "drop", site=slots.get(cache.terminals[j], -1), stay=UNLOAD_MIN)
         else:
-            go(j, "station")
+            go(j, "station", stay=inst.boarding(load))
         return True
 
     for task in tasks:
@@ -102,7 +107,8 @@ def itinerary(inst: TaskInstance, cache: CostMatrixCache, k: int, tasks: list[Ta
                 return None
             took = min(rest, inst.seats[k] - load)
             rest -= took
-            go(j, "site", site=task.site, took=took, there=task.there, stay=task.service if first else 0.0,
+            stay = max(inst.boarding(took), task.service if first else 0.0)
+            go(j, "site", site=task.site, took=took, there=task.there, stay=stay,
                again=not first or task.site in seen)
             first = False
             if rest and not home():

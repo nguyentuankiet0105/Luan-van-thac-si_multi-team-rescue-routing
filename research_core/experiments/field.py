@@ -16,6 +16,7 @@ import math
 import random
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from itertools import groupby
 
 from research_core.domain.models import NO_HAZARD, TOW, VEHICLES, Hazard, Scenario, VictimSite
 from research_core.expert.engine import ExpertSystem
@@ -25,6 +26,7 @@ from research_core.oracle.boats import LAUNCH_MIN, UNLOAD_MIN, BoatNetwork, Leg,
 from research_core.oracle.cache import CostMatrixCache
 from research_core.oracle.routers import DijkstraRouter
 from research_core.roadgraph.graph import RoadGraph, haversine_m
+from research_core.roadgraph.motion import board
 from research_core.roadgraph.passability import PassabilityLayer
 from research_core.roadgraph.survey import narrow
 from research_core.uav.coverage import plan_fleet
@@ -34,6 +36,7 @@ from .rolling import SLOTS, priority
 from .runner import PRESETS, make_rng
 
 INF = math.inf
+AHEAD = 6  # tài xế nhìn trước ngần này đoạn để biết lúc nào phải phanh
 TICK = 2.0  # phút: tin từ UAV về sở chỉ huy theo từng đợt
 WEIGHTS = (1, 2, 4)  # trọng số một người theo mức cấp cứu 0, 1, 2; quy ước, cần y tế và thầy/cô cho ý kiến
 DEADLINES = (None, 45.0, 25.0)  # nên được đón trước phút này; quy ước như trên
@@ -88,6 +91,8 @@ class Crew:
     skipped: list[int] = field(default_factory=list)
     afloat: bool = False  # xuồng đang ở dưới nước
     way: tuple = (None, 0, 0, [])  # (việc đang đi, phiên bản bản đồ, đích, các bước còn lại)
+    came: int = -1  # đoạn đường vừa đi tới `node`
+    speed: float = 0.0  # m/s lúc tới `node`; 0 là đang đứng
 
 
 @dataclass
@@ -366,7 +371,7 @@ class FieldRun:
             e, by = path[0]
             if e < 0:  # ở bến: hạ xuồng xuống nước hoặc đưa lên xe kéo
                 c.afloat = by == v
-                c.free = t + LAUNCH_MIN
+                c.free, c.came, c.speed = t + LAUNCH_MIN, -1, 0.0
                 c.log.append(Move("launch", t, c.free, 1 if c.afloat else -1, node=c.node))
                 c.way = (job, self.version, goal, path[1:])
                 return False
@@ -380,11 +385,23 @@ class FieldRun:
             c.way = (job, self.version, goal, path[1:])
             edge = self.graph.edges[e]
             code, node = (e + 1, edge.v) if edge.u == c.node else (-(e + 1), edge.u)
-            c.free = t + self.truth.time[by][e]
+            c.free = t + self._drive(c, by, path)
             c.fuel += self.truth.fuel[by][e] if by == v else 0.0  # xe kéo dùng nhiên liệu của nó
             c.log.append(Move("go", t, c.free, code, node=node, tow=by != v))
             c.node = node
             return False
+
+    def _drive(self, c: Crew, by, path: list[tuple]) -> float:
+        """Phút đi hết đoạn đầu của `path` theo đường thật, kể cả quay đầu, tăng tốc, vào cua và phanh."""
+        ahead = [e for e, x in path[:AHEAD] if x == by and e >= 0]
+        n = next((i for i, (e, _) in enumerate(path[:AHEAD]) if e < 0), len(ahead))  # tới bến thì dừng lại hạ xuồng
+        ahead, minutes, lead = ahead[:n], self.truth.time[by], 0.0
+        if c.came == ahead[0]:
+            lead = self.truth.motion.about(by, c.node, ahead, self.truth.cost[by], minutes)
+            c.speed = 0.0
+        out = self.truth.motion.profile(by, ahead, minutes, c.came, c.speed, len(path) == n or n < AHEAD)
+        c.came, c.speed = ahead[0], out[0][1]
+        return lead + out[0][0]
 
     def _unload_first(self, v, c: Crew, s: int, seats: int) -> bool:
         """Hết chỗ cho nhóm kế tiếp, hoặc xuồng đang chở người mà không có đường nước đi thẳng."""
@@ -395,7 +412,7 @@ class FieldRun:
         n = min(self.left[s], seats - c.load)
         first = not self.touched[s]
         self.touched[s] = True
-        c.free = t + (site.service_min if first else 0.0)
+        c.free, c.speed = t + max(site.service_min if first else 0.0, board(n)), 0.0
         c.log.append(Move("serve", t, c.free, site=s, count=n, node=c.node))
         c.load += n
         self.left[s] -= n
@@ -411,10 +428,12 @@ class FieldRun:
             return False
         if self.sc.teams[k].vehicle != self.boat:
             self.home.append((t, k, n))
-            c.log.append(Move("drop", t, t, count=n, node=c.node))
+            c.free, c.speed = t + board(n), 0.0
+            c.log.append(Move("drop", t, c.free, count=n, node=c.node))
             return False
         slot = self.slots[c.node]
         c.free = self.there[slot] = t + UNLOAD_MIN
+        c.speed = 0.0
         c.log.append(Move("drop", t, c.free, site=slot, count=n, node=c.node))
         self.left[slot] += n
         self.sc = replace(self.sc, sites=tuple(replace(s, people=s.people + n) if i == slot else s
@@ -445,7 +464,10 @@ class FieldRun:
         return out
 
     def _length(self, path: list[tuple]) -> float:
-        return sum(LAUNCH_MIN if e < 0 else self.belief.time[by][e] for e, by in path)
+        out = 0.0
+        for by, part in groupby(path, key=lambda x: None if x[0] < 0 else x[1]):
+            out += LAUNCH_MIN if by is None else self.belief.motion.run(by, [e for e, _ in part], self.belief.time[by])
+        return out
 
     def _base(self, v, node: int) -> int | None:
         """Nơi trả người gần nhất theo hiểu biết hiện tại: trạm, còn với xuồng là điểm tập kết ở mép nước."""
@@ -453,7 +475,7 @@ class FieldRun:
             cost = {n: x.minutes for n, x in self.net.sail(node, set(self.landings)).items() if x}
         else:
             paths = self.routers[v].paths(node, set(self.sc.stations))
-            cost = {n: sum(self.belief.time[v][e] for e in p) for n, p in paths.items() if p is not None}
+            cost = {n: self.belief.motion.run(v, p, self.belief.time[v]) for n, p in paths.items() if p is not None}
         return min(cost, key=lambda n: (cost[n], n)) if cost else None
 
     def _affordable(self, k: int, c: Crew, path: list[int], s: int, t: float) -> bool:
@@ -463,8 +485,8 @@ class FieldRun:
         home = self._path(v, self.at[s], back) if back is not None else None
         if home is None:
             return False
-        spent = max(self._length(path), self.there[s] - t) + self._length(home)
-        return t + spent + site.service_min <= self.sc.teams[k].time_budget_min
+        spent = max(self._length(path), self.there[s] - t) + self._length(home) + board(self.left[s])
+        return t + spent + max(site.service_min, board(self.left[s])) <= self.sc.teams[k].time_budget_min
 
     # ------------------------------------------------------------ sở chỉ huy lập lại kế hoạch
     def _replan(self, t: float) -> None:
@@ -499,7 +521,7 @@ class FieldRun:
         cache = CostMatrixCache(self.belief, now, landings=self.landings)
         inst = cache.instance()
         inst = replace(inst, service=[INF if s in done else x for s, x in enumerate(inst.service)], ready=tuple(ready),
-                       there=tuple(max(x - t, 0.0) for x in self.there))
+                       there=tuple(max(x - t, 0.0) for x in self.there), came=tuple(c.came for c in self.crews))
         if self.opt.urgent:
             w = [0 if s in done else x.people * WEIGHTS[x.urgency] for s, x in enumerate(now.sites)]
             due = [(x.deadline_min if x.deadline_min is not None else self.horizon) - t for x in now.sites]

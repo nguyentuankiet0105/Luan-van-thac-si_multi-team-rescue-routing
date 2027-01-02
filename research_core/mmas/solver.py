@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from research_core.domain.models import EpochResult, Plan
-from research_core.objectives.instance import TaskInstance
+from research_core.objectives.instance import Moves, TaskInstance
 from research_core.objectives.pareto import ParetoArchive, hypervolume
 
 from .impact import gamma_matrix
@@ -123,7 +123,7 @@ class MMASSolver:
              for tn, rn in zip(x.tn, x.rn)]
         if x.pull is not None:
             w = [m * x.pull for m in w]
-        load = np.tile(x.load, (m, 1))
+        load, came = np.tile(x.load, (m, 1)), np.tile(x.came, (m, 1))
         cur = np.tile(np.arange(K), (m, 1))
         t, f = np.zeros((m, K)), np.zeros((m, K))
         free = np.ones((m, n), bool)
@@ -136,12 +136,14 @@ class MMASSolver:
             k = np.where(active, t, np.inf).argmin(axis=1)
             c, on = cur[a, k], load[a, k][:, None]
             full = (on > 0) & ((on + x.people > x.seats[k][:, None]) | ~x.direct[k, c])
-            nt = t[a, k][:, None] + np.where(full, x.T[1][k, c], x.T[0][k, c]) + x.service
+            new = np.where(full, 0, on) + x.rest[k]
+            lead, more, edge = x.turns(k, c, on, came[a, k][:, None], full, new)
+            nt = t[a, k][:, None] + lead + np.where(full, x.T[1][k, c], x.T[0][k, c]) + x.stay[k]
             if x.there is not None:  # tới sớm hơn người đi bộ thì phải chờ
-                there = t[a, k][:, None] + np.where(full, x.first[1][k, c], x.first[0][k, c])
+                there = t[a, k][:, None] + lead + np.where(full, x.first[1][k, c], x.first[0][k, c])
                 nt = nt + np.clip(x.there[k] - there, 0.0, None)
             nf = f[a, k][:, None] + np.where(full, x.F[1][k, c], x.F[0][k, c])
-            ok = (free & alive[:, None] & (nt + x.home_t[k] <= x.tb[k][:, None])
+            ok = (free & alive[:, None] & (nt + more + x.home_t[k] <= x.tb[k][:, None])
                   & (nf + x.home_f[k] <= x.fb[k][:, None]))
             cum = np.where(ok, np.where(full, w[1][a, k, c], w[0][a, k, c]), 0.0).cumsum(axis=1)
             total = cum[:, -1]
@@ -154,8 +156,9 @@ class MMASSolver:
                 routes[i][k[i]].append(int(s[i]))
             g, kg, sg = a[go], k[go], s[go]
             t[g, kg], f[g, kg] = nt[g, sg], nf[g, sg]
+            came[g, kg] = edge[g, sg]
             cur[g, kg] = K + sg
-            load[g, kg] = np.where(full[g, sg], 0, load[g, kg]) + x.rest[kg, sg]
+            load[g, kg] = new[g, sg]
             free[g, sg] = False
         return [tuple(tuple(r) for r in ant) for ant in routes]
 
@@ -188,7 +191,8 @@ class _Tensors:
         self.load = np.array(inst.load or [0] * K)
         extra = np.array([[inst.shuttles(k, s) for s in range(n)] for k in teams])  # chuyến chạy thêm
         self.rest = self.people - extra * self.seats[:, None]  # số người trên xe lúc rời điểm, nếu tới bằng xe trống
-        self.service = np.array(inst.service)
+        self.stay = np.array([[inst.stay(k, s) for s in range(n)] for k in teams])
+        self._moves(inst, extra > 0)
         self.tb, self.fb = np.array(inst.time_budget), np.array(inst.fuel_budget)
 
         # Chế độ ưu tiên: điểm nặng ký và gần hết hạn hút kiến mạnh hơn. Không bật thì không nhân gì cả.
@@ -207,7 +211,10 @@ class _Tensors:
             trip = np.array([[via[k][K + s][s] if extra[k][s] else 0.0 for s in range(n)] for k in teams])[:, None, :]
             if metric == 1 and inst.risk_mode == "max":
                 return np.maximum(direct, trip), np.maximum(via, trip)
-            return direct + extra[:, None, :] * trip, via + extra[:, None, :] * trip
+            fixed = extra[:, None, :] * trip
+            if metric == 0:
+                fixed = fixed + np.array([[inst.shuttling(k, s) for s in range(n)] for k in teams])[:, None, :]
+            return direct + fixed, via + fixed
 
         self.T, risk, self.F = legs(0), legs(1), legs(2)
         self.direct = np.isfinite(self.T[0]) if inst.people else np.ones_like(self.T[0], bool)
@@ -216,10 +223,42 @@ class _Tensors:
             self.there = np.array(inst.there)[None, :] - np.array([inst.free(k) for k in teams])[:, None]  # [đội, điểm]
             self.first = [np.array([m[v] for v in inst.vehicles])[:, :, K:]
                           for m in (inst.time, {v: inst.via[v][0] for v in inst.vehicles})]
-        back = [[inst.back(k, K + s) for s in range(n)] for k in teams]
+        back = [[inst.back(k, K + s, (0, -1)) for s in range(n)] for k in teams]
         self.home_t = np.array([[b[0] for b in row] for row in back])
         self.home_f = np.array([[b[2] for b in row] for row in back])
         self.tn, self.rn = _normalize(self.T), _normalize(risk)
+
+    def _moves(self, inst: TaskInstance, shuttles: np.ndarray) -> None:
+        """Các bảng quay đầu và lên xuống xe, xếp theo đội."""
+        K, n, N = inst.K, inst.n, inst.K + inst.n
+        self.came = np.array(inst.came or [-1] * K)
+        self.docked = np.array([v in inst.docked for v in inst.vehicles])
+        self.board, self.shuttles, self.sites = inst.board, shuttles, np.arange(K, N)
+        none = Moves([[-1] * N] * N, [[-1] * N] * N, [[0.0] * N] * N, [-1] * N, [0.0] * N, [[-1] * N] * N)
+        m = [inst.moves.get(v, none) for v in inst.vehicles]
+        self.first_edge, self.last = (np.array([getattr(x, a) for x in m])[:, :, K:] for a in ("first", "last"))
+        self.turn, self.out = np.array([x.turn for x in m])[:, :, K:], np.array([x.out for x in m])
+        self.out_turn, self.back = np.array([x.out_turn for x in m]), np.array([x.back for x in m])[:, :, K:]
+        self.round = self.back[:, self.sites, np.arange(n)]  # đoạn đi tới điểm s sau một chuyến về trạm
+
+    def unload(self, k: np.ndarray, people: np.ndarray) -> np.ndarray:
+        return np.where((people > 0) & ~self.docked[k][:, None], self.board[0] + self.board[1] * people, 0.0)
+
+    def turns(self, k, c, on, came, full, new) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Phút phải mất trước khi lăn bánh, phút mất thêm nếu sau đó về trạm, và đoạn đường đi tới từng điểm.
+
+        Cùng quy tắc với `TaskInstance.extend` và `back`, tính một lượt cho cả đàn kiến.
+        """
+        out, out_turn = self.out[k, c][:, None], self.out_turn[k, c][:, None]
+        lead = np.where(full, out_turn * (out == came) + self.unload(k, on),
+                        self.turn[k, c] * (self.first_edge[k, c] == came) * (came >= 0))
+        docked = self.docked[k][:, None]
+        edge = np.where(full, self.back[k, c], self.last[k, c])
+        edge = np.where((edge >= 0) | docked, edge, came)
+        home, home_turn = self.out[k][:, self.sites], self.out_turn[k][:, self.sites]
+        lead = lead + np.where(self.shuttles[k] & (home == edge), home_turn, 0.0)
+        edge = np.where(self.shuttles[k] & ((self.round[k] >= 0) | docked), self.round[k], edge)
+        return lead, home_turn * (home == edge) + self.unload(k, new), edge
 
 
 def _normalize(pair: tuple[np.ndarray, np.ndarray]) -> list[np.ndarray]:
