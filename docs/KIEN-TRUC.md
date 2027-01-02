@@ -21,7 +21,7 @@ flowchart LR
 | Module | Trách nhiệm |
 |---|---|
 | `domain` | Khái niệm của bài toán; không import module nào khác |
-| `roadgraph` | Mạng đường thật (OSM), đồ thị tổng hợp cho kiểm thử, lớp khả thông; `survey.py` đo bề rộng và khoảng trống phía trên của từng lối đi |
+| `roadgraph` | Mạng đường thật (OSM), đồ thị tổng hợp cho kiểm thử, lớp khả thông; `survey.py` đo bề rộng và khoảng trống phía trên của từng lối đi; `motion.py` tính tăng giảm tốc, quay đầu, lên xuống xe |
 | `hazard` | Sinh kịch bản có cấu trúc, có seed |
 | `expert` | Suy diễn tiến trên luật YAML, có vết giải thích |
 | `oracle` | Dijkstra, D\* Lite, cache ma trận chi phí theo cặp bẩn |
@@ -131,12 +131,29 @@ Bộ thực nghiệm n = 30 dùng cùng quy tắc đi lại của xuồng, nhưn
 
 Thuật toán chỉ cho biết giờ tới và giờ rời từng điểm dừng. `lib/scene3d/drive.ts` dựng phần ở giữa và luôn giữ đúng các giờ đó:
 
-- **Tốc độ từng đoạn** tính lại đúng công thức của lõi: tốc độ cấp đường, tốc độ tối đa của xe, nhân hệ số của các luật kích hoạt. Kiểm thử đối chiếu tổng thời gian từng chặng với artifact và hệ số với `rules.yaml`.
-- **Tăng tốc, phanh, vào cua** giới hạn theo gia tốc từng loại xe. Để bù phần chậm ở cua, xe chạy tối đa 1,25 lần mức trung bình của đoạn, không vượt tốc độ tối đa của xe.
+- **Tốc độ từng đoạn** tính lại đúng công thức của lõi: tốc độ cấp đường, tốc độ tối đa của xe, nhân hệ số của các luật kích hoạt. Kiểm thử đối chiếu thời gian từng chặng với artifact, hệ số với `rules.yaml` và khổ xe với `motion.py`.
+- **Tăng tốc, phanh, vào cua** giới hạn theo gia tốc từng loại xe. Khi hình dạng đường thật buộc xe đi lâu hơn lịch, xe chạy tối đa 1,25 lần mức của đoạn, không vượt tốc độ tối đa của xe.
 - **Quay đầu**: thử một nhịp, ba nhịp, rồi năm nhịp tiến lùi, chỉ nhận khi thân xe không chạm dấu nhà và bánh không rời đường quá 1,6 m. Không được thì tìm đường nhánh đủ rộng ở nút, không có nữa thì lùi tới chỗ gần nhất quay được. Xe máy và xuồng xoay được tại chỗ.
-- **Người lên xuống** (`boarding.ts`): 14 giây cộng 5,5 giây mỗi người, đặt ở cuối thời gian cứu hộ. Lần dừng không có thời gian thì lấn sang đầu chặng sau.
+- **Người lên xuống** (`boarding.ts`): 14 giây cộng 5,5 giây mỗi người, đặt ở cuối thời gian cứu hộ. Artifact cũ không có thời gian ở trạm thì phần này lấn sang đầu chặng sau.
 
-Mọi khổ xe, bán kính quay, gia tốc và thời gian lên xuống là ước lượng. Thuật toán chưa tính các động tác này. Ở kịch bản Hàm Nghi, nếu tính đủ thì xe hạng nặng cần thêm khoảng 9 phút, bán tải 4 phút, hai xe máy 6 và 16 phút, xuồng 1,5 phút; trong cảnh, phần thiếu được chiếu gọn lại. Bộ số n = 30 không đổi.
+Mọi khổ xe, bán kính quay, gia tốc và thời gian lên xuống là giả định. Từ 02/01/2027 thuật toán tính sẵn các động tác này (mục dưới), nên cảnh 3D chỉ còn phải chiếu nhanh hơn ở vài chỗ dấu nhà thật chật hơn mức suy từ bề rộng đường. Ở kịch bản Hàm Nghi, đội thiếu giờ nhiều nhất là bán tải, khoảng 3 phút cộng cả ba mốc.
+
+## Thời gian thao tác của xe trong thuật toán
+
+Trước 02/01/2027, thời gian một chặng chỉ là chiều dài chia tốc độ. Nay có thêm ba phần (`roadgraph/motion.py`), dùng chung cho bộ n = 30, kịch bản trên web và diễn tập thực địa:
+
+| Phần | Cách tính | Áp dụng ở đâu |
+|---|---|---|
+| Tăng tốc, phanh, vào cua | Hồ sơ vận tốc dọc các đoạn: đứng yên ở hai đầu chặng, tốc độ ở mỗi nút không quá mức của hai đoạn và của góc cua | `PassabilityLayer.path_metrics` |
+| Quay đầu | Chỉ khi rời một nơi bằng đúng đoạn vừa đi tới. Quay tại chỗ 1 đến 9 nhịp nếu đủ rộng, không thì nhờ nhánh ngang ở ngã ba, không nữa thì lùi dọc tuyến tới nơi đầu tiên quay được | `CostMatrixCache.about`, `TaskInstance.turning` |
+| Lên xuống xe | 14 giây cộng 5,5 giây mỗi người. Chuyến đầu lên xe trong lúc sơ cứu; các chuyến sau và lúc trả người ở trạm thì tính thêm | `TaskInstance.boarding` |
+
+- **Chi phí phụ thuộc đoạn vừa đi tới**, nên trạng thái của một đội gồm vị trí, số người trên xe và đoạn đó. MMAS, NSGA-II, thuật toán tham lam và thuật toán chính xác dùng chung một quy tắc; thuật toán chính xác vẫn khớp vét cạn (`tests/test_motion.py`).
+- **Oracle vẫn tìm đường theo thời gian chạy đều** rồi mới cộng phần tăng giảm tốc và quay đầu. Vì vậy một đường ít cua hơn có thể nhanh hơn mà không được chọn.
+- **Chỗ quay xét theo bề rộng**: lòng đường cộng 2 m vỉa hè mỗi bên, không quá khoảng hở giữa hai dãy nhà nếu đã khảo sát. Bộ thực nghiệm không có dấu nhà.
+- Nhiên liệu không tính thêm cho các động tác này. Xuồng giữ 3 phút để trả người và 3 phút để hạ hoặc kéo.
+- Khi lập lại kế hoạch giữa đường, chặng mới được tính từ lúc xe đứng yên, nên dư vài giây nếu xe thật ra đang lăn bánh. Khi cắt ngang một chặng, vị trí xe vẫn nội suy đều theo quãng đường.
+- Tắt cả ba phần thì mã mới cho lại đúng hypervolume của lần chạy 01/01/2027 (đã thử 5 kịch bản của bộ `budget-020-high`, bốn thuật toán).
 
 ## Phát biểu bài toán đang cài đặt
 
@@ -146,8 +163,8 @@ Mọi khổ xe, bán kính quay, gia tốc và thời gian lên xuống là ư�
   1. Xe không đủ chỗ cho cả nhóm ở điểm kế tiếp thì ghé trạm gần nhất trả người trước.
   2. Nhóm đông hơn sức chứa thì đội chạy thêm chuyến đi về giữa điểm đó và trạm cho tới khi hết người.
   3. Xong điểm cuối thì về trạm gần nhất. Tuyến chỉ hợp lệ khi còn đủ thời gian và nhiên liệu cho cả chặng về này.
-- Tối thiểu vector `(tổng phút của các đội, rủi ro tích lũy, số điểm bỏ lại)`. Phút gồm thời gian cứu hộ tại điểm và mọi chuyến về trạm.
-- Sức chứa giả định: xe hạng nặng 16, bán tải 6, xuồng 6, xe máy 1 người. Trạm gần nhất tính theo thời gian của loại xe đó. Chưa tính thời gian cho người xuống xe.
+- Tối thiểu vector `(tổng phút của các đội, rủi ro tích lũy, số điểm bỏ lại)`. Phút gồm thời gian cứu hộ tại điểm, mọi chuyến về trạm, tăng giảm tốc, quay đầu và lên xuống xe.
+- Sức chứa giả định: xe hạng nặng 16, bán tải 6, xuồng 6, xe máy 1 người. Trạm gần nhất tính theo thời gian của loại xe đó.
 - Rủi ro trên một cạnh bằng mức rủi ro (0 đến 1) nhân chiều dài theo km, cộng dồn dọc tuyến.
 
 ## Quyết định đang dùng, cần giảng viên xác nhận
@@ -162,7 +179,7 @@ Mọi khổ xe, bán kính quay, gia tốc và thời gian lên xuống là ư�
 
 ## Giới hạn cần nêu trong luận văn
 
-- Thời gian di chuyển chưa gồm lùi xe, quay đầu, tăng giảm tốc và người lên xuống xe ở những lần dừng không sơ cứu (xem "Xe lăn bánh trong cảnh 3D").
+- Khổ xe, bán kính quay, gia tốc và thời gian lên xuống xe là giả định, chưa đo với đơn vị cứu hộ. Đường được chọn theo thời gian chạy đều, chưa tránh cua gắt hay chỗ khó quay đầu.
 - **Đàn kiến chưa tối ưu việc đón tiếp.** Mục tiêu tính xong khi xuồng đưa người lên bờ. Việc chở tiếp về trạm do quy tắc cố định xếp sau, nên có thể còn người chờ ở điểm tập kết khi hết giờ.
 - **Thực nghiệm và web dùng hai kiểu tái tối ưu khác nhau.** Trong bộ thực nghiệm, mỗi mốc lập lại kế hoạch từ căn cứ để mọi thuật toán gặp đúng cùng một chuỗi bài toán và so sánh ghép cặp có nghĩa. Trên web (`experiments/rolling.py`), các đội đi tiếp từ chỗ đang đứng: làm nốt việc dở, điểm đã xong không tính lại, thời gian và nhiên liệu trừ dần, người đang trên xe vẫn ở trên xe. Số liệu của luận văn lấy từ bộ thực nghiệm, không lấy từ web.
 - **Phương án được thi hành trên web** là phương án cứu nhiều điểm nhất, rồi mới xét hàm vô hướng. Dùng hàm vô hướng một mình sẽ bỏ lại điểm vẫn tới được khi quỹ thời gian gần cạn.

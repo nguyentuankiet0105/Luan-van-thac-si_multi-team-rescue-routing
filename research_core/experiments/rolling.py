@@ -53,12 +53,15 @@ class TeamState:
     load: int = 0  # số người trên xe sau khi làm xong việc dở
     boarding: int = 0  # trong đó có bao nhiêu người đang được đưa lên xe ở điểm `serving`
     afloat: bool = False  # xuồng đang ở dưới nước; False là đang nằm trên xe kéo
+    dropping: int = 0  # bao nhiêu người đang xuống xe ở trạm trong lúc làm việc dở
     came: int = -1  # đoạn đường vừa đi tới `node`; quay lại đúng đoạn đó thì phải quay đầu
 
     def as_dict(self) -> dict:
         out = {"node": self.node, "ready": round(self.ready, 2)}
         if self.serving is not None:
             out |= {"serving": self.serving, "boarding": self.boarding}
+        if self.dropping:
+            out["dropping"] = self.dropping
         if self.load:
             out["load"] = self.load
         if self.afloat:
@@ -139,7 +142,8 @@ def _advance_team(graph, team, stops, minutes) -> tuple[TeamState, list[tuple[in
         if x.site >= 0:
             moved.append((x.site, x.took))
         if minutes < x.leave:
-            busy = {"serving": x.site, "boarding": x.took} if x.kind == "site" else {}
+            busy = {"serving": x.site, "boarding": x.took} if x.kind == "site" else \
+                {"dropping": -x.took} if x.kind == "station" else {}
             return replace(now, ready=x.leave - minutes, **busy), moved
         t = x.leave
     return now, moved

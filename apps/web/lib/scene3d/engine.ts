@@ -734,7 +734,7 @@ export class MissionEngine {
   private get home() { return this.stations.reduce((n, s) => n + s.people, 0); }
   /** Trạm mà lần dừng `s` ghé: nút cuối của chặng, hoặc nút đội đang đứng nếu không phải đi đâu. */
   private depot(line: Polyline | undefined, s: Stop) {
-    const c = s.leg.p.at(-1), e = c === undefined ? undefined : this.graph.edges[Math.abs(c) - 1], node = e && (c! > 0 ? e.v : e.u), i = this.stations.findIndex((x) => x.node === node);
+    const c = s.leg.p.at(-1), e = c === undefined ? undefined : this.graph.edges[Math.abs(c) - 1], node = e ? (c! > 0 ? e.v : e.u) : s.node, i = this.stations.findIndex((x) => x.node === node);
     if (i >= 0) return this.stations[i];
     const at = line?.pts[0] ?? this.stations[0].door; return this.stations.reduce((x, y) => (y.door.distanceTo(at) < x.door.distanceTo(at) ? y : x));
   }

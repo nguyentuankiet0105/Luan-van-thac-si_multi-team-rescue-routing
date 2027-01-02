@@ -33,8 +33,8 @@ export interface EdgeInfo {
   s: Record<string, EdgeState>;
   why: Record<string, FiredRule[]>;
 }
-/** `load` là số người trên xe sau việc dở, trong đó `boarding` người đang lên xe ở điểm `serving`. Đội ở đầu một mốc: làm nốt việc dở trong `ready` phút rồi mới đi theo kế hoạch mới từ `node`. */
-export interface TeamStart { node: number; ready: number; serving?: number; boarding?: number; load?: number; afloat?: boolean; move?: [code: number, at: number] }
+/** `load` là số người trên xe sau việc dở, trong đó `boarding` người đang lên xe ở điểm `serving`; `dropping` người đang xuống xe ở trạm. Đội ở đầu một mốc: làm nốt việc dở trong `ready` phút rồi mới đi theo kế hoạch mới từ `node`. */
+export interface TeamStart { node: number; ready: number; serving?: number; boarding?: number; dropping?: number; load?: number; afloat?: boolean; move?: [code: number, at: number] }
 export interface Epoch {
   t: number; label: string; source: string; changed: number; changed_edges: number[];
   edges: Record<string, EdgeInfo>; legs: Record<string, Leg>; algorithms: Record<string, AlgoResult>;

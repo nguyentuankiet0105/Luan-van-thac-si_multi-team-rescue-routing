@@ -74,7 +74,8 @@ export function schedule(run: Run, epoch: Epoch, plan: Plan): TeamPlan[] {
   if (plan.stops) return plan.stops.map((list, k) => {
     const start = epoch.teams[k], held = (start.load ?? 0), stops: Stop[] = [];
     if (start.serving != null) stops.push({ site: start.serving, leg: { p: [], t: 0, r: 0, f: 0 }, arrive: 0, leave: start.ready, took: start.boarding ?? 0, load: held });
-    stops.push(...list); return { stops, time: stops.at(-1)?.leave ?? start.ready, load: held - (start.boarding ?? 0) };
+    if (start.dropping) stops.push({ node: start.node, leg: { p: [], t: 0, r: 0, f: 0 }, arrive: 0, leave: start.ready, took: -start.dropping, load: held });
+    stops.push(...list); return { stops, time: stops.at(-1)?.leave ?? start.ready, load: held - (start.boarding ?? 0) + (start.dropping ?? 0) };
   });
   return plan.visits.map((visits, k) => {
     const start = epoch.teams[k], left = [...epoch.left], stops: Stop[] = [], seen = new Set<number>();

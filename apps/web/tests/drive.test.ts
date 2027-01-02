@@ -7,7 +7,7 @@ import type { Graph, Run } from "../lib/types.ts";
 import type { SceneData } from "../lib/scene3d/types.ts";
 
 registerHooks({ resolve: (s, c, next) => { try { return next(s, c); } catch (e) { if (s.startsWith(".") && !s.endsWith(".ts")) return next(`${s}.ts`, c); throw e; } } });
-const { buildTracks } = await import("../lib/sim.ts"), { Planner, SLOW, paceOf, norm } = await import("../lib/scene3d/drive.ts");
+const { buildTracks } = await import("../lib/sim.ts"), { BODY, Planner, SLOW, boardSecs, paceOf, norm } = await import("../lib/scene3d/drive.ts");
 const root = new URL("../../../", import.meta.url), json = (p: string) => JSON.parse((p.endsWith(".gz") ? gunzipSync(readFileSync(new URL(p, root))) : readFileSync(new URL(p, root))).toString());
 const run = json("artifacts/runs/ham-nghi.json.gz") as Run, graph = json(`data/graphs/${run.graph}.json.gz`) as Graph, scene = json("apps/web/public/scene3d/ham-nghi.json") as SceneData;
 
@@ -35,8 +35,20 @@ test("hệ số chậm của từng luật khớp với rules.yaml", () => {
   for (const b of text.split(/\n {2}- id: /).slice(1)) { const f = /speed: ([\d.]+)/.exec(b); if (f && +f[1] < 1) found[b.slice(0, 3)] = +f[1]; }
   assert.deepEqual(found, SLOW);
 });
-test("tổng thời gian các đoạn đường khớp với thời gian chặng của thuật toán", () => {
-  for (const e of run.epochs) for (const [key, leg] of Object.entries(e.legs)) { const v = key.split(":")[0]; if (v === "boat") continue; const t = leg.p.reduce((n, c) => n + (graph.edges[Math.abs(c) - 1].len * 0.06) / paceOf(run, graph, e, Math.abs(c) - 1, v).kmh, 0); assert.ok(Math.abs(t - leg.t) < 0.02, `${key}: ${t} so với ${leg.t}`); }
+test("chặng của thuật toán dài hơn chạy đều một chút, vì có tăng giảm tốc và vào cua", () => {
+  for (const e of run.epochs) for (const [key, leg] of Object.entries(e.legs)) { const v = key.split(":")[0]; if (v === "boat") continue; const t = leg.p.reduce((n, c) => n + (graph.edges[Math.abs(c) - 1].len * 0.06) / paceOf(run, graph, e, Math.abs(c) - 1, v).kmh, 0); assert.ok(leg.t > t - 0.02 && leg.t < t + 0.15 + 0.25 * leg.p.length, `${key}: ${t} so với ${leg.t}`); }
+});
+test("khổ xe và giờ lên xuống khớp với lõi", () => {
+  const text = readFileSync(new URL("research_core/roadgraph/motion.py", root), "utf8"), near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.08, `${what}: ${a} và ${b}`);
+  for (const [, name, args] of text.matchAll(/VehicleType\.(\w+): Body\(([^)]*)\)/g)) {
+    const b = BODY[name.toLowerCase()], [len, wide, base, reach, back, crawl, accel, brake, grip] = args.split(",").map(Number);
+    near(b.len, len * 1.25, `${name} dài`); near(b.wide, wide * 1.25, `${name} rộng`); near(b.base, base * 1.25, `${name} trục`); near(b.reach, reach * 1.25, `${name} bán kính`);
+    assert.deepEqual([b.back, b.crawl, b.accel, b.brake, b.grip], [back, crawl, accel, brake, grip]);
+  }
+  const [, one, each] = /BOARD_S, EACH_S = ([\d.]+), ([\d.]+)/.exec(text)!; assert.equal(boardSecs(3), +one + 3 * +each);
+});
+test("lịch của thuật toán có đủ giờ cho lùi, quay đầu và lên xuống xe", () => {
+  const lack = run.teams.map((_, k) => all.filter((x) => x.k === k).reduce((n, x) => n + x.m.short, 0)); assert.ok(Math.max(...lack) < 3, `thiếu ${lack.map((x) => x.toFixed(1))} phút`);
 });
 /** In mọi chỗ sai rồi mới báo, để thấy hết trong một lần chạy. */
 const none = (bad: string[]) => assert.equal(bad.length, 0, `${bad.length} chỗ: ${bad.slice(0, 12).join("; ")}`);

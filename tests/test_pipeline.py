@@ -155,6 +155,8 @@ def test_teams_continue_from_where_they_are(graph, scenario, spec):
                 assert y.node == (edge.v if y.move[0] > 0 else edge.u) and 0 <= y.move[1] <= 1
             elif y.serving is not None:
                 assert y.node == a.nodes[y.serving] and y.boarding <= y.load
+            elif y.dropping:
+                assert y.node in scenario.stations and not y.load
         for res in b.results.values():
             for p in res.archive:
                 assert not b.inst.violations(p.routes)

@@ -127,6 +127,8 @@ def to_run(graph: RoadGraph, out: Outcome, base: dict, title: str = "") -> dict:
                             state["move"] = [m.code, round((t0 - m.t0) / (m.t1 - m.t0), 4)]
                         elif m.kind == "serve":
                             state |= {"serving": m.site, "boarding": m.count}
+                        elif m.kind == "drop" and m.site < 0:
+                            state["dropping"] = m.count
                     continue
                 if last is not None and last >= stop:
                     break  # đã tới chỗ dừng đầu tiên sau mốc kế tiếp
