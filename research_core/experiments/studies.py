@@ -15,7 +15,7 @@ from research_core.mmas.solver import MMASConfig, MMASSolver
 from research_core.objectives.pareto import hypervolume
 from research_core.oracle.cache import CostMatrixCache
 from research_core.oracle.routers import DijkstraRouter
-from research_core.roadgraph.passability import PassabilityLayer
+from research_core.roadgraph.passability import INF, PassabilityLayer
 
 from .runner import build_instances, get_graph, make_rng
 
@@ -41,14 +41,12 @@ def _oracle_one(spec: ScenarioSpec, seed: int) -> dict:
         for ev in sc.events[1:]:
             c.update(ev.changes)
             dirty.append(c.stats["dirty_pairs"])
-        inst = c.instance()
+        # Hai đường cùng thời gian chạy đều có thể khác số cua, nên so đúng thứ mà oracle tối thiểu.
+        cost = {key: INF if p is None else sum(layer.cost[key[0]][e] for e in p) for key, p in c.path.items()}
         if ref is None:
-            ref = inst
-        else:  # hai oracle phải cho cùng chi phí
-            for v, m in inst.time.items():
-                for a, b in zip(itertools.chain(*m), itertools.chain(*ref.time[v])):
-                    if a != b and abs(a - b) > 1e-6:
-                        raise AssertionError(f"Oracle lệch nhau: {a} != {b}")
+            ref = cost
+        elif ref.keys() != cost.keys() or any(a != ref[k] and abs(a - ref[k]) > 1e-6 for k, a in cost.items()):
+            raise AssertionError("Hai oracle cho chi phí khác nhau")
         out[router] = {"init_expanded": first[0], "init_ms": first[1], "expanded": c.expanded - first[0],
                        "ms": c.stats["ms"] - first[1], "queries": c.stats["queries"] - first[2]}
         out["dirty_ratio"] = st.fmean(dirty) / c.stats["total_pairs"]

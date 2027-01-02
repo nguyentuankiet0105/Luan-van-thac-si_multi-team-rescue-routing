@@ -7,6 +7,7 @@ import pytest
 
 from research_core.baselines.exact import exact_front
 from research_core.domain.models import VehicleType
+from research_core.experiments.field import FieldOptions, rehearse
 from research_core.experiments.runner import build_instances, get_graph
 from research_core.hazard.generator import ScenarioSpec, generate
 from research_core.mmas.solver import MMASConfig, MMASSolver, _Tensors
@@ -124,3 +125,20 @@ def test_boarding_hides_inside_first_aid():
     for k, s in itertools.product(range(inst.K), range(inst.n)):
         assert inst.stay(k, s) == inst.service[s]  # sơ cứu từ 5 phút nên đủ cho chuyến đầu lên xe
     assert inst.boarding(6) == pytest.approx(board(6))
+
+
+def test_field_rehearsal_takes_as_long_as_the_plan_says():
+    """Diễn tập đi từng đoạn một; khi không có gì bất ngờ thì giờ về phải đúng bằng con số lúc lập kế hoạch."""
+    graph = get_graph("danang-hamnghi")
+    spec = ScenarioSpec(graph.id, 4, ("pickup",), "low", 0, time_budget_min=200)
+    calm = 0
+    for seed in range(5):
+        sc = generate(graph, spec, seed)
+        inst = build_instances(graph, sc)[0][0]
+        route = tuple(s for s in range(4) if not inst.violations(((s,),)))
+        out = rehearse(graph, sc, FieldOptions(info="none", routes=(route,)))
+        if any(n["kind"] == "surprise" for n in out.notes):
+            continue
+        assert out.crews[0].log[-1].t1 == pytest.approx(inst.route_metrics(0, route)[0])
+        calm += 1
+    assert calm
